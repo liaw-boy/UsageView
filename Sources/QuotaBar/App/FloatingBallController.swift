@@ -279,9 +279,11 @@ final class FloatingBallController: NSObject {
         let target = dashFrame(for: dash, visible: visible)
         if target != dash.frame { dash.setFrame(target, display: true) }  // follows page height and handle drags
         let mouse = NSEvent.mouseLocation
-        // A held button means a drag (e.g. the grip pushed past the screen edge), never a leave.
+        // A held button means a drag (e.g. the grip pushed past the screen edge), never a leave; nor is a pointer
+        // over one of our own windows, such as the share picker opened from a card.
         let inside = NSEvent.pressedMouseButtons != 0
             || dash.frame.insetBy(dx: -8, dy: -8).contains(mouse) || panel.frame.insetBy(dx: -4, dy: -4).contains(mouse)
+            || NSApp.window(withWindowNumber: NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0)) != nil
         dashOutsideTicks = inside ? 0 : dashOutsideTicks + 1
         if dashOutsideTicks >= 2 { hideDashPanel() }
     }

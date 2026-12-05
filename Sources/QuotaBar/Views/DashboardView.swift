@@ -672,7 +672,9 @@ private enum ShareExporter {
 
         // 3. Present native macOS Share menu (`NSSharingServicePicker`) at the current cursor location
         guard openPicker,
-              let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }),
+              // The window under the pointer first: the floating ball's edge dashboard is never key on a right-click.
+              let window = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0))
+                ?? NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }),
               let contentView = window.contentView
         else { return }
         let mouseInWindow = window.mouseLocationOutsideOfEventStream
