@@ -197,7 +197,7 @@ final class FloatingBallController: NSObject {
         clampPanelToVisibleScreen()
     }
 
-    private func clampPanelToVisibleScreen(animated: Bool = false) {
+    private func clampPanelToVisibleScreen() {
         guard let panel, let visible = currentScreen(of: panel)?.visibleFrame else { return }
         var frame = panel.frame
         let margin: CGFloat = 6
@@ -206,15 +206,7 @@ final class FloatingBallController: NSObject {
         if settings.floatingBallEdgeHide {
             frame.origin.x = visible.maxX - frame.width  // only the handle is shown, flush with the edge
         }
-        guard frame.origin != panel.frame.origin else { return }
-        if animated {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.2
-                panel.animator().setFrame(frame, display: true)
-            }
-        } else {
-            panel.setFrameOrigin(frame.origin)
-        }
+        panel.setFrameOrigin(frame.origin)
     }
 
     private var dashPanel: NSPanel?
@@ -341,7 +333,7 @@ final class FloatingBallController: NSObject {
         let styleTitle = settings.floatingBallStyle == .orb ? "切換為「膠囊條」外觀" : "切換為「圓球」外觀"
         let styleItem = NSMenuItem(title: styleTitle, action: #selector(menuToggleStyle), keyEquivalent: "")
         styleItem.target = self
-        menu.addItem(styleItem)
+        if !settings.floatingBallEdgeHide { menu.addItem(styleItem) }  // the edge handle has no style
 
         let pctTitle = settings.showRemaining ? "切換為「已用 %」" : "切換為「剩餘 %」"
         let pctItem = NSMenuItem(title: pctTitle, action: #selector(menuToggleRemaining), keyEquivalent: "")
