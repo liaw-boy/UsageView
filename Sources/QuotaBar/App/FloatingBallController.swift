@@ -329,7 +329,7 @@ final class FloatingBallController: NSObject {
         hosting.frame = slider.bounds
         slider.addSubview(hosting)
         // The handle is hidden under the open dashboard, so this grip moves both up and down.
-        let grip = DashGripView(frame: NSRect(x: (slider.bounds.width - 120) / 2, y: slider.bounds.height - 14, width: 120, height: 14))
+        let grip = DashGripView(frame: NSRect(x: (slider.bounds.width - 120) / 2, y: slider.bounds.height - 10, width: 120, height: 10))  // stays above the header row
         grip.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin]
         grip.onDrag = { [weak self] dy in self?.dashDrag(by: dy) }
         grip.onDragEnded = { [weak self] in
@@ -540,21 +540,22 @@ private struct FloatingBallView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Light grey tab pinned to the right screen edge; hovering it slides the dashboard out.
+    /// Light grey tab growing out of the right screen edge (square, borderless on that side); hovering it slides
+    /// the dashboard out.
     private var edgeHandle: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let tab = UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous)
+        return tab
             .fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.78)], startPoint: .top, endPoint: .bottom))
             .overlay(
                 Image(systemName: "chevron.compact.left")
                     .font(.system(size: 11, weight: .heavy))
                     .foregroundStyle(Color(white: 0.25))
+                    .padding(.leading, 1)
             )
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.45), lineWidth: 1))
-            .shadow(color: .black.opacity(0.35), radius: 3)
-            .frame(width: 12, height: 64)
+            .shadow(color: .black.opacity(0.35), radius: 3, x: -1)
+            .frame(width: 13, height: 64)
             .padding(.vertical, 5)
-            .padding(.leading, 4)
-            .padding(.trailing, 1)
+            .padding(.leading, 5)
             .accessibilityLabel("UsageView 面板（滑鼠移入展開）")
     }
 
