@@ -37,6 +37,20 @@ final class FloatingBallController: NSObject {
             .sink { [weak self] _ in self?.applyOpacity() }
             .store(in: &cancellables)
 
+        settings.$floatingBallEdgeHide
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                // @Published fires before the value is stored, so read it on the next turn.
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if !self.settings.floatingBallEdgeHide { self.hideDashPanel() }
+                    self.applyOpacity()
+                    self.syncPanelSize()
+                }
+            }
+            .store(in: &cancellables)
+
         store.objectWillChange
             .merge(with: settings.objectWillChange)
             .receive(on: RunLoop.main)
@@ -67,6 +81,9 @@ final class FloatingBallController: NSObject {
             clampPanelToVisibleScreen()
             panel?.orderFrontRegardless()
         } else {
+            // orderOut sends no mouseExited, so drop hover state here or it lingers into the next show.
+            isHovering = false
+            hideDashPanel()
             panel?.orderOut(nil)
         }
     }
@@ -87,6 +104,7 @@ final class FloatingBallController: NSObject {
         p.ignoresMouseEvents = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
+        statusItem?.onWillShowPopover = { [weak self] in self?.hideDashPanel() }
         let rootView = FloatingBallView(store: store, settings: settings)
         let hosting = NSHostingView(rootView: rootView)
         hosting.translatesAutoresizingMaskIntoConstraints = false
@@ -109,6 +127,7 @@ final class FloatingBallController: NSObject {
         container.onHover = { [weak self] hovering in
             self?.isHovering = hovering
             self?.applyOpacity()
+            if hovering, self?.settings.floatingBallEdgeHide == true { self?.showDashPanel() }
         }
         container.onDragEnded = { [weak self] origin in
             guard let self else { return }
@@ -142,7 +161,7 @@ final class FloatingBallController: NSObject {
     /// SwiftUI) because `onHover` doesn't fire in a non-activating panel while the app is in the background.
     private func applyOpacity() {
         guard let panel else { return }
-        let target = isHovering ? 1.0 : settings.floatingBallOpacity
+        let target = isHovering || settings.floatingBallEdgeHide ? 1.0 : settings.floatingBallOpacity
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.16
             panel.animator().alphaValue = target
@@ -167,7 +186,7 @@ final class FloatingBallController: NSObject {
         var frame = panel.frame
         if abs(frame.width - newSize.width) > 0.5 || abs(frame.height - newSize.height) > 0.5 {
             // Keep the right/top anchor stable when switching between orb and pill near the right edge.
-            if let screen = panel.screen ?? NSScreen.main,
+            if let screen = currentScreen(of: panel),
                frame.midX > screen.visibleFrame.midX {
                 frame.origin.x = frame.maxX - newSize.width
             }
@@ -178,19 +197,129 @@ final class FloatingBallController: NSObject {
         clampPanelToVisibleScreen()
     }
 
-    private func clampPanelToVisibleScreen() {
-        guard let panel else { return }
-        let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
-        guard let visible = screen?.visibleFrame else { return }
+    private func clampPanelToVisibleScreen(animated: Bool = false) {
+        guard let panel, let visible = currentScreen(of: panel)?.visibleFrame else { return }
         var frame = panel.frame
         let margin: CGFloat = 6
         frame.origin.x = min(max(frame.origin.x, visible.minX + margin), max(visible.minX + margin, visible.maxX - frame.width - margin))
         frame.origin.y = min(max(frame.origin.y, visible.minY + margin), max(visible.minY + margin, visible.maxY - frame.height - margin))
-        panel.setFrameOrigin(frame.origin)
+        if settings.floatingBallEdgeHide {
+            frame.origin.x = visible.maxX - frame.width  // only the handle is shown, flush with the edge
+        }
+        guard frame.origin != panel.frame.origin else { return }
+        if animated {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.2
+                panel.animator().setFrame(frame, display: true)
+            }
+        } else {
+            panel.setFrameOrigin(frame.origin)
+        }
+    }
+
+    private var dashPanel: NSPanel?
+    private var dashTimer: Timer?
+    private var dashOutsideTicks = 0
+
+    /// Slides the dashboard in from the right edge as its own window, level with the handle.
+    private func showDashPanel() {
+        guard let panel, let statusItem, let visible = currentScreen(of: panel)?.visibleFrame else { return }
+        if statusItem.isPopoverShown {
+            statusItem.togglePopover(relativeTo: .zero, of: panel.contentView!, preferredEdge: .minX)
+        }
+        let dash = dashPanel ?? makeDashPanel(statusItem)
+        dashPanel = dash
+        dashOutsideTicks = 0
+        let wasVisible = dash.isVisible
+        let target = dashFrame(for: dash, visible: visible)
+        if !wasVisible {
+            dash.setFrame(target.offsetBy(dx: 24, dy: 0), display: false)
+            dash.alphaValue = 0
+            dash.orderFrontRegardless()
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.22
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            dash.animator().setFrame(target, display: true)
+            dash.animator().alphaValue = 1
+        }
+        dashTimer?.invalidate()
+        dashTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.dashTick() }
+        }
+    }
+
+    private func hideDashPanel() {
+        dashTimer?.invalidate()
+        dashTimer = nil
+        guard let dash = dashPanel, dash.isVisible else { return }
+        let out = dash.frame.offsetBy(dx: 24, dy: 0)
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.2
+            dash.animator().setFrame(out, display: true)
+            dash.animator().alphaValue = 0
+        }, completionHandler: { [weak self, weak dash] in
+            // Re-shown during the slide-out (timer running again): keep it.
+            Task { @MainActor [weak self] in if self?.dashTimer == nil { dash?.orderOut(nil) } }
+        })
+    }
+
+    /// Follows the content size (settings / stats pages are taller) and closes once the pointer has been off both
+    /// the handle and the dashboard for ~0.5 s, so brushing past doesn't flicker.
+    private func dashTick() {
+        guard let panel, let dash = dashPanel, dash.isVisible,
+              let visible = currentScreen(of: panel)?.visibleFrame else { return }
+        let target = dashFrame(for: dash, visible: visible)
+        if target != dash.frame { dash.setFrame(target, display: true) }  // follows page height and handle drags
+        let mouse = NSEvent.mouseLocation
+        let inside = dash.frame.insetBy(dx: -8, dy: -8).contains(mouse) || panel.frame.insetBy(dx: -4, dy: -4).contains(mouse)
+        dashOutsideTicks = inside ? 0 : dashOutsideTicks + 1
+        if dashOutsideTicks >= 2 { hideDashPanel() }
+    }
+
+    private func dashFrame(for dash: NSPanel, visible: NSRect) -> NSRect {
+        guard let panel, let view = dash.contentView else { return dash.frame }
+        view.layoutSubtreeIfNeeded()
+        let fit = view.fittingSize
+        let size = NSSize(width: max(392, ceil(fit.width)), height: min(ceil(fit.height), visible.height - 12))
+        let x = panel.frame.minX - size.width - 6
+        let y = min(max(panel.frame.maxY - size.height, visible.minY + 6), visible.maxY - size.height - 6)
+        return NSRect(x: x, y: y, width: size.width, height: size.height)
+    }
+
+    private func makeDashPanel(_ statusItem: StatusItemController) -> NSPanel {
+        let dash = KeyablePanel(
+            contentRect: NSRect(x: 0, y: 0, width: 392, height: 400),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        dash.level = .floating
+        dash.isOpaque = false
+        dash.backgroundColor = .clear
+        dash.hasShadow = true
+        dash.hidesOnDeactivate = false
+        dash.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        let hosting = NSHostingView(rootView: statusItem.makeDashboardView())
+        hosting.wantsLayer = true
+        hosting.layer?.cornerRadius = 12
+        hosting.layer?.masksToBounds = true
+        dash.contentView = hosting
+        return dash
+    }
+
+    /// The screen under the ball's left edge, so a widget pushed against the right edge stays on its own screen.
+    private func currentScreen(of panel: NSPanel) -> NSScreen? {
+        let probe = NSPoint(x: panel.frame.minX + 1, y: panel.frame.midY)
+        return NSScreen.screens.first { $0.frame.contains(probe) } ?? panel.screen ?? NSScreen.main ?? NSScreen.screens.first
     }
 
     private func handleLeftClick(from view: NSView) {
         guard let panel, let statusItem else { return }
+        if settings.floatingBallEdgeHide {
+            showDashPanel()  // hover already opened it; a click must not close it under the pointer
+            return
+        }
         let screen = panel.screen ?? NSScreen.main
         let preferredEdge: NSRectEdge
         if let vis = screen?.visibleFrame {
@@ -217,6 +346,11 @@ final class FloatingBallController: NSObject {
         let pctItem = NSMenuItem(title: pctTitle, action: #selector(menuToggleRemaining), keyEquivalent: "")
         pctItem.target = self
         menu.addItem(pctItem)
+
+        let edgeItem = NSMenuItem(title: "貼右邊自動隱藏", action: #selector(menuToggleEdgeHide), keyEquivalent: "")
+        edgeItem.target = self
+        edgeItem.state = settings.floatingBallEdgeHide ? .on : .off
+        menu.addItem(edgeItem)
 
         let barItem = NSMenuItem(title: "顯示狀態列圖示", action: #selector(menuToggleMenuBarIcon), keyEquivalent: "")
         barItem.target = self
@@ -252,6 +386,10 @@ final class FloatingBallController: NSObject {
 
     @objc private func menuToggleRemaining() {
         settings.showRemaining.toggle()
+    }
+
+    @objc private func menuToggleEdgeHide() {
+        settings.floatingBallEdgeHide.toggle()
     }
 
     @objc private func menuToggleMenuBarIcon() {
@@ -335,6 +473,7 @@ private final class FloatingDragContainerView: NSView {
 
 // MARK: - SwiftUI Floating Ball / Pill View
 
+
 private struct FloatingBallView: View {
     @ObservedObject var store: SnapshotStore
     @ObservedObject var settings: SettingsStore
@@ -346,11 +485,15 @@ private struct FloatingBallView: View {
 
     var body: some View {
         Group {
-            switch settings.floatingBallStyle {
-            case .orb:
-                orbBody
-            case .pill:
-                pillBody
+            if settings.floatingBallEdgeHide {
+                edgeHandle
+            } else {
+                switch settings.floatingBallStyle {
+                case .orb:
+                    orbBody
+                case .pill:
+                    pillBody
+                }
             }
         }
         .onHover { hovering in
@@ -359,6 +502,24 @@ private struct FloatingBallView: View {
             }
         }
         .environment(\.colorScheme, .dark)
+    }
+
+    /// Light grey tab pinned to the right screen edge; hovering it slides the dashboard out.
+    private var edgeHandle: some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.78)], startPoint: .top, endPoint: .bottom))
+            .overlay(
+                Image(systemName: "chevron.compact.left")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(Color(white: 0.25))
+            )
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.45), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 3)
+            .frame(width: 12, height: 64)
+            .padding(.vertical, 5)
+            .padding(.leading, 4)
+            .padding(.trailing, 1)
+            .accessibilityLabel("UsageView 面板（滑鼠移入展開）")
     }
 
     @ViewBuilder
@@ -435,4 +596,9 @@ private struct FloatingBallView: View {
             )
             .padding(4)
     }
+}
+
+/// Borderless panels refuse key status by default; the dashboard needs it for text fields and keyboard focus.
+private final class KeyablePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
 }

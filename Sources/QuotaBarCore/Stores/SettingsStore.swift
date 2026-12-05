@@ -183,6 +183,11 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(floatingBallOpacity, forKey: "floatingBallOpacity") }
     }
 
+    /// Docks the ball to the right screen edge, tucked away until the pointer touches it.
+    @Published public var floatingBallEdgeHide: Bool {
+        didSet { defaults.set(floatingBallEdgeHide, forKey: "floatingBallEdgeHide") }
+    }
+
     public static let floatingBallOpacityOptions: [Double] = [0.60, 0.80, 0.95]
 
     public func savedFloatingBallOrigin() -> CGPoint? {
@@ -241,6 +246,7 @@ public final class SettingsStore: ObservableObject {
         floatingBallStyle = FloatingBallStyle(rawValue: defaults.string(forKey: "floatingBallStyle") ?? "") ?? .pill
         let rawOpacity = defaults.object(forKey: "floatingBallOpacity") as? Double ?? 0.95
         floatingBallOpacity = min(max(rawOpacity, 0.45), 1.0)
+        floatingBallEdgeHide = defaults.bool(forKey: "floatingBallEdgeHide")
         // Migrates the old "hide the menu bar icon while the ball is shown" option.
         let iconOn = defaults.object(forKey: "menuBarIconEnabled") as? Bool
             ?? !(fbEnabled && defaults.bool(forKey: "hideMenuBarWhenFloating"))

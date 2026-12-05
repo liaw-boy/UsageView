@@ -119,6 +119,15 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         togglePopover(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
+    var isPopoverShown: Bool { popover.isShown }
+    /// Lets the floating ball close its edge dashboard, which shares this controller's page state.
+    var onWillShowPopover: (() -> Void)?
+
+    /// A second dashboard sharing this controller's page state, for the floating ball's edge-docked panel.
+    func makeDashboardView() -> DashboardView {
+        DashboardView(store: store, settings: settings, updater: updater, controller: self)
+    }
+
     func togglePopover(relativeTo rect: NSRect, of view: NSView, preferredEdge: NSRectEdge) {
         if popover.isShown {
             popover.performClose(nil)
@@ -132,6 +141,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
             showingStats = false
             showingConversations = false
             statsProvider = nil
+            onWillShowPopover?()
             popover.show(relativeTo: rect, of: view, preferredEdge: preferredEdge)
             popover.contentViewController?.view.window?.makeKey()
             syncPopoverSize()
