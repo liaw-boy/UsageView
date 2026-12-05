@@ -1239,7 +1239,7 @@ struct SettingsView: View {
 
                     SettingsToggleRow(
                         title: "貼右邊自動隱藏",
-                        subtitle: "懸浮球改為右邊的一個把手，滑鼠移過去直接滑出完整面板，離開後收回",
+                        subtitle: "懸浮球改為右邊的一個把手，滑鼠移過去直接滑出完整面板，離開後收回；位置用面板頂端的小橫條調整",
                         isOn: $settings.floatingBallEdgeHide
                     )
 

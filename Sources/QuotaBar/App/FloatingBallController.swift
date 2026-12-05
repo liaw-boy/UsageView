@@ -124,6 +124,7 @@ final class FloatingBallController: NSObject {
         container.onRightClick = { [weak self] view, event in
             self?.showContextMenu(from: view, event: event)
         }
+        container.allowsMenuAndDrag = { [weak self] in self?.settings.floatingBallEdgeHide != true }
         container.onHover = { [weak self] hovering in
             self?.isHovering = hovering
             self?.applyOpacity()
@@ -378,7 +379,7 @@ final class FloatingBallController: NSObject {
         let styleTitle = settings.floatingBallStyle == .orb ? "切換為「膠囊條」外觀" : "切換為「圓球」外觀"
         let styleItem = NSMenuItem(title: styleTitle, action: #selector(menuToggleStyle), keyEquivalent: "")
         styleItem.target = self
-        if !settings.floatingBallEdgeHide { menu.addItem(styleItem) }  // the edge handle has no style
+        menu.addItem(styleItem)
 
         let pctTitle = settings.showRemaining ? "切換為「已用 %」" : "切換為「剩餘 %」"
         let pctItem = NSMenuItem(title: pctTitle, action: #selector(menuToggleRemaining), keyEquivalent: "")
@@ -453,6 +454,8 @@ private final class FloatingDragContainerView: NSView {
     var onRightClick: ((NSView, NSEvent) -> Void)?
     var onDragEnded: ((NSPoint) -> Void)?
     var onHover: ((Bool) -> Void)?
+    /// False for the edge handle: hovering it opens the dashboard, so it needs no menu or drag.
+    var allowsMenuAndDrag: () -> Bool = { true }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -472,7 +475,7 @@ private final class FloatingDragContainerView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) {
-            onRightClick?(self, event)
+            if allowsMenuAndDrag() { onRightClick?(self, event) }
             return
         }
         initialMouseScreen = NSEvent.mouseLocation
@@ -481,7 +484,7 @@ private final class FloatingDragContainerView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let window else { return }
+        guard let window, allowsMenuAndDrag() else { return }
         let current = NSEvent.mouseLocation
         let dx = current.x - initialMouseScreen.x
         let dy = current.y - initialMouseScreen.y
@@ -505,7 +508,7 @@ private final class FloatingDragContainerView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        onRightClick?(self, event)
+        if allowsMenuAndDrag() { onRightClick?(self, event) }
     }
 }
 
