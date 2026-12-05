@@ -161,7 +161,8 @@ final class FloatingBallController: NSObject {
     /// SwiftUI) because `onHover` doesn't fire in a non-activating panel while the app is in the background.
     private func applyOpacity() {
         guard let panel else { return }
-        let target = isHovering || settings.floatingBallEdgeHide ? 1.0 : settings.floatingBallOpacity
+        let target = settings.floatingBallEdgeHide ? (dashTimer == nil ? 1.0 : 0.0)  // handle steps aside for the dashboard
+            : isHovering ? 1.0 : settings.floatingBallOpacity
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.16
             panel.animator().alphaValue = target
@@ -210,6 +211,8 @@ final class FloatingBallController: NSObject {
     }
 
     private var dashPanel: NSPanel?
+    private var dashHosting: NSView?
+    private var dashSlider: NSView?
     private var dashTimer: Timer?
     private var dashOutsideTicks = 0
 
@@ -221,39 +224,50 @@ final class FloatingBallController: NSObject {
         }
         let dash = dashPanel ?? makeDashPanel(statusItem)
         dashPanel = dash
+        guard let hosting = dashSlider else { return }
         dashOutsideTicks = 0
-        let wasVisible = dash.isVisible
-        let target = dashFrame(for: dash, visible: visible)
-        if !wasVisible {
-            // Slide distance stays under the 23pt handle+gap, so it never crosses into a monitor on the right.
-            dash.setFrame(target.offsetBy(dx: 16, dy: 0), display: false)
-            dash.alphaValue = 0
+        if !dash.isVisible {
+            // The window sits at its final frame and the content slides inside it, so the slide is clipped at the
+            // screen edge and never shows up on a monitor to the right.
+            dash.setFrame(dashFrame(for: dash, visible: visible), display: false)
+            hosting.setFrameOrigin(NSPoint(x: dash.frame.width, y: 0))
+            dash.hasShadow = false  // the window's shadow would outline the empty frame while the content slides in
             dash.orderFrontRegardless()
         }
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.22
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.25
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            dash.animator().setFrame(target, display: true)
-            dash.animator().alphaValue = 1
-        }
+            hosting.animator().setFrameOrigin(.zero)
+        }, completionHandler: { [weak self, weak dash] in
+            Task { @MainActor [weak self] in
+                guard self?.dashTimer != nil else { return }  // already sliding out again
+                dash?.hasShadow = true
+                dash?.invalidateShadow()
+            }
+        })
         dashTimer?.invalidate()
         dashTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.dashTick() }
         }
+        applyOpacity()
     }
 
     private func hideDashPanel() {
         dashTimer?.invalidate()
         dashTimer = nil
-        guard let dash = dashPanel, dash.isVisible else { return }
-        let out = dash.frame.offsetBy(dx: 16, dy: 0)
+        guard let dash = dashPanel, dash.isVisible, let hosting = dashSlider else { return }
+        dash.hasShadow = false
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.2
-            dash.animator().setFrame(out, display: true)
-            dash.animator().alphaValue = 0
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            hosting.animator().setFrameOrigin(NSPoint(x: dash.frame.width, y: 0))
         }, completionHandler: { [weak self, weak dash] in
             // Re-shown during the slide-out (timer running again): keep it.
-            Task { @MainActor [weak self] in if self?.dashTimer == nil { dash?.orderOut(nil) } }
+            Task { @MainActor [weak self] in
+                guard let self, self.dashTimer == nil else { return }
+                dash?.orderOut(nil)
+                self.applyOpacity()  // handle comes back once the dashboard is gone
+            }
         })
     }
 
@@ -265,17 +279,27 @@ final class FloatingBallController: NSObject {
         let target = dashFrame(for: dash, visible: visible)
         if target != dash.frame { dash.setFrame(target, display: true) }  // follows page height and handle drags
         let mouse = NSEvent.mouseLocation
-        let inside = dash.frame.insetBy(dx: -8, dy: -8).contains(mouse) || panel.frame.insetBy(dx: -4, dy: -4).contains(mouse)
+        // A held button means a drag (e.g. the grip pushed past the screen edge), never a leave.
+        let inside = NSEvent.pressedMouseButtons != 0
+            || dash.frame.insetBy(dx: -8, dy: -8).contains(mouse) || panel.frame.insetBy(dx: -4, dy: -4).contains(mouse)
         dashOutsideTicks = inside ? 0 : dashOutsideTicks + 1
         if dashOutsideTicks >= 2 { hideDashPanel() }
     }
 
+    /// Moves the (hidden) handle vertically and lets the dashboard follow it.
+    private func dashDrag(by dy: CGFloat) {
+        guard let panel, let dash = dashPanel, let visible = currentScreen(of: panel)?.visibleFrame else { return }
+        panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: panel.frame.minY + dy))
+        clampPanelToVisibleScreen()
+        dash.setFrame(dashFrame(for: dash, visible: visible), display: true)
+    }
+
     private func dashFrame(for dash: NSPanel, visible: NSRect) -> NSRect {
-        guard let panel, let view = dash.contentView else { return dash.frame }
+        guard let panel, let view = dashHosting else { return dash.frame }
         view.layoutSubtreeIfNeeded()
         let fit = view.fittingSize
         let size = NSSize(width: max(392, ceil(fit.width)), height: min(ceil(fit.height), visible.height - 12))
-        let x = panel.frame.minX - size.width - 6
+        let x = visible.maxX - size.width  // flush with the edge, covering the (hidden) handle
         let y = min(max(panel.frame.maxY - size.height, visible.minY + 6), visible.maxY - size.height - 6)
         return NSRect(x: x, y: y, width: size.width, height: size.height)
     }
@@ -294,10 +318,29 @@ final class FloatingBallController: NSObject {
         dash.hidesOnDeactivate = false
         dash.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         let hosting = NSHostingView(rootView: statusItem.makeDashboardView())
-        hosting.wantsLayer = true
-        hosting.layer?.cornerRadius = 12
-        hosting.layer?.masksToBounds = true
-        dash.contentView = hosting
+        hosting.autoresizingMask = [.width, .height]
+        // Plain clipping container: the hosting view slides inside it on show/hide.
+        let clip = NSView(frame: dash.contentLayoutRect)
+        clip.wantsLayer = true
+        clip.layer?.cornerRadius = 12
+        clip.layer?.masksToBounds = true
+        let slider = NSView(frame: clip.bounds)
+        slider.autoresizingMask = [.width, .height]
+        hosting.frame = slider.bounds
+        slider.addSubview(hosting)
+        // The handle is hidden under the open dashboard, so this grip moves both up and down.
+        let grip = DashGripView(frame: NSRect(x: (slider.bounds.width - 120) / 2, y: slider.bounds.height - 14, width: 120, height: 14))
+        grip.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin]
+        grip.onDrag = { [weak self] dy in self?.dashDrag(by: dy) }
+        grip.onDragEnded = { [weak self] in
+            guard let self, let panel = self.panel else { return }
+            self.settings.saveFloatingBallOrigin(panel.frame.origin)
+        }
+        slider.addSubview(grip)
+        clip.addSubview(slider)
+        dash.contentView = clip
+        dashHosting = hosting
+        dashSlider = slider
         return dash
     }
 
@@ -594,4 +637,28 @@ private struct FloatingBallView: View {
 /// Borderless panels refuse key status by default; the dashboard needs it for text fields and keyboard focus.
 private final class KeyablePanel: NSPanel {
     override var canBecomeKey: Bool { true }
+}
+
+/// Small pill at the top of the edge dashboard; vertical drags move the dashboard and its handle.
+private final class DashGripView: NSView {
+    var onDrag: ((CGFloat) -> Void)?
+    var onDragEnded: (() -> Void)?
+    private var lastY: CGFloat = 0
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let pill = NSRect(x: bounds.midX - 18, y: bounds.midY - 2, width: 36, height: 4)
+        NSColor(white: 0.75, alpha: 0.8).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 2, yRadius: 2).fill()
+    }
+
+    override func mouseDown(with event: NSEvent) { lastY = NSEvent.mouseLocation.y; NSCursor.closedHand.set() }
+    override func mouseDragged(with event: NSEvent) {
+        let y = NSEvent.mouseLocation.y
+        onDrag?(y - lastY)
+        lastY = y
+    }
+    override func mouseUp(with event: NSEvent) { NSCursor.openHand.set(); onDragEnded?() }
 }
