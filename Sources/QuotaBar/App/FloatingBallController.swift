@@ -233,7 +233,8 @@ final class FloatingBallController: NSObject {
         let wasVisible = dash.isVisible
         let target = dashFrame(for: dash, visible: visible)
         if !wasVisible {
-            dash.setFrame(target.offsetBy(dx: 24, dy: 0), display: false)
+            // Slide distance stays under the 23pt handle+gap, so it never crosses into a monitor on the right.
+            dash.setFrame(target.offsetBy(dx: 16, dy: 0), display: false)
             dash.alphaValue = 0
             dash.orderFrontRegardless()
         }
@@ -253,7 +254,7 @@ final class FloatingBallController: NSObject {
         dashTimer?.invalidate()
         dashTimer = nil
         guard let dash = dashPanel, dash.isVisible else { return }
-        let out = dash.frame.offsetBy(dx: 24, dy: 0)
+        let out = dash.frame.offsetBy(dx: 16, dy: 0)
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.2
             dash.animator().setFrame(out, display: true)
