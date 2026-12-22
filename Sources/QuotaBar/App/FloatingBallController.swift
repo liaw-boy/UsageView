@@ -216,6 +216,27 @@ final class FloatingBallController: NSObject {
     private var dashSlider: NSView?
     private var dashTimer: Timer?
     private var dashOutsideTicks = 0
+    /// Set while the dashboard was opened by the shortcut and the pointer has not reached it yet.
+    private var dashPinMonitor: Any?
+
+    /// For the global shortcut.
+    func toggleDashboard() {
+        guard let view = dragView else { return }
+        guard settings.floatingBallEdgeHide else { return handleLeftClick(from: view) }
+        if dashTimer != nil { return hideDashPanel() }
+        showDashPanel()
+        guard dashTimer != nil else { return } // no screen to show it on
+        unpinDash()
+        // The pointer is elsewhere, so leaving can't close it: a click in another app does, until the pointer comes in.
+        dashPinMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in self?.hideDashPanel() }
+        }
+    }
+
+    private func unpinDash() {
+        if let dashPinMonitor { NSEvent.removeMonitor(dashPinMonitor) }
+        dashPinMonitor = nil
+    }
 
     /// Slides the dashboard in from the right edge as its own window, level with the handle.
     private func showDashPanel() {
@@ -255,6 +276,7 @@ final class FloatingBallController: NSObject {
     }
 
     private func hideDashPanel() {
+        unpinDash()
         dashTimer?.invalidate()
         dashTimer = nil
         guard let dash = dashPanel, dash.isVisible, let hosting = dashSlider else { return }
@@ -286,7 +308,8 @@ final class FloatingBallController: NSObject {
         let inside = NSEvent.pressedMouseButtons != 0
             || dash.frame.insetBy(dx: -8, dy: -8).contains(mouse) || panel.frame.insetBy(dx: -4, dy: -4).contains(mouse)
             || NSApp.window(withWindowNumber: NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0)) != nil
-        dashOutsideTicks = inside ? 0 : dashOutsideTicks + 1
+        if inside, dash.frame.contains(mouse) { unpinDash() }
+        dashOutsideTicks = inside || dashPinMonitor != nil ? 0 : dashOutsideTicks + 1
         if dashOutsideTicks >= 2 { hideDashPanel() }
     }
 

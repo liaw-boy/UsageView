@@ -52,6 +52,7 @@ final class AppContainer {
     private var opencodeCancellable: AnyCancellable?
     private var bridgeCancellable: AnyCancellable?
     private var bridgeRetry: AnyCancellable?
+    private var shortcutCancellable: AnyCancellable?
 
     init() {
         store = SnapshotStore(settings: settings, network: NetworkMonitor(), fetchIncident: ServiceStatus.fetch)
@@ -59,6 +60,11 @@ final class AppContainer {
         statusItem = StatusItemController(store: store, settings: settings, updater: updater)
         floatingBall = FloatingBallController(store: store, settings: settings, statusItem: statusItem)
         MainWindowController.shared.configure(store: store, settings: settings, updater: updater)
+        GlobalHotKey.shared.onPress = { [weak self] in
+            guard let self else { return }
+            if !self.statusItem.togglePopoverFromMenuBar() { self.floatingBall.toggleDashboard() }
+        }
+        shortcutCancellable = settings.$panelShortcut.removeDuplicates().sink { GlobalHotKey.shared.shortcut = $0 }
         // Only fetches providers that have no cached snapshot or whose persisted `fetchedAt` has exceeded `refreshMinutes`.
         // Restarting the app never re-fetches fresh cached providers!
         Task { await store.refresh(manual: false) }
@@ -125,7 +131,10 @@ final class QuotaNotifier {
         self.store = store
         self.settings = settings
         cancellable = store.$states.sink { [weak self] states in
-            guard settings.notificationsEnabled else { return }
+            guard settings.notificationsEnabled else {
+                self?.previousLines = [:] // or turning alerts back on would announce a refill from long ago
+                return
+            }
             self?.evaluate(states)
         }
         // Check every 30s whether any active window's `resetsAt` timestamp just passed
@@ -138,7 +147,11 @@ final class QuotaNotifier {
 
     private func evaluate(_ states: [ProviderID: ProviderState]) {
         let now = Date()
-        for (id, state) in states where settings?.isTracked(id) == true {
+        for (id, state) in states {
+            guard settings?.isTracked(id) == true else {
+                previousLines = previousLines.filter { !$0.key.hasPrefix("\(id.rawValue):") }
+                continue
+            }
             guard let snap = state.snapshot else { continue }
             for line in snap.lines {
                 let lineKey = "\(id.rawValue):\(line.id)"

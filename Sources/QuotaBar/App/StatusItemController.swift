@@ -120,6 +120,13 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         togglePopover(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
+    /// For the global shortcut. False when the menu bar icon is off, so the floating ball should open its panel instead.
+    func togglePopoverFromMenuBar() -> Bool {
+        guard settings.menuBarIconEnabled, let button = statusItem.button else { return false }
+        togglePopover(from: button)
+        return true
+    }
+
     /// Fills the rings and bars from empty as a dashboard opens.
     func playGaugeReveal() {
         guard !Motion.isReduced else { return }

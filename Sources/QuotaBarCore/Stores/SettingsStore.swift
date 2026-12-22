@@ -94,6 +94,10 @@ public final class SettingsStore: ObservableObject {
     @Published public var serviceStatusEnabled: Bool {
         didSet { defaults.set(serviceStatusEnabled, forKey: "serviceStatusEnabled") }
     }
+    /// Opens and closes the panel from any app. None by default, so nothing is taken from other apps unasked.
+    @Published public var panelShortcut: GlobalShortcut? {
+        didSet { defaults.set(panelShortcut.flatMap { try? JSONEncoder().encode($0) }, forKey: "panelShortcut") }
+    }
     /// Read Claude limits from Claude Code's status line (installs `ClaudeStatusLineBridge`) instead of mostly polling the API.
     @Published public var claudeStatusLineBridge: Bool {
         didSet { defaults.set(claudeStatusLineBridge, forKey: "claudeStatusLineBridge") }
@@ -225,6 +229,7 @@ public final class SettingsStore: ObservableObject {
         notificationsEnabled = defaults.object(forKey: "notifications") as? Bool ?? true
         unusedWeeklyReminder = defaults.bool(forKey: "unusedWeeklyReminder")
         serviceStatusEnabled = defaults.object(forKey: "serviceStatusEnabled") as? Bool ?? true
+        panelShortcut = defaults.data(forKey: "panelShortcut").flatMap { try? JSONDecoder().decode(GlobalShortcut.self, from: $0) }
         claudeStatusLineBridge = defaults.object(forKey: "claudeStatusLineBridge") as? Bool ?? true
 
         let barMode = MultiProviderDisplayMode(rawValue: defaults.string(forKey: "menuBarDisplayMode") ?? "") ?? .all

@@ -1400,6 +1400,8 @@ struct SettingsView: View {
                     isOn: $settings.serviceStatusEnabled
                 )
 
+                ShortcutRecorder(shortcut: $settings.panelShortcut)
+
                 SettingsToggleRow(
                     title: "登入 macOS 時自動啟動",
                     subtitle: "無 Dock 圖示常駐狀態列",
