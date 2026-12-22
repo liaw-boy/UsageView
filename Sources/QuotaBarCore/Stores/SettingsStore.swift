@@ -298,6 +298,15 @@ public final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Whether anything on screen rotates; the edge handle that replaces an auto-hidden ball shows no readings.
+    var showsCarousel: Bool {
+        func rotates(_ target: StripTarget) -> Bool {
+            strip(target).displayMode == .carousel && ProviderID.allCases.filter { isShown($0, on: target) }.count > 1
+        }
+        return (menuBarIconEnabled && rotates(.menuBar))
+            || (floatingBallEnabled && !floatingBallEdgeHide && rotates(.floatingBall))
+    }
+
     /// Providers eligible for that surface's "單一顯示" selector.
     public func availableProviders(for target: StripTarget) -> [ProviderID] {
         let shown = ProviderID.allCases.filter { isShown($0, on: target) }

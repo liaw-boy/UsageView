@@ -57,6 +57,8 @@ public actor LocalUsageScanner {
         let mtime: Date
         let size: Int64
         let records: [Record]
+        /// Bytes covered by `records`, for logs that can resume from there; nil in caches written before v0.13.2.
+        var parsedBytes: Int?
     }
 
     private var fileCache: [String: CachedFile] = [:]
@@ -71,8 +73,9 @@ public actor LocalUsageScanner {
         loadedDiskCache = true
         // Our own superseded caches (records without project names or pre-fix Codex/Antigravity parsing).
         let cacheDir = diskCacheURL.deletingLastPathComponent()
-        try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("local-spend-cache-v2.json"))
-        try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("local-spend-cache-v3.json"))
+        for v in 1...3 {
+            try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("local-spend-cache-v\(v).json"))
+        }
         if let data = try? Data(contentsOf: diskCacheURL),
            let decoded = try? JSONDecoder().decode([String: CachedFile].self, from: data) {
             fileCache = decoded
@@ -105,6 +108,7 @@ public actor LocalUsageScanner {
             }
         }
         if fileCache.count != beforeCount {
+            fileCache = fileCache.filter { $0.value.mtime >= since } // older files are never looked up again
             saveDiskCache()
         }
         return Self.summarize(records, provider: provider, now: now)
@@ -146,10 +150,18 @@ public actor LocalUsageScanner {
         let gridStart = cal.date(byAdding: .day, value: -6, to: startOfToday) ?? startOfToday
         var sidechain = 0
         var projectAcc: [String: (week: Double, cost: Double, tok: Int)] = [:]
+        // Neighbouring records mostly share a day and a model; formatting either per record dominated the scan.
+        var day = DateInterval(start: .distantPast, duration: 0)
+        var dayStr = ""
+        var modelNames: [String?: String] = [:]
 
         for r in records where r.timestamp >= since {
+            if r.timestamp < day.start || r.timestamp >= day.end {
+                day = cal.dateInterval(of: .day, for: r.timestamp) ?? DateInterval(start: r.timestamp, duration: 0)
+                dayStr = dateFormatter.string(from: r.timestamp)
+            }
             if r.timestamp >= gridStart, r.timestamp <= now,
-               let d = cal.dateComponents([.day], from: gridStart, to: cal.startOfDay(for: r.timestamp)).day, (0..<7).contains(d) {
+               let d = cal.dateComponents([.day], from: gridStart, to: day.start).day, (0..<7).contains(d) {
                 let i = d * 24 + cal.component(.hour, from: r.timestamp)
                 hourly[i] += r.tokens
                 hourlyReq[i] += 1
@@ -165,13 +177,13 @@ public actor LocalUsageScanner {
             monthCost += r.costUSD
             monthTok += r.tokens
 
-            let mName = Self.cleanModelName(r.model, provider: provider)
+            let mName = modelNames[r.model] ?? Self.cleanModelName(r.model, provider: provider)
+            modelNames[r.model] = mName
             let accKey = (r.vendor ?? "") + "\u{1F}" + mName
             var acc = modelAcc[accKey] ?? ModelAcc(name: mName, vendor: r.vendor)
             acc.monthCost += r.costUSD
             acc.monthTok += r.tokens
 
-            let dayStr = dateFormatter.string(from: r.timestamp)
             var d = dailyAcc[dayStr] ?? (0, 0.0)
             d.tok += r.tokens
             d.cost += r.costUSD
@@ -282,7 +294,7 @@ public actor LocalUsageScanner {
 
         var raw: [Record] = []
         for file in files {
-            raw.append(contentsOf: cachedRecords(for: file, parser: Self.parseClaudeJSONL))
+            raw.append(contentsOf: cachedRecords(for: file, parser: Self.resumeClaudeJSONL))
         }
         // Deduplicate by (message.id, requestId) keeping highest token count / non-sidechain
         var byKey: [String: Int] = [:]
@@ -303,6 +315,22 @@ public actor LocalUsageScanner {
             }
         }
         return deduped
+    }
+
+    /// Claude logs are append-only and each line stands alone, so a grown file only needs its new lines parsed.
+    /// Stops at the last newline: a half-written final line is picked up once it is complete.
+    /// shortcut: a file rewritten in place to the same or larger size keeps old records, compare a content hash if Claude Code ever does that.
+    static func resumeClaudeJSONL(_ data: Data, previous: [Record], parsedBytes: Int?) -> (records: [Record], parsedBytes: Int?) {
+        let newline = UInt8(ascii: "\n")
+        var start = 0
+        var records: [Record] = []
+        if let done = parsedBytes, done > 0, done <= data.count, data[data.startIndex + done - 1] == newline {
+            start = done
+            records = previous
+        }
+        guard let end = data[(data.startIndex + start)...].lastIndex(of: newline).map({ $0 + 1 }) else { return (records, start) }
+        records += parseClaudeJSONL(data[(data.startIndex + start)..<end])
+        return (records, end - data.startIndex)
     }
 
     static func parseClaudeJSONL(_ data: Data) -> [Record] {
@@ -448,7 +476,7 @@ public actor LocalUsageScanner {
 
         var out: [Record] = []
         for file in files {
-            out.append(contentsOf: cachedRecords(for: file, parser: Self.parseCodexJSONL))
+            out.append(contentsOf: cachedRecords(for: file) { data, _, _ in (Self.parseCodexJSONL(data), nil) })
         }
         return out
     }
@@ -660,21 +688,23 @@ public actor LocalUsageScanner {
 
     // MARK: - File Discovery & Cache
 
-    private func cachedRecords(for url: URL, parser: (Data) -> [Record]) -> [Record] {
+    /// `parser` gets the file plus what the previous parse produced, and returns how far it read (nil: always reparse).
+    private func cachedRecords(for url: URL, parser: (Data, [Record], Int?) -> (records: [Record], parsedBytes: Int?)) -> [Record] {
         let path = url.path
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: path) else { return [] }
         let mtime = (attrs[.modificationDate] as? Date) ?? .distantPast
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-        if let cached = fileCache[path], cached.mtime == mtime, cached.size == size {
+        let cached = fileCache[path]
+        if let cached, cached.mtime == mtime, cached.size == size {
             return cached.records
         }
         guard size > 0, size <= 1_000_000_000 else { return [] }
-        let records: [Record] = autoreleasepool {
-            guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return [] }
-            return parser(data)
+        let result: (records: [Record], parsedBytes: Int?) = autoreleasepool {
+            guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return ([], nil) }
+            return parser(data, cached?.records ?? [], cached?.parsedBytes)
         }
-        fileCache[path] = CachedFile(mtime: mtime, size: size, records: records)
-        return records
+        fileCache[path] = CachedFile(mtime: mtime, size: size, records: result.records, parsedBytes: result.parsedBytes)
+        return result.records
     }
 
     private func discoverFiles(under roots: [URL], ext: String, modifiedSince since: Date) -> [URL] {

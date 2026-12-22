@@ -61,6 +61,7 @@ public final class SnapshotStore: ObservableObject {
     private var claudeLimitsModified: Date?
     private var refreshTimer: Timer?
     private var carouselTimer: Timer?
+    private var lastCarouselTick = Date()
     private var lastManualRefresh: Date?
     private let network: NetworkMonitoring?
     private let networkRestoreDelay: TimeInterval
@@ -176,6 +177,9 @@ public final class SnapshotStore: ObservableObject {
         let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                // Every tick redraws all surfaces; without a carousel only the time-based reset colours need it.
+                guard self.settings.showsCarousel || Date().timeIntervalSince(self.lastCarouselTick) >= 60 else { return }
+                self.lastCarouselTick = Date()
                 self.carouselTick &+= 1
             }
         }
@@ -299,10 +303,12 @@ public final class SnapshotStore: ObservableObject {
 
     /// Updates offline local token spend and locally readable plan names on cached snapshots without hitting remote APIs.
     public func refreshLocalMetadata() async {
-        var changed = false
-        for id in trackedProviders {
-            guard var snap = states[id]?.snapshot else { continue }
+        var anyChanged = false
+        for id in trackedProviders where states[id]?.snapshot != nil {
             let spend = await LocalUsageScanner.shared.scan(provider: id)
+            // Read after the scan: a fetch may have replaced the snapshot meanwhile and must not be overwritten.
+            guard var snap = states[id]?.snapshot else { continue }
+            var changed = false
             if snap.localSpend != spend {
                 snap.localSpend = spend
                 changed = true
@@ -318,9 +324,10 @@ public final class SnapshotStore: ObservableObject {
             }
             if changed {
                 states[id]?.snapshot = snap
+                anyChanged = true
             }
         }
-        if changed { saveCache() }
+        if anyChanged { saveCache() }
     }
 
     private func apply(_ id: ProviderID, _ result: Result<ProviderFetchResult, Error>, localSpend: LocalSpendSummary?) {

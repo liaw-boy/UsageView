@@ -84,6 +84,35 @@ final class UsageStatisticsTests: XCTestCase {
         XCTAssertEqual(LocalUsageScanner.parseCodexJSONL(Data(codex.utf8)).first?.project, "sample-api")
     }
 
+    func testResumingClaudeLogMatchesFullParseAtEveryCut() {
+        let full = Data((1...3).map { i in
+            #"{"cwd":"/work/demo-app","type":"assistant","timestamp":"2030-06-12T10:0\#(i):00Z","message":{"model":"claude-sonnet-4-6","usage":{"input_tokens":\#(i)0,"output_tokens":5}}}"# + "\n"
+        }.joined().utf8)
+        let expected = [15, 25, 35]
+        for cut in 0...full.count {
+            let first = LocalUsageScanner.resumeClaudeJSONL(Data(full.prefix(cut)), previous: [], parsedBytes: nil)
+            let second = LocalUsageScanner.resumeClaudeJSONL(full, previous: first.records, parsedBytes: first.parsedBytes)
+            XCTAssertEqual(second.records.map(\.tokens), expected, "cut at \(cut)")
+            XCTAssertEqual(second.parsedBytes, full.count)
+        }
+        let kept = LocalUsageScanner.resumeClaudeJSONL(full, previous: [record(0, tokens: 999)], parsedBytes: full.count)
+        XCTAssertEqual(kept.records.map(\.tokens), [999], "already parsed bytes are not read again")
+        // A file that shrank, or no longer has a line break where we stopped, is parsed from scratch.
+        for stale in [full.count + 50, full.count - 3] {
+            let r = LocalUsageScanner.resumeClaudeJSONL(full, previous: [record(0)], parsedBytes: stale)
+            XCTAssertEqual(r.records.map(\.tokens), expected)
+        }
+    }
+
+    func testSummaryKeepsDaysAndModelsApartWhenInterleaved() throws {
+        let other = LocalUsageScanner.Record(timestamp: now.addingTimeInterval(-86_400), tokens: 7, costUSD: 1, model: "claude-haiku-4-5")
+        let midnight = LocalUsageScanner.Record(timestamp: cal.startOfDay(for: now), tokens: 3, costUSD: 1, model: "claude-haiku-4-5")
+        let s = try XCTUnwrap(LocalUsageScanner.summarize([record(0), other, midnight, record(1), other], provider: .claude, now: now, calendar: cal))
+        XCTAssertEqual(s.dailyHistory.map(\.date), ["2030-06-10", "2030-06-09"])
+        XCTAssertEqual(s.dailyHistory.map(\.tokens), [203, 14], "exact midnight belongs to the new day")
+        XCTAssertEqual(s.models.count, 2)
+    }
+
     func testCleanModelNameDoesNotMisclassifyGeminiAsCodexMini() {
         XCTAssertEqual(LocalUsageScanner.cleanModelName("gemini-4-neon", provider: .antigravity), "Gemini 4 Neon")
         XCTAssertEqual(LocalUsageScanner.cleanModelName("gemini-4-hydrogen-tiered-high", provider: .antigravity), "Gemini 4 Hydrogen")

@@ -283,6 +283,25 @@ final class QuotaBarTests: XCTestCase {
     }
 
     @MainActor
+    func testCarouselOnlyRunsWhenSomethingOnScreenRotates() {
+        let s = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        s.menuBarDisplayMode = .all
+        s.floatingBallDisplayMode = .carousel
+        XCTAssertFalse(s.showsCarousel, "the ball is off")
+        s.floatingBallEnabled = true
+        XCTAssertTrue(s.showsCarousel)
+        s.floatingBallEdgeHide = true
+        XCTAssertFalse(s.showsCarousel, "only the edge handle is visible")
+        s.menuBarDisplayMode = .carousel
+        XCTAssertTrue(s.showsCarousel)
+        for id in ProviderID.allCases where id != .claude { s.setShownInMenuBar(id, false) }
+        XCTAssertFalse(s.showsCarousel, "a single provider has nothing to rotate to")
+        s.setShownInMenuBar(.codex, true)
+        s.menuBarIconEnabled = false
+        XCTAssertFalse(s.showsCarousel, "the menu bar icon is hidden")
+    }
+
+    @MainActor
     func testFloatingBallHasItsOwnDisplaySettings() {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         defaults.set("carousel", forKey: "menuBarDisplayMode")

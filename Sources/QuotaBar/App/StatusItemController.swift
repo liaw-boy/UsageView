@@ -89,7 +89,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     }
 
     private func updateStrip() {
-        guard let button = statusItem.button else { return }
+        guard settings.menuBarIconEnabled, let button = statusItem.button else { return }
         let view = MenuBarStripView(store: store, settings: settings)
         let renderer = ImageRenderer(content: view)
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
