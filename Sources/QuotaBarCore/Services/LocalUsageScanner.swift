@@ -64,16 +64,16 @@ public actor LocalUsageScanner {
     private var fileCache: [String: CachedFile] = [:]
     private var loadedDiskCache = false
     private let diskCacheURL: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("QuotaBar/local-spend-cache-v4.json")
+        .appendingPathComponent("QuotaBar/local-spend-cache-v5.json")
 
     public init() {}
 
     private func ensureDiskCacheLoaded() {
         guard !loadedDiskCache else { return }
         loadedDiskCache = true
-        // Our own superseded caches (records without project names or pre-fix Codex/Antigravity parsing).
+        // Our own superseded caches (records hold their cost, so a price change needs a new cache).
         let cacheDir = diskCacheURL.deletingLastPathComponent()
-        for v in 1...3 {
+        for v in 1...4 {
             try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("local-spend-cache-v\(v).json"))
         }
         if let data = try? Data(contentsOf: diskCacheURL),
@@ -255,6 +255,7 @@ public actor LocalUsageScanner {
         if l.contains("gemini-4-carbon") || l.contains("gemini 4 carbon") { return "Gemini 4 Carbon" }
         if l.contains("gemini-4-argon") || l.contains("gemini 4 argon") { return "Gemini 4 Argon" }
         if l.contains("gemini-4-hydrogen") || l.contains("gemini 4 hydrogen") { return "Gemini 4 Hydrogen" }
+        if l.contains("gemini-4-helium") || l.contains("gemini-helium") { return "Gemini 4 Helium" }
         if l.contains("gemini-3.8-flash") || l.contains("gemini 3.8 flash") { return "Gemini 3.8 Flash" }
         if l.contains("gemini-3.1-pro") || l.contains("gemini-3-pro") { return "Gemini 3.1 Pro" }
         if l.contains("gemini-2.5-pro") { return "Gemini 2.5 Pro" }
@@ -262,17 +263,15 @@ public actor LocalUsageScanner {
         if l.contains("flash") { return "Gemini Flash" }
         if l.contains("argon") { return "Gemini Argon" }
         if l.contains("gemini") { return "Gemini Pro" }
-        if l.contains("sonnet-5-5") || l.contains("sonnet 5.5") { return "Claude Sonnet 5.5" }
-        if l.contains("sonnet-4-6") { return "Claude Sonnet 4.6" }
-        if l.contains("sonnet-4-5") { return "Claude Sonnet 4.5" }
-        if l.contains("sonnet-3-7") || l.contains("3-7-sonnet") { return "Claude 3.7 Sonnet" }
-        if l.contains("sonnet-3-5") || l.contains("3-5-sonnet") { return "Claude 3.5 Sonnet" }
-        if l.contains("opus-5-5") || l.contains("opus 5.5") { return "Claude Opus 5.5" }
-        if l.contains("opus") { return "Claude Opus" }
-        if l.contains("haiku") { return "Claude Haiku" }
-        if l.contains("fable") { return "Claude Fable" }
-        if l.contains("gpt-5") { return "GPT-5" }
-        if l.contains("gpt-4") { return "GPT-4o" }
+        if let claude = ClaudeModel(l) { return claude.displayName }
+        if l.hasPrefix("gpt-4") { return "GPT-4o" }
+        if l.hasPrefix("gpt-") {
+            // "gpt-5.3-codex" → "GPT-5.3 Codex"; dates and effort suffixes are dropped.
+            let parts = l.split(separator: "-")
+            let variants = ["codex", "mini", "nano", "pro", "astra", "sol", "terra", "luna"]
+            let named = parts.dropFirst(2).filter { variants.contains(String($0)) }.map(\.capitalized)
+            if parts.count > 1 { return (["GPT-\(parts[1])"] + named).joined(separator: " ") }
+        }
         if l.contains("mini") { return "Codex Mini" }
         return raw
     }
@@ -648,7 +647,8 @@ public actor LocalUsageScanner {
                     model: ev.modelID ?? ev.label ?? "gemini-3.1-pro",
                     input: ev.inputTokens,
                     cacheRead: ev.cacheReadTokens,
-                    output: ev.outputTokens
+                    output: ev.outputTokens,
+                    at: Date(timeIntervalSince1970: TimeInterval(ev.timestampSeconds))
                 )
                 out.append(Record(
                     timestamp: Date(timeIntervalSince1970: TimeInterval(ev.timestampSeconds)),
@@ -737,9 +737,39 @@ public actor LocalUsageScanner {
     }
 }
 
-// MARK: - Official API Model Pricing Table (USD per 1M tokens)
+/// Family and version read from a Claude model ID ("claude-opus-5-6", "claude-3-7-sonnet-20250219", "claude-opus-4-20250514").
+struct ClaudeModel {
+    let family: String
+    /// Nil when the ID names no version (e.g. the alias "sonnet").
+    let version: Double?
+    private let familyFirst: Bool
 
-private enum ModelRateTable {
+    init?(_ id: String) {
+        let parts = id.lowercased().split { !$0.isLetter && !$0.isNumber }
+        guard let at = parts.firstIndex(where: { ["opus", "sonnet", "haiku", "fable", "mythos"].contains($0) }) else { return nil }
+        // Longer numbers are release dates, not versions.
+        func leadingNumbers(_ s: ArraySlice<Substring>) -> [Substring] {
+            Array(s.prefix { $0.count <= 2 && Int($0) != nil }.prefix(2))
+        }
+        let after = leadingNumbers(parts[(at + 1)...])
+        let numbers = after.isEmpty ? leadingNumbers(parts[..<at].drop { Int($0) == nil }) : after
+        family = String(parts[at])
+        familyFirst = !after.isEmpty
+        version = numbers.isEmpty ? nil : Double(numbers.joined(separator: "."))
+    }
+
+    var displayName: String {
+        guard let version else { return "Claude \(family.capitalized)" }
+        let v = version == version.rounded() ? String(Int(version)) : String(version)
+        return familyFirst ? "Claude \(family.capitalized) \(v)" : "Claude \(v) \(family.capitalized)"
+    }
+}
+
+// MARK: - Official API Model Pricing Table (USD per 1M tokens, checked 2026-12-22)
+
+/// Standard-tier list prices. Data-residency surcharges, cache storage and OpenAI / Gemini cache-write fees are not
+/// included because the local logs do not record them.
+enum ModelRateTable {
     static func estimateClaudeCost(
         model: String,
         input: Int,
@@ -749,64 +779,82 @@ private enum ModelRateTable {
         output: Int,
         isFast: Bool
     ) -> Double {
-        let m = model.lowercased()
-        let (inRate, outRate): (Double, Double)
-        if m.contains("opus-4-1") || m.contains("opus-4-0") || m.contains("opus-4-2025") {
-            (inRate, outRate) = (15.0, 75.0)
-        } else if m.contains("opus-5-5") {
-            (inRate, outRate) = (4.0, 20.0)
-        } else if m.contains("opus") {
-            // Claude Opus 4.5 / 4.6 / 4.7 / 4.8 / 5
-            (inRate, outRate) = (5.0, 25.0)
-        } else if m.contains("fable") {
-            (inRate, outRate) = (10.0, 50.0)
-        } else if m.contains("haiku") {
-            (inRate, outRate) = (1.0, 5.0)
-        } else {
-            // Default to Claude Sonnet 4 / 4.5 / 4.6 ($3 / $15 per MTok)
-            (inRate, outRate) = (3.0, 15.0)
+        let parsed = ClaudeModel(model)
+        let v = parsed?.version ?? .infinity // unversioned or unknown: newest known rate
+        let (inRate, outRate, readMultiplier): (Double, Double, Double)
+        switch parsed?.family {
+        case "opus":
+            (inRate, outRate, readMultiplier) = v < 4.5 ? (15, 75, 0.1) : v < 5.5 ? (5, 25, 0.1) : (4, 20, 0.05)
+        case "fable", "mythos":
+            (inRate, outRate, readMultiplier) = v < 5.1 ? (10, 50, 0.1) : v < 5.2 ? (10, 50, 0.025) : (8, 40, 0.025)
+        case "haiku" where v < 5.5:
+            (inRate, outRate, readMultiplier) = (1, 5, 0.1)
+        case "haiku":
+            let isLong = input + cacheWrite5m + cacheWrite1h + cacheRead > 100_000
+            (inRate, outRate, readMultiplier) = isLong ? (0.5, 2.5, 0.1) : (0.1, 0.5, 0.1)
+        default:
+            (inRate, outRate, readMultiplier) = v < 5 ? (3, 15, 0.1) : v < 5.5 ? (2, 10, 0.1) : (2, 10, 0.05)
         }
-        let mult = isFast ? 2.0 : 1.0
-        let cw5mRate = inRate * 1.25
-        let cw1hRate = inRate * 2.0
-        let crRate = inRate * 0.10
         let usd = (
             Double(input) * inRate +
-            Double(cacheWrite5m) * cw5mRate +
-            Double(cacheWrite1h) * cw1hRate +
-            Double(cacheRead) * crRate +
+            Double(cacheWrite5m) * inRate * 1.25 +
+            Double(cacheWrite1h) * inRate * 2.0 +
+            Double(cacheRead) * inRate * readMultiplier +
             Double(output) * outRate
         ) / 1_000_000.0
-        return usd * mult
+        return isFast ? usd * 2 : usd
     }
+
+    /// First matching prefix wins, so variants come before their base model.
+    private static let codexRates: [(prefix: String, input: Double, cached: Double, output: Double, hasLongTier: Bool)] = [
+        ("gpt-6-astra", 10, 1, 50, true), ("gpt-6-sol", 2, 0.2, 10, true), ("gpt-6-luna", 0.1, 0.01, 0.5, true),
+        ("gpt-6.1-terra", 1, 0.05, 5, true), ("gpt-6.1-sol", 2, 0.1, 10, true), ("gpt-6.2-sol", 2, 0.1, 10, true),
+        ("gpt-6.2-astra", 8, 0.4, 40, true), ("gpt-6.3-astra", 8, 0.4, 40, true),
+        ("gpt-5.6-luna", 0.2, 0.02, 1.2, true), ("gpt-5.6-terra", 2, 0.2, 12, true), ("gpt-5.6", 5, 0.5, 30, true),
+        ("gpt-5.5-pro", 30, 30, 180, true), ("gpt-5.5", 5, 0.5, 30, true),
+        ("gpt-5.4-pro", 30, 30, 180, true), ("gpt-5.4-mini", 0.75, 0.075, 4.5, false), ("gpt-5.4-nano", 0.2, 0.02, 1.25, false),
+        ("gpt-5.4", 2.5, 0.25, 15, true),
+        ("gpt-5.3", 1.75, 0.175, 14, false), ("gpt-5.2-pro", 21, 21, 168, false), ("gpt-5.2", 1.75, 0.175, 14, false),
+        ("gpt-5.1", 1.25, 0.125, 10, false), ("gpt-5-codex", 1.25, 0.125, 10, false),
+    ]
 
     static func estimateCodexCost(model: String, input: Int, cached: Int, output: Int) -> Double {
         let m = model.lowercased()
-        let (inRate, cacheRate, outRate): (Double, Double, Double)
-        if m.contains("mini") {
-            (inRate, cacheRate, outRate) = (0.40, 0.10, 1.60)
-        } else if m.contains("pro") {
-            (inRate, cacheRate, outRate) = (15.0, 3.75, 60.0)
-        } else {
-            // GPT-5 / GPT-5.1 / GPT-5.2 / GPT-5.3 Codex / GPT-5.4 standard API rates
-            (inRate, cacheRate, outRate) = (2.50, 0.25, 10.0)
-        }
-        return (Double(input) * inRate + Double(cached) * cacheRate + Double(output) * outRate) / 1_000_000.0
+        let known = codexRates.first { m.hasPrefix($0.prefix) }
+        // Models without a published price keep a rough estimate.
+        let rate = known ?? (m.contains("mini") ? ("", 0.40, 0.10, 1.60, false) : ("", 2.50, 0.25, 10, false))
+        let isLong = rate.hasLongTier && input + cached > 272_000
+        return ((Double(input) * rate.input + Double(cached) * rate.cached) * (isLong ? 2 : 1)
+            + Double(output) * rate.output * (isLong ? 1.5 : 1)) / 1_000_000.0
     }
 
-    static func estimateAntigravityCost(model: String, input: Int, cacheRead: Int, output: Int) -> Double {
+    private static let argonPriceChange = Date(timeIntervalSince1970: 1_796_083_200) // 2026-12-01 UTC
+    private static let flashPriceChange = Date(timeIntervalSince1970: 1_798_761_600) // 2027-01-01 UTC
+
+    static func estimateAntigravityCost(model: String, input: Int, cacheRead: Int, output: Int, at date: Date) -> Double {
         let m = model.lowercased()
-        if m.contains("claude") || m.contains("sonnet") || m.contains("opus") {
+        if m.contains("claude") || ClaudeModel(m) != nil {
             return estimateClaudeCost(model: m, input: input, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: cacheRead, output: output, isFast: false)
         }
+        let isLong = input + cacheRead > 200_000
         let (inRate, cacheRate, outRate): (Double, Double, Double)
         if m.contains("argon") {
-            (inRate, cacheRate, outRate) = (2.0, 0.10, 10.0)
+            (inRate, cacheRate, outRate) = date < argonPriceChange ? (2, 0.10, 10) : (4, 0.20, 20)
+        } else if m.contains("carbon") {
+            (inRate, cacheRate, outRate) = (4, 0.20, 20)
+        } else if m.contains("neon") {
+            (inRate, cacheRate, outRate) = (3, 0.15, 15)
+        } else if m.contains("hydrogen") || m.contains("helium") {
+            (inRate, cacheRate, outRate) = (1.5, 0.075, 7.5)
+        } else if m.contains("2.5-flash") {
+            (inRate, cacheRate, outRate) = (0.30, 0.03, 2.5)
         } else if m.contains("flash") {
-            (inRate, cacheRate, outRate) = (0.75, 0.075, 3.75)
+            (inRate, cacheRate, outRate) = date < flashPriceChange ? (0.75, 0.075, 3.75) : (1.5, 0.15, 7.5)
+        } else if m.contains("2.5-pro") {
+            (inRate, cacheRate, outRate) = isLong ? (2.5, 0.25, 15) : (1.25, 0.125, 10)
         } else {
-            // Gemini 3.1 Pro / Gemini Pro
-            (inRate, cacheRate, outRate) = (1.25, 0.125, 10.0)
+            // Gemini 3.1 Pro
+            (inRate, cacheRate, outRate) = isLong ? (4, 0.40, 18) : (2, 0.20, 12)
         }
         return (Double(input) * inRate + Double(cacheRead) * cacheRate + Double(output) * outRate) / 1_000_000.0
     }
