@@ -1352,7 +1352,7 @@ struct SettingsView: View {
 
                 SettingsToggleRow(
                     title: "額度警示與滿血重置通知",
-                    subtitle: "超過 80% / 95% 警告，以及額度重置回滿時通知",
+                    subtitle: "超過 80% / 95%、預估會提早用完，以及額度重置回滿時通知",
                     isOn: $settings.notificationsEnabled
                 )
 

@@ -107,10 +107,13 @@ extension AppContainer {
 }
 
 /// Threshold & Reset notifications:
-/// 1. Alerts once per reset window when crossing 80% or 95% usage.
+/// 1. Alerts once per reset window when crossing 80% or 95% usage, or when the current pace runs out well before the reset.
 /// 2. Alerts when a previously used window (>= 20% used) crosses its reset time or refills back to full (< 10% used).
 @MainActor
 final class QuotaNotifier {
+    private static let alertLogKey = "sentQuotaAlerts"
+    private var alertLog = QuotaAlertLog(
+        sent: UserDefaults.standard.dictionary(forKey: alertLogKey) as? [String: Date] ?? [:])
     private var fired = Set<String>()
     private var previousLines: [String: (usedPercent: Double, resetsAt: Date?)] = [:]
     private var cancellable: AnyCancellable?
@@ -159,16 +162,16 @@ final class QuotaNotifier {
                 }
                 previousLines[lineKey] = (line.usedPercent, line.resetsAt)
 
-                // 2. Check high-usage thresholds (80% / 95%)
-                for threshold in [95.0, 80.0] where line.usedPercent >= threshold {
-                    let key = "\(lineKey):\(Int(threshold)):\(resetKey)"
-                    guard !fired.contains(key) else { break }
-                    fired.insert(key)
-                    send(
-                        title: "\(id.displayName) 額度提醒",
-                        body: "\(line.label) 已使用 \(Int(line.usedPercent.rounded()))%（超過 \(Int(threshold))%）"
-                    )
-                    break
+                // 2. High usage (80% / 95%), or on pace to run out early
+                guard let alert = line.alert(now: now), alertLog.claim(alert, provider: id, line: line, now: now) else { continue }
+                UserDefaults.standard.set(alertLog.sent, forKey: Self.alertLogKey)
+                let used = "\(line.label) 已使用 \(Int(line.usedPercent.rounded()))%"
+                switch alert {
+                case .nearLimit(let threshold):
+                    send(title: "\(id.displayName) 額度提醒", body: "\(used)（超過 \(threshold)%）")
+                case .runningOutEarly(let seconds):
+                    send(title: "\(id.displayName) 用得比較快",
+                         body: "\(used)，照目前速度約 \(MetricLine.durationText(seconds)) 後用完，早於重置時間")
                 }
             }
         }

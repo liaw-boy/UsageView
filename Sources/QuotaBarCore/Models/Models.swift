@@ -73,6 +73,23 @@ public struct MetricLine: Codable, Sendable, Identifiable, Equatable {
         return min(max(elapsed, 0), 1)
     }
 
+    /// Seconds until the quota is used up at the average pace of this window; nil when it lasts until the reset.
+    func secondsToExhaustion(now: Date) -> TimeInterval? {
+        guard let resetsAt, usedPercent > 0, periodSeconds > 0 else { return nil }
+        let remaining = resetsAt.timeIntervalSince(now)
+        let elapsed = periodSeconds - remaining
+        guard remaining > 0, elapsed > 0 else { return nil }
+        let left = (100 - usedPercent) / (usedPercent / elapsed)
+        return left <= remaining ? left : nil
+    }
+
+    /// Duration as "2d 3h" / "1h 20m" / "45m" (at least one minute).
+    public static func durationText(_ seconds: TimeInterval) -> String {
+        let s = max(60, Int(seconds.rounded()))
+        let h = s / 3600
+        return h >= 24 ? "\(h / 24)d \(h % 24)h" : (h > 0 ? "\(h)h \(s % 3600 / 60)m" : "\(s / 60)m")
+    }
+
     /// Burn-rate projection text: estimates spare percentage at reset or time until exhaustion.
     public func projectionText(now: Date = Date()) -> (text: String, isWarning: Bool)? {
         guard let resetsAt, usedPercent > 0, periodSeconds > 0 else { return nil }
@@ -81,17 +98,10 @@ public struct MetricLine: Codable, Sendable, Identifiable, Equatable {
         let elapsed = 1.0 - (remaining / periodSeconds)
         guard elapsed >= 0.05, elapsed < 1.0 else { return nil }
 
-        let projectedTotal = usedPercent / elapsed
-        if projectedTotal >= 100 {
-            let elapsedSeconds = elapsed * periodSeconds
-            let ratePerSecond = usedPercent / max(elapsedSeconds, 1)
-            let secsLeft = max(60, Int(((100.0 - usedPercent) / ratePerSecond).rounded()))
-            let h = secsLeft / 3600
-            let m = (secsLeft % 3600) / 60
-            let dur = h >= 24 ? "\(h / 24)d \(h % 24)h" : (h > 0 ? "\(h)h \(m)m" : "\(m)m")
-            return ("~\(dur) 後耗盡", true)
+        if let left = secondsToExhaustion(now: now) {
+            return ("~\(Self.durationText(left)) 後耗盡", true)
         } else {
-            let spare = max(0, Int((100.0 - projectedTotal).rounded()))
+            let spare = max(0, Int((100.0 - usedPercent / elapsed).rounded()))
             return ("預計剩 ~\(spare)%", false)
         }
     }

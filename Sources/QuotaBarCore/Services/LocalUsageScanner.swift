@@ -250,7 +250,7 @@ public actor LocalUsageScanner {
             case .opencode: return "OpenCode"
             }
         }
-        let l = raw.lowercased()
+        let l = normalizedModelID(raw)
         if l.contains("gemini-4-neon") || l.contains("gemini 4 neon") { return "Gemini 4 Neon" }
         if l.contains("gemini-4-carbon") || l.contains("gemini 4 carbon") { return "Gemini 4 Carbon" }
         if l.contains("gemini-4-argon") || l.contains("gemini 4 argon") { return "Gemini 4 Argon" }
@@ -260,11 +260,16 @@ public actor LocalUsageScanner {
         if l.contains("gemini-3.1-pro") || l.contains("gemini-3-pro") { return "Gemini 3.1 Pro" }
         if l.contains("gemini-2.5-pro") { return "Gemini 2.5 Pro" }
         if l.contains("gemini-2.5-flash") { return "Gemini 2.5 Flash" }
-        if l.contains("flash") { return "Gemini Flash" }
-        if l.contains("argon") { return "Gemini Argon" }
+        if l.hasPrefix("gemini-"), l.contains("-flash"), let v = l.split(separator: "-").dropFirst().first, Double(v) != nil {
+            return "Gemini \(v) Flash" + (l.contains("flash-lite") ? "-Lite" : "")
+        }
+        // Other vendors have "flash" and "mini" models too.
+        let isGemini = provider == .antigravity || l.contains("gemini")
+        if isGemini, l.contains("flash") { return "Gemini Flash" }
+        if isGemini, l.contains("argon") { return "Gemini Argon" }
         if l.contains("gemini") { return "Gemini Pro" }
         if let claude = ClaudeModel(l) { return claude.displayName }
-        if l.hasPrefix("gpt-4") { return "GPT-4o" }
+        if l.hasPrefix("gpt-4o") { return "GPT-4o" }
         if l.hasPrefix("gpt-") {
             // "gpt-5.3-codex" → "GPT-5.3 Codex"; dates and effort suffixes are dropped.
             let parts = l.split(separator: "-")
@@ -272,8 +277,13 @@ public actor LocalUsageScanner {
             let named = parts.dropFirst(2).filter { variants.contains(String($0)) }.map(\.capitalized)
             if parts.count > 1 { return (["GPT-\(parts[1])"] + named).joined(separator: " ") }
         }
-        if l.contains("mini") { return "Codex Mini" }
+        if l.contains("mini"), provider == .codex || l.contains("codex") { return "Codex Mini" }
         return raw
+    }
+
+    /// "openai/GPT-5.4 Mini" → "gpt-5.4-mini": lowercased, without a vendor prefix, dashes for spaces.
+    static func normalizedModelID(_ raw: String) -> String {
+        (raw.split(separator: "/").last.map(String.init) ?? raw).lowercased().replacingOccurrences(of: " ", with: "-")
     }
 
     // MARK: - 1. Claude (`~/.claude/projects/**/*.jsonl`)
@@ -815,11 +825,12 @@ enum ModelRateTable {
         ("gpt-5.4-pro", 30, 30, 180, true), ("gpt-5.4-mini", 0.75, 0.075, 4.5, false), ("gpt-5.4-nano", 0.2, 0.02, 1.25, false),
         ("gpt-5.4", 2.5, 0.25, 15, true),
         ("gpt-5.3", 1.75, 0.175, 14, false), ("gpt-5.2-pro", 21, 21, 168, false), ("gpt-5.2", 1.75, 0.175, 14, false),
-        ("gpt-5.1", 1.25, 0.125, 10, false), ("gpt-5-codex", 1.25, 0.125, 10, false),
+        ("gpt-5.1", 1.25, 0.125, 10, false), ("gpt-5-pro", 15, 15, 120, false), ("gpt-5-mini", 0.25, 0.025, 2, false),
+        ("gpt-5-nano", 0.05, 0.005, 0.4, false), ("gpt-5", 1.25, 0.125, 10, false),
     ]
 
     static func estimateCodexCost(model: String, input: Int, cached: Int, output: Int) -> Double {
-        let m = model.lowercased()
+        let m = LocalUsageScanner.normalizedModelID(model)
         let known = codexRates.first { m.hasPrefix($0.prefix) }
         // Models without a published price keep a rough estimate.
         let rate = known ?? (m.contains("mini") ? ("", 0.40, 0.10, 1.60, false) : ("", 2.50, 0.25, 10, false))
@@ -832,7 +843,7 @@ enum ModelRateTable {
     private static let flashPriceChange = Date(timeIntervalSince1970: 1_798_761_600) // 2027-01-01 UTC
 
     static func estimateAntigravityCost(model: String, input: Int, cacheRead: Int, output: Int, at date: Date) -> Double {
-        let m = model.lowercased()
+        let m = LocalUsageScanner.normalizedModelID(model)
         if m.contains("claude") || ClaudeModel(m) != nil {
             return estimateClaudeCost(model: m, input: input, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: cacheRead, output: output, isFast: false)
         }

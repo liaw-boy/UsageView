@@ -44,6 +44,7 @@ final class ModelPricingTests: XCTestCase {
             ModelRateTable.estimateCodexCost(model: model, input: input, cached: cached, output: output)
         }
         XCTAssertEqual(cost("gpt-5.3-codex", 0, 0, m), 14, accuracy: 1e-9)
+        XCTAssertEqual(cost("gpt-5", m, 0, 0), 1.25, accuracy: 1e-9)
         XCTAssertEqual(cost("gpt-5.1-codex", 0, 0, m), 10, accuracy: 1e-9)
         XCTAssertEqual(cost("gpt-5.4-mini", 0, 0, m), 4.5, accuracy: 1e-9)
         XCTAssertEqual(cost("gpt-5.5-pro", 0, 0, 100_000), 18, accuracy: 1e-9)
@@ -66,6 +67,7 @@ final class ModelPricingTests: XCTestCase {
         XCTAssertEqual(cost("gemini-4-hydrogen", m, m, m, "2026-12-02"), 1.5 + 0.075 + 7.5, accuracy: 1e-9)
         XCTAssertEqual(cost("gemini-3.1-pro", 200_000, 0, m, "2026-12-02"), 0.4 + 12, accuracy: 1e-9)
         XCTAssertEqual(cost("gemini-3.1-pro", 200_000, 1, m, "2026-12-02"), 0.8 + 0.0000004 + 18, accuracy: 1e-9)
+        XCTAssertEqual(cost("Gemini 2.5 Flash", m, 0, 0, "2026-12-02"), 0.3, accuracy: 1e-9)
         XCTAssertEqual(cost("claude-sonnet-5-5-high", m, m, 0, "2026-12-02"), 2.1, accuracy: 1e-9)
     }
 
@@ -77,7 +79,9 @@ final class ModelPricingTests: XCTestCase {
             "claude-3-7-sonnet-20250219": "Claude 3.7 Sonnet", "sonnet": "Claude Sonnet",
             "gemini-helium": "Gemini 4 Helium", "gemini-4-helium": "Gemini 4 Helium",
             "gpt-5.3-codex": "GPT-5.3 Codex", "gpt-6.1-sol": "GPT-6.1 Sol", "gpt-5": "GPT-5", "gpt-4o": "GPT-4o",
-            "gpt-5.4-mini-2026-03-17": "GPT-5.4 Mini",
+            "gpt-5.4-mini-2026-03-17": "GPT-5.4 Mini", "openai/gpt-5.4-mini": "GPT-5.4 Mini", "gpt-4.1": "GPT-4.1",
+            "Gemini 3.1 Pro (High)": "Gemini 3.1 Pro", "gemini-3-flash-preview": "Gemini 3 Flash",
+            "minimax-m2.5": "minimax-m2.5", "deepseek-v4-flash": "deepseek-v4-flash",
         ]
         for (raw, name) in names {
             XCTAssertEqual(LocalUsageScanner.cleanModelName(raw, provider: .claude), name, raw)

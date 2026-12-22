@@ -387,7 +387,7 @@ final class QuotaBarTests: XCTestCase {
         )
         let proj2 = fastBurnLine.projectionText(now: now)
         XCTAssertEqual(proj2?.isWarning, true)
-        XCTAssertTrue(proj2?.text.contains("後耗盡") == true)
+        XCTAssertEqual(proj2?.text, "~37m 後耗盡")
     }
     func testAntigravityRefreshTriesAtMostFourClientPairs() {
         let pairs = (0..<9).map { (id: "id-\($0)", secret: "sec-\($0)") }
