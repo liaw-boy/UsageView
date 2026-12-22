@@ -40,6 +40,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     private let model = MainWindowModel()
     private var window: NSWindow?
+    private var content: NSViewController?
     private var store: SnapshotStore?
     private var settings: SettingsStore?
     private var updater: UpdateService?
@@ -69,6 +70,12 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             w.delegate = self
             w.center()
             window = w
+            content = hosting
+        }
+        if let window, window.contentViewController == nil {
+            let frame = window.frame
+            window.contentViewController = content // resizes the window to the content
+            window.setFrame(frame, display: false)
         }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -77,6 +84,11 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // In a closed window SwiftUI still redraws every number animation; detached it stops but keeps its state.
+        DispatchQueue.main.async { [weak self] in
+            guard let window = self?.window, !window.isVisible else { return }
+            window.contentViewController = nil
+        }
     }
 }
 

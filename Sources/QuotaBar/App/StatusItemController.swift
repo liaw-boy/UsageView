@@ -9,6 +9,8 @@ import SwiftUI
 final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
+    /// Only in the popover while it is shown: in a closed one SwiftUI still redraws every number animation.
+    private var popoverContent: NSViewController!
     private let store: SnapshotStore
     private let settings: SettingsStore
     private let updater: UpdateService
@@ -34,7 +36,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         )
         // Auto-size popover height to hug the SwiftUI content with zero wasted top/bottom space!
         hosting.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = hosting
+        popoverContent = hosting
 
         if let button = statusItem.button {
             button.target = self
@@ -76,16 +78,17 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     }
 
     func syncPopoverSize() {
+        DispatchQueue.main.async { [weak self] in self?.fitPopover() }
+    }
+
+    private func fitPopover() {
         guard let view = popover.contentViewController?.view else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            view.layoutSubtreeIfNeeded()
-            let fitting = view.fittingSize
-            if fitting.height > 10 && fitting.width > 10 {
-                let maxH = (NSScreen.main?.visibleFrame.height ?? 800) - 50
-                let targetH = min(fitting.height, maxH)
-                self.popover.contentSize = NSSize(width: max(392, fitting.width), height: targetH)
-            }
+        view.layoutSubtreeIfNeeded()
+        let fitting = view.fittingSize
+        if fitting.height > 10 && fitting.width > 10 {
+            let maxH = (NSScreen.main?.visibleFrame.height ?? 800) - 50
+            let targetH = min(fitting.height, maxH)
+            popover.contentSize = NSSize(width: max(392, fitting.width), height: targetH)
         }
     }
 
@@ -159,6 +162,8 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
             showingConversations = false
             statsProvider = nil
             onWillShowPopover?()
+            popover.contentViewController = popoverContent
+            fitPopover() // before it shows, so it doesn't open at an old size and jump
             playGaugeReveal()
             popover.animates = !Motion.isReduced
             popover.show(relativeTo: rect, of: view, preferredEdge: preferredEdge)
@@ -174,6 +179,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         showingConversations = false
         statsProvider = nil
         stopMonitoringOutsideClicks()
+        if !popover.isShown { popover.contentViewController = nil } // it may have been opened again while closing
     }
 
     private func showContextMenu(from button: NSStatusBarButton) {

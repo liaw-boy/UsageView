@@ -247,6 +247,10 @@ final class FloatingBallController: NSObject {
         let dash = dashPanel ?? makeDashPanel(statusItem)
         dashPanel = dash
         guard let hosting = dashSlider else { return }
+        if let content = dashHosting, content.superview == nil {
+            content.frame = hosting.bounds
+            hosting.addSubview(content, positioned: .below, relativeTo: nil) // under the grip
+        }
         dashOutsideTicks = 0
         if !dash.isVisible {
             // The window sits at its final frame and the content slides inside it, so the slide is clipped at the
@@ -290,6 +294,8 @@ final class FloatingBallController: NSObject {
             Task { @MainActor [weak self] in
                 guard let self, self.dashTimer == nil else { return }
                 dash?.orderOut(nil)
+                // In a hidden window SwiftUI still redraws every number animation; detached it stops but keeps its state.
+                self.dashHosting?.removeFromSuperview()
                 self.applyOpacity()  // handle comes back once the dashboard is gone
             }
         })
