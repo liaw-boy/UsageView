@@ -18,6 +18,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     @Published var showingStats = false
     @Published var showingConversations = false
     @Published var statsProvider: ProviderID? = nil
+    @Published private(set) var gaugeReveal = 1.0
 
     init(store: SnapshotStore, settings: SettingsStore, updater: UpdateService) {
         self.store = store
@@ -119,6 +120,15 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         togglePopover(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
+    /// Fills the rings and bars from empty as a dashboard opens.
+    func playGaugeReveal() {
+        guard !Motion.isReduced else { return }
+        gaugeReveal = 0
+        DispatchQueue.main.async { [weak self] in
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { self?.gaugeReveal = 1 }
+        }
+    }
+
     var isPopoverShown: Bool { popover.isShown }
     /// Lets the floating ball close its edge dashboard, which shares this controller's page state.
     var onWillShowPopover: (() -> Void)?
@@ -142,6 +152,8 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
             showingConversations = false
             statsProvider = nil
             onWillShowPopover?()
+            playGaugeReveal()
+            popover.animates = !Motion.isReduced
             popover.show(relativeTo: rect, of: view, preferredEdge: preferredEdge)
             popover.contentViewController?.view.window?.makeKey()
             syncPopoverSize()

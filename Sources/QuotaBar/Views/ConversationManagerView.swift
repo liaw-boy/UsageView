@@ -481,7 +481,7 @@ public struct ConversationManagerView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 0.8))
-        .animation(.easeInOut(duration: 0.2), value: hovering)
+        .animation(Motion.allow(.easeInOut(duration: 0.2)), value: hovering)
     }
 
     private func iconAction(_ symbol: String, help: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
@@ -729,12 +729,12 @@ public struct ConversationManagerView: View {
     }
 
     private func showToast(_ text: String) {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(Motion.allow(.easeInOut(duration: 0.2))) {
             freedToastText = text
         }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2.5))
-            withAnimation(.easeInOut(duration: 0.25)) {
+            withAnimation(Motion.allow(.easeInOut(duration: 0.25))) {
                 freedToastText = nil
             }
         }
@@ -760,7 +760,7 @@ public struct ConversationManagerView: View {
             // Header bar
             HStack(spacing: 6) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.16)) {
+                    withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
                         previewSession = nil
                     }
                 } label: {
@@ -791,7 +791,7 @@ public struct ConversationManagerView: View {
                 Spacer()
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.16)) {
+                    withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
                         previewSession = nil
                     }
                 } label: {
@@ -823,7 +823,7 @@ public struct ConversationManagerView: View {
                 Spacer()
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(Motion.allow(.easeInOut(duration: 0.15))) {
                         previewNewestFirst.toggle()
                     }
                 } label: {

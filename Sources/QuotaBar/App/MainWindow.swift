@@ -85,11 +85,13 @@ struct MainWindowView: View {
     @ObservedObject var store: SnapshotStore
     @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: UpdateService
+    @Namespace private var selection
 
     var body: some View {
         HStack(spacing: 0) {
             sidebar.frame(width: 188)
-            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack { detail.transition(.opacity) } // stacked, so pages cross-fade in place
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.panelBackground.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
@@ -121,7 +123,7 @@ struct MainWindowView: View {
             ForEach(MainPage.allCases) { page in
                 let selected = model.page == page
                 Button {
-                    model.page = page
+                    withAnimation(Motion.allow(.spring(response: 0.32, dampingFraction: 0.86))) { model.page = page }
                 } label: {
                     HStack(spacing: 9) {
                         Image(systemName: page.icon).frame(width: 18)
@@ -132,11 +134,17 @@ struct MainWindowView: View {
                     .foregroundStyle(.white.opacity(selected ? 1 : 0.68))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.white.opacity(0.08) : .clear))
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08))
+                                .matchedGeometryEffect(id: "row", in: selection)
+                        }
+                    }
                     .overlay(alignment: .leading) {
                         if selected {
                             UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3)
                                 .fill(Theme.brandColor(.claude))
+                                .matchedGeometryEffect(id: "mark", in: selection)
                                 .frame(width: 3)
                                 .padding(.vertical, 7)
                                 .offset(x: -10)
@@ -204,12 +212,14 @@ struct MainWindowView: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Color.white.opacity(0.08))
                                 Capsule().fill(color).frame(width: geo.size.width * min(max(shown, 0), 100) / 100)
+                                    .animation(Motion.value, value: shown)
                             }
                         }
                         .frame(height: 4)
                         Text(Theme.formattedPercent(used, showRemaining: settings.showRemaining))
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(used >= 80 ? color : .white.opacity(0.8))
+                            .rolling(shown)
                             .frame(width: 34, alignment: .trailing)
                     }
                     .help("\(id.displayName) 5 小時窗口\(settings.showRemaining ? "剩餘" : "已用")")

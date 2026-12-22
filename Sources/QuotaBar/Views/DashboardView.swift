@@ -19,7 +19,7 @@ struct DashboardView: View {
                     ConversationManagerView(
                         settings: settings,
                         onBack: {
-                            withAnimation(.easeInOut(duration: 0.16)) {
+                            withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
                                 controller.showingConversations = false
                             }
                         }
@@ -29,7 +29,7 @@ struct DashboardView: View {
                         store: store,
                         initialProvider: controller.statsProvider,
                         onBack: {
-                            withAnimation(.easeInOut(duration: 0.16)) {
+                            withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
                                 controller.showingStats = false
                             }
                         }
@@ -46,6 +46,7 @@ struct DashboardView: View {
             .fixedSize(horizontal: true, vertical: true)
             .background(Theme.panelBackground)
             .environment(\.colorScheme, .dark)
+            .environment(\.gaugeReveal, controller.gaugeReveal)
         }
     }
 
@@ -87,7 +88,7 @@ struct DashboardView: View {
                             .padding(.vertical, 1.5)
                             .background(Color(red: 0.30, green: 0.88, blue: 0.56), in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableButtonStyle())
                         .help("點擊立即自動下載並更新至 v\(newVer)")
                     }
                 }
@@ -109,7 +110,7 @@ struct DashboardView: View {
                     .background(Theme.cardBackground, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .help("點擊切換「已用 %」與「剩餘 %」")
 
             Button {
@@ -119,14 +120,15 @@ struct DashboardView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.90))
                     // Scoped animation: only the rotation repeats; layout moves (popover resize) must not.
-                    .animation(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default) {
+                    .animation(Motion.allow(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default)) {
                         $0.rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
                     }
+                    .opacity(store.isRefreshing ? 0.6 : 1) // still visible as busy without motion
                     .frame(width: 25, height: 25)
                     .background(Theme.cardBackground, in: Circle())
                     .overlay(Circle().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .help("立即重新整理")
         }
     }
@@ -159,7 +161,7 @@ struct DashboardView: View {
                 Button("前往設定調整") {
                     controller.openMainWindow(.settings)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9)
@@ -182,6 +184,7 @@ struct DashboardView: View {
                         showRemaining: settings.showRemaining,
                         onToggleMode: { settings.showRemaining.toggle() },
                         isOffline: !store.isOnline,
+                        incident: store.serviceIncidents[id],
                         onOpenStats: {
                             controller.openMainWindow(.stats, statsProvider: id)
                         }
@@ -213,7 +216,7 @@ struct DashboardView: View {
                 .background(Theme.cardBackground, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
 
             if !controller.showingSettings && !store.panelProviders.isEmpty {
                 Button {
@@ -233,7 +236,7 @@ struct DashboardView: View {
                     .background(Theme.cardBackground, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .help("查看 Token 與花費統計表（當日 · 週 · 月）")
 
                 Button {
@@ -253,7 +256,7 @@ struct DashboardView: View {
                     .background(Theme.cardBackground, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .help("管理本地對話紀錄與釋放硬碟空間")
 
                 Button {
@@ -273,15 +276,15 @@ struct DashboardView: View {
                     .background(Theme.cardBackground, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .help("開啟獨立視窗，管理 OpenCode / Claude Code / Codex 的 Skill、MCP、Plugin")
 
                 Button {
                     ShareExporter.shareAllCards(store: store, showRemaining: settings.showRemaining)
-                    withAnimation(.easeInOut(duration: 0.15)) { sharedDashboardToast = true }
+                    withAnimation(Motion.allow(.easeInOut(duration: 0.15))) { sharedDashboardToast = true }
                     Task { @MainActor in
                         try? await Task.sleep(for: .seconds(2))
-                        withAnimation(.easeInOut(duration: 0.2)) { sharedDashboardToast = false }
+                        withAnimation(Motion.allow(.easeInOut(duration: 0.2))) { sharedDashboardToast = false }
                     }
                 } label: {
                     HStack(spacing: 3) {
@@ -298,7 +301,7 @@ struct DashboardView: View {
                     .background(Theme.cardBackground, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .help("開啟 macOS 原生分享選單並同步複製總覽圖卡到剪貼簿")
             }
 
@@ -307,7 +310,7 @@ struct DashboardView: View {
             Button("結束") {
                 NSApp.terminate(nil)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
             .font(.system(size: 11.5, weight: .medium))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
@@ -325,6 +328,7 @@ struct ProviderCardView: View {
     let onToggleMode: () -> Void
     var isSnapshotExport: Bool = false
     var isOffline: Bool = false
+    var incident: ServiceIncident? = nil
     var onOpenStats: (() -> Void)? = nil
 
     @State private var isHovered = false
@@ -421,9 +425,21 @@ struct ProviderCardView: View {
                                 Capsule().fill(copiedToast ? Color(red: 0.30, green: 0.88, blue: 0.56).opacity(0.18) : Color.white.opacity(isHovered ? 0.12 : 0.05))
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableButtonStyle())
                         .help("分享 \(provider.displayName) 額度圖卡（開啟 macOS 分享選單並複製到剪貼簿）")
                     }
+                }
+
+                if let incident {
+                    Button {
+                        if let url = ServiceStatus.pageURL(for: provider) { NSWorkspace.shared.open(url) }
+                    } label: {
+                        Label("\(incident.service) 官方回報：\(incident.level.title)", systemImage: "exclamationmark.icloud.fill")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(incident.level == .maintenance ? Color.white.opacity(0.65) : .orange)
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .help("開啟官方服務狀態頁")
                 }
 
                 if lines.isEmpty {
@@ -488,7 +504,7 @@ struct ProviderCardView: View {
                 )
         )
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) { isHovered = hovering }
+            withAnimation(Motion.allow(.easeOut(duration: 0.15))) { isHovered = hovering }
         }
         .contextMenu {
             Button {
@@ -518,10 +534,10 @@ struct ProviderCardView: View {
             showRemaining: showRemaining,
             openPicker: openPicker
         )
-        withAnimation(.easeInOut(duration: 0.15)) { copiedToast = true }
+        withAnimation(Motion.allow(.easeInOut(duration: 0.15))) { copiedToast = true }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(.easeInOut(duration: 0.2)) { copiedToast = false }
+            withAnimation(Motion.allow(.easeInOut(duration: 0.2))) { copiedToast = false }
         }
     }
 }
@@ -563,6 +579,7 @@ private struct CardSpendFooterRow: View {
                             .monospacedDigit()
                             .foregroundStyle(.white.opacity(0.78))
                             .lineLimit(1)
+                            .rolling(spend.monthCostUSD)
                         Spacer(minLength: 0)
                         HStack(spacing: 2) {
                             Text("統計表")
@@ -574,7 +591,7 @@ private struct CardSpendFooterRow: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
             }
             if let extra = extraUsageText {
                 HStack(spacing: 4.5) {
@@ -782,6 +799,7 @@ private struct MetricBarRow: View {
     let line: MetricLine
     let showRemaining: Bool
     let showDetail: Bool
+    @Environment(\.gaugeReveal) private var reveal
 
     private var color: Color {
         if line.pool == "argon" && line.usedPercent < 80 {
@@ -794,7 +812,7 @@ private struct MetricBarRow: View {
         GeometryReader { geo in
             // Follow the active display mode: remaining % fills from 100% down; used % fills from 0% up.
             let barFraction = (showRemaining ? line.remainingPercent : line.usedPercent) / 100.0
-            let fillWidth = max(barFraction > 0.005 ? 4 : 0, geo.size.width * CGFloat(barFraction))
+            let fillWidth = max(barFraction > 0.005 ? 4 : 0, geo.size.width * CGFloat(barFraction * reveal))
             // Even-pace time tick aligns with the bar direction (remaining time in remaining mode, elapsed time in used mode).
             let tickFraction = line.timeElapsedFraction().map { showRemaining ? (1.0 - $0) : $0 }
 
@@ -804,6 +822,7 @@ private struct MetricBarRow: View {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(color.opacity(0.35))
                     .frame(width: fillWidth)
+                    .animation(Motion.value, value: barFraction)
 
                 // Even-pace time tick mark (where steady linear usage would be right now)
                 if let tick = tickFraction {
@@ -813,6 +832,7 @@ private struct MetricBarRow: View {
                         .frame(width: 1.5, height: 17)
                         .shadow(color: .black.opacity(0.6), radius: 1, x: 0, y: 0)
                         .offset(x: tickX - 0.75)
+                        .animation(Motion.value, value: showRemaining)
                 }
 
                 HStack(spacing: 4) {
@@ -824,7 +844,13 @@ private struct MetricBarRow: View {
 
                     Spacer(minLength: 4)
 
-                    Text(trailingText)
+                    HStack(spacing: 0) {
+                        if !isWaitingForNewWindow {
+                            Text(Theme.formattedPercent(line.usedPercent, showRemaining: showRemaining))
+                                .rolling(showRemaining ? line.remainingPercent : line.usedPercent)
+                        }
+                        Text(trailingText)
+                    }
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.88))
@@ -847,18 +873,22 @@ private struct MetricBarRow: View {
             .replacingOccurrences(of: "每週", with: "7D")
     }
 
+    /// The window already rolled over, so the cached percentage describes a window that no longer exists.
+    private var isWaitingForNewWindow: Bool {
+        !line.isNotStarted && (line.resetsAt.map { $0 <= Date() } ?? false)
+    }
+
+    /// What follows the percentage.
     private var trailingText: String {
-        let pct = Theme.formattedPercent(line.usedPercent, showRemaining: showRemaining)
-        if line.isNotStarted { return "\(pct) · 可用" }
-        guard let reset = line.resetsAt else { return pct }
-        // The window already rolled over, so the cached percentage describes a window that no longer exists.
-        if reset <= Date() { return "已重置 · 待更新" }
-        if showDetail { return "\(pct) · \(Self.exactResetText(reset))" }
+        if line.isNotStarted { return " · 可用" }
+        guard let reset = line.resetsAt else { return "" }
+        if isWaitingForNewWindow { return "已重置 · 待更新" }
+        if showDetail { return " · \(Self.exactResetText(reset))" }
         let secs = max(0, Int(reset.timeIntervalSinceNow))
         let h = secs / 3600
         let m = (secs % 3600) / 60
         let rel = h >= 24 ? "\(h / 24)d \(h % 24)h" : (h > 0 ? "\(h)h \(m)m" : "\(m)m")
-        return "\(pct) · \(rel)"
+        return " · \(rel)"
     }
 
     /// Exact reset moment shown while the card is hovered: "今天 21:35", "明天 03:10" or "06/12 21:35".
@@ -1039,7 +1069,7 @@ struct SettingsView: View {
                                     .padding(.vertical, 3.5)
                                     .background(Capsule().fill(selected ? Color.white.opacity(0.18) : Color.clear))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle())
                         }
                     }
                     .padding(2)
@@ -1151,7 +1181,7 @@ struct SettingsView: View {
                                         Capsule().fill(sel ? Color.white.opacity(0.18) : Color.white.opacity(0.06))
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressableButtonStyle())
                             }
                         }
                         .fixedSize(horizontal: true, vertical: false)
@@ -1182,7 +1212,7 @@ struct SettingsView: View {
                                             .fill(selected ? Color.white.opacity(0.18) : Color.clear)
                                     )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle())
                         }
                     }
                     .padding(2)
@@ -1215,7 +1245,7 @@ struct SettingsView: View {
                                                 .fill(selected ? Color.white.opacity(0.18) : Color.clear)
                                         )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressableButtonStyle())
                             }
                         }
                         .padding(2)
@@ -1270,7 +1300,7 @@ struct SettingsView: View {
                                                 Capsule().fill(selected ? Color.white.opacity(0.18) : Color.clear)
                                             )
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(PressableButtonStyle())
                                 }
                             }
                             .padding(2)
@@ -1300,7 +1330,7 @@ struct SettingsView: View {
                                                 Capsule().fill(selected ? Color.white.opacity(0.18) : Color.clear)
                                             )
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(PressableButtonStyle())
                                 }
                             }
                             .padding(2)
@@ -1337,7 +1367,7 @@ struct SettingsView: View {
                                             .fill(selected ? Color.white.opacity(0.20) : Color.white.opacity(0.06))
                                     )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle())
                         }
                     }
                 }
@@ -1354,6 +1384,20 @@ struct SettingsView: View {
                     title: "額度警示與滿血重置通知",
                     subtitle: "超過 80% / 95%、預估會提早用完，以及額度重置回滿時通知",
                     isOn: $settings.notificationsEnabled
+                )
+
+                if settings.notificationsEnabled {
+                    SettingsToggleRow(
+                        title: "每週額度快過期提醒",
+                        subtitle: "7D 額度剩一半以上、24 小時內就要重置時，提醒一次",
+                        isOn: $settings.unusedWeeklyReminder
+                    )
+                }
+
+                SettingsToggleRow(
+                    title: "顯示官方服務異常",
+                    subtitle: "每 5 分鐘讀取 Claude 與 OpenAI 的公開狀態頁，不帶任何帳號資料",
+                    isOn: $settings.serviceStatusEnabled
                 )
 
                 SettingsToggleRow(
@@ -1396,7 +1440,7 @@ struct SettingsView: View {
                         .padding(.vertical, 4.5)
                         .background(Color(red: 0.25, green: 0.78, blue: 0.52), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle())
                 } else {
                     Button {
                         Task { await updater.checkForUpdates() }
@@ -1416,7 +1460,7 @@ struct SettingsView: View {
                         .background(Color.white.opacity(0.10), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle())
                     .disabled(updater.status == .checking)
                 }
             }
@@ -1470,7 +1514,7 @@ private struct ModeSegmentedPicker: View {
                         Capsule().fill(active ? Color.white.opacity(0.20) : Color.clear)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
             }
         }
         .padding(2)
@@ -1538,7 +1582,7 @@ private struct PillToggleButton: View {
                     .strokeBorder(isOn ? accent.opacity(0.78) : Color.white.opacity(0.10), lineWidth: 0.9)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 }
 
@@ -1559,7 +1603,7 @@ private struct SettingsToggleRow: View {
             }
             Spacer()
             Button {
-                withAnimation(.easeInOut(duration: 0.15)) {
+                withAnimation(Motion.allow(.easeInOut(duration: 0.15))) {
                     isOn.toggle()
                 }
             } label: {
@@ -1573,7 +1617,7 @@ private struct SettingsToggleRow: View {
                         .padding(.horizontal, 2)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableButtonStyle())
         }
     }
 }

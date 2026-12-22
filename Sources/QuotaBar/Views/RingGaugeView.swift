@@ -185,6 +185,8 @@ struct DualRingGauge: View {
     var size: CGFloat = 62
     var lineWidth: CGFloat = 4.8
     var showWeekly = true
+    @Environment(\.gaugeReveal) private var reveal
+    @State private var refills = 0
 
     private var sessionUsed: Double {
         if provider == .antigravity,
@@ -227,6 +229,7 @@ struct DualRingGauge: View {
                         .font(.system(size: size * 0.22, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .monospacedDigit()
+                        .rolling(showRemaining ? 100 - sessionUsed : sessionUsed)
                     Text(showRemaining ? "剩餘" : "已用")
                         .font(.system(size: size * 0.13, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.65))
@@ -234,9 +237,17 @@ struct DualRingGauge: View {
             }
         }
         .frame(width: size, height: size)
-        .animation(.spring(response: 0.55, dampingFraction: 0.82), value: sessionUsed)
-        .animation(.spring(response: 0.55, dampingFraction: 0.82), value: weeklyUsed)
-        .animation(.spring(response: 0.45, dampingFraction: 0.82), value: showRemaining)
+        // One pulse of light when the quota refills.
+        .phaseAnimator([0.0, 1.0, 0.0], trigger: refills) { ring, glow in
+            ring.shadow(color: Theme.brandColor(provider).opacity(0.9 * glow), radius: 9 * glow)
+                .scaleEffect(1 + 0.05 * glow)
+        } animation: { _ in .easeInOut(duration: 0.45) }
+        .onChange(of: sessionUsed) { old, new in
+            if size >= 44, old - new >= 15, !Motion.isReduced { refills += 1 }
+        }
+        .animation(Motion.value, value: sessionUsed)
+        .animation(Motion.value, value: weeklyUsed)
+        .animation(Motion.allow(.spring(response: 0.45, dampingFraction: 0.82)), value: showRemaining)
     }
 
     private var hasSplitPools: Bool {
@@ -245,7 +256,7 @@ struct DualRingGauge: View {
 
     private func displayedFraction(used: Double, minFloor: Double) -> Double {
         let value = showRemaining ? max(0, 100 - used) : used
-        return min(max(value / 100, minFloor), 1)
+        return min(max(value / 100, minFloor), 1) * reveal
     }
 
     @ViewBuilder

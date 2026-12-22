@@ -165,7 +165,7 @@ final class FloatingBallController: NSObject {
         let target = settings.floatingBallEdgeHide ? (dashTimer == nil ? 1.0 : 0.0)  // handle steps aside for the dashboard
             : isHovering ? 1.0 : settings.floatingBallOpacity
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.16
+            ctx.duration = Motion.duration(0.16)
             panel.animator().alphaValue = target
         }
     }
@@ -234,9 +234,10 @@ final class FloatingBallController: NSObject {
             hosting.setFrameOrigin(NSPoint(x: dash.frame.width, y: 0))
             dash.hasShadow = false  // the window's shadow would outline the empty frame while the content slides in
             dash.orderFrontRegardless()
+            statusItem.playGaugeReveal()
         }
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.25
+            ctx.duration = Motion.duration(0.25)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             hosting.animator().setFrameOrigin(.zero)
         }, completionHandler: { [weak self, weak dash] in
@@ -259,7 +260,7 @@ final class FloatingBallController: NSObject {
         guard let dash = dashPanel, dash.isVisible, let hosting = dashSlider else { return }
         dash.hasShadow = false
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.2
+            ctx.duration = Motion.duration(0.2)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             hosting.animator().setFrameOrigin(NSPoint(x: dash.frame.width, y: 0))
         }, completionHandler: { [weak self, weak dash] in
@@ -538,7 +539,7 @@ private struct FloatingBallView: View {
             }
         }
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.16)) {
+            withAnimation(Motion.allow(.easeOut(duration: 0.16))) {
                 isHovered = hovering
             }
         }

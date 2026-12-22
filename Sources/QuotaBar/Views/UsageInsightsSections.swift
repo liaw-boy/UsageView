@@ -10,6 +10,7 @@ struct UsageInsightsSections: View {
     let hourlyRequests: [Int]
     let monthTokens: Int
     let sidechainTokens: Int
+    let cacheSavedUSD: Double
     let projects: [ProjectSpend]
     let perProvider: [(id: ProviderID, summary: LocalSpendSummary)]
     let quotaProviders: [ProviderID]
@@ -46,6 +47,10 @@ struct UsageInsightsSections: View {
                     tile("Subagent 佔比", value: percent(Double(sidechainTokens) / Double(monthTokens)),
                          sub: "\(tokens(sidechainTokens)) tokens")
                 }
+                if cacheSavedUSD >= 0.01 {
+                    tile("快取省下", value: money(cacheSavedUSD), sub: "已扣除寫入加價", tint: Self.costGreen)
+                        .help("近 30 天用到提示快取的輸入，和全部照一般輸入價計費的差額（估算，不含 OpenCode）")
+                }
             }
         }
     }
@@ -54,6 +59,7 @@ struct UsageInsightsSections: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.system(size: 10.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.55))
             Text(value).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(tint).monospacedDigit()
+                .contentTransition(.numericText()).animation(Motion.value, value: value)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(sub).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
         }
@@ -324,6 +330,7 @@ struct UsageInsightsSections: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.07))
                 Capsule().fill(color).frame(width: max(2, geo.size.width * min(max(fraction, 0), 1)))
+                    .animation(Motion.value, value: fraction)
             }
         }
         .frame(height: 6)

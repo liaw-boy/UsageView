@@ -73,6 +73,7 @@ public struct UsageStatisticsView: View {
         var hourly = [Int](repeating: 0, count: 168)
         var hourlyReq = [Int](repeating: 0, count: 168)
         var sidechainTok = 0
+        var cacheSaved: Double = 0
         var projects: [ProjectSpend] = []
         var perProvider: [(id: ProviderID, summary: LocalSpendSummary)] = []
     }
@@ -101,6 +102,7 @@ public struct UsageStatisticsView: View {
             res.monthTok += s.monthTokens
             res.perProvider.append((p, s))
             res.sidechainTok += s.sidechainTokens
+            res.cacheSaved += s.cacheSavedUSD
             // Re-based to today so providers scanned on different days line up hour by hour.
             let grids = s.hourlyGrids()
             for i in 0..<168 {
@@ -154,7 +156,7 @@ public struct UsageStatisticsView: View {
                 let stats = currentStats
                 UsageInsightsSections(
                     daily: stats.dailyHistory, hourly: stats.hourly, hourlyRequests: stats.hourlyReq, monthTokens: stats.monthTok,
-                    sidechainTokens: stats.sidechainTok, projects: stats.projects,
+                    sidechainTokens: stats.sidechainTok, cacheSavedUSD: stats.cacheSaved, projects: stats.projects,
                     perProvider: selectedFilter == .all ? stats.perProvider : [],
                     quotaProviders: quotaProviders, history: store.history
                 )
@@ -637,10 +639,10 @@ public struct UsageStatisticsView: View {
         pb.clearContents()
         pb.setString(md, forType: .string)
 
-        withAnimation(.easeInOut(duration: 0.15)) { copiedToast = true }
+        withAnimation(Motion.allow(.easeInOut(duration: 0.15))) { copiedToast = true }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(.easeInOut(duration: 0.2)) { copiedToast = false }
+            withAnimation(Motion.allow(.easeInOut(duration: 0.2))) { copiedToast = false }
         }
     }
 }
