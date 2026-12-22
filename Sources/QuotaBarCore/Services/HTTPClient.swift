@@ -16,16 +16,29 @@ final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sen
 }
 
 public struct URLSessionTransport: HTTPTransport {
-    private let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForResource = 60 // the request timeout only covers silence, not a slow drip
-        return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
-    }()
+    /// Far above any real answer (tens of KB); keeps a broken or hostile server from filling memory.
+    /// Counts decompressed bytes as they are read, so the system may briefly buffer more than this.
+    static let maxBytes = 5 * 1024 * 1024
+    private let session: URLSession
 
-    public init() {}
+    public init() { self.init(configuration: .ephemeral) }
+
+    init(configuration config: URLSessionConfiguration) {
+        config.timeoutIntervalForResource = 60 // the request timeout only covers silence, not a slow drip
+        session = URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }
+
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw ProviderError.parse }
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > Self.maxBytes {
+                bytes.task.cancel()
+                throw ProviderError.parse
+            }
+        }
         return (data, http)
     }
 }
