@@ -74,6 +74,7 @@ struct ToolManagerView: View {
             message = ("完成", output.isEmpty ? "已完成。" : output)
         } catch {
             pendingRemoval = nil
+            await reload() // a failed command may still have changed something
             message = ("失敗", error.localizedDescription)
         }
     }
@@ -404,8 +405,8 @@ private struct AddSheet: View {
                     field("環境變數（選填，一行一個 KEY=value）", text: $pairs, prompt: "API_KEY=…", multiline: true)
                 }
                 Text(tool == .opencode
-                     ? "建議填 {env:MY_TOKEN} 這種環境變數參照，不要把金鑰寫進設定檔。遠端伺服器多半支援 OAuth，可先留空再用鑰匙按鈕授權。"
-                     : "UsageView 不會儲存或顯示機密值，但 \(tool.displayName) 的 CLI 只能用命令列參數接收，執行的幾秒內同一台電腦上的其他程式可能看到。請盡量用可隨時撤銷的 token。")
+                     ? "建議填 {env:MY_TOKEN} 這種環境變數參照，不要把金鑰寫進設定檔。遠端伺服器多半支援 OAuth，可先留空再用鑰匙按鈕授權。金鑰不要放在網址或指令裡，OpenCode 會把它們寫進紀錄檔。"
+                     : "UsageView 不會儲存或顯示機密值，但 \(tool.displayName) 會以明文存進自己的設定檔。請盡量用可隨時撤銷的 token。")
                     .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
                     .fixedSize(horizontal: false, vertical: true)
             case .agent:

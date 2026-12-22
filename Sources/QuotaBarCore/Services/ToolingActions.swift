@@ -12,7 +12,14 @@ public struct CommandResult: Sendable, Equatable {
 }
 
 public protocol CommandRunning: Sendable {
-    func run(_ tool: String, _ args: [String], timeout: TimeInterval) async -> CommandResult
+    /// `stdin` is for secrets: arguments are visible to every program on this Mac.
+    func run(_ tool: String, _ args: [String], stdin: Data?, timeout: TimeInterval) async -> CommandResult
+}
+
+extension CommandRunning {
+    func run(_ tool: String, _ args: [String], timeout: TimeInterval) async -> CommandResult {
+        await run(tool, args, stdin: nil, timeout: timeout)
+    }
 }
 
 /// Runs a CLI such as `opencode` or `claude` without going through a shell (arguments are never re-parsed).
@@ -39,7 +46,7 @@ public struct ShellCommandRunner: CommandRunning {
         return path
     }
 
-    public func run(_ tool: String, _ args: [String], timeout: TimeInterval = 90) async -> CommandResult {
+    public func run(_ tool: String, _ args: [String], stdin: Data? = nil, timeout: TimeInterval = 90) async -> CommandResult {
         await Task.detached(priority: .userInitiated) {
             guard let exe = Self.locate(tool) else {
                 return CommandResult(status: 127, output: "找不到 `\(tool)` 指令，請確認已安裝並在 PATH 中。")
@@ -50,7 +57,19 @@ public struct ShellCommandRunner: CommandRunning {
             let pipe = Pipe()
             p.standardOutput = pipe
             p.standardError = pipe
-            p.standardInput = FileHandle.nullDevice
+            if let stdin {
+                // Written before the start, so it must fit the pipe's buffer; writing to a child that already
+                // exited would kill the app with SIGPIPE.
+                guard stdin.count <= 16 * 1024 else { return CommandResult(status: 65, output: "內容太長（上限 16 KB）。") }
+                let input = Pipe()
+                do {
+                    try input.fileHandleForWriting.write(contentsOf: stdin)
+                    try input.fileHandleForWriting.close()
+                } catch { return CommandResult(status: 74, output: error.localizedDescription) }
+                p.standardInput = input
+            } else {
+                p.standardInput = FileHandle.nullDevice
+            }
             do { try p.run() } catch { return CommandResult(status: 126, output: error.localizedDescription) }
             let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
@@ -244,9 +263,13 @@ public struct ToolingActions: Sendable {
     func removeConfigKey(path: [String], in file: URL) throws {
         let text = try String(contentsOf: file, encoding: .utf8)
         let updated = try JSONCText.removingKey(path: path, in: text)
-        let original = (try? FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]) as? NSNumber
         try Self.backup(file)
-        try Data(updated.utf8).write(to: file, options: .atomic)
+        try Self.overwrite(file, with: updated)
+    }
+
+    private static func overwrite(_ file: URL, with text: String) throws {
+        let original = (try? FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]) as? NSNumber
+        try Data(text.utf8).write(to: file, options: .atomic)
         // An atomic write replaces the inode; keep the original's (often 0600) permissions.
         if let original { try? FileManager.default.setAttributes([.posixPermissions: original], ofItemAtPath: file.path) }
     }
@@ -331,37 +354,73 @@ public struct ToolingActions: Sendable {
         }
     }
 
+    /// Header and env values never become command-line arguments, which every program on this Mac can read:
+    /// Claude Code takes the server on stdin; OpenCode gets placeholders that are then replaced in its config file.
+    /// With OpenCode a secret inside the URL or the command itself is still visible, and OpenCode logs it.
     @discardableResult
-    /// Neither `opencode mcp add` nor `claude mcp add` accepts secrets on stdin or through the environment, so
-    /// header and env values travel as command-line arguments and are visible in the process list while the CLI runs.
-    /// The UI says so; keep this in mind before adding any new secret-carrying argument.
     public func addMCP(name: String, spec: NewMCP, for tool: ToolID) async throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         try Self.validateName(name)
         switch (tool, spec) {
         case (.opencode, .remote(let url, let headers)):
             try Self.validateURL(url)
-            var args = ["mcp", "add", "--global", "--url", url]
-            for (k, v) in headers.sorted(by: { $0.key < $1.key }) { args += ["--header", "\(k)=\(v)"] }
-            return try await check(runner.run("opencode", args + [name], timeout: 60))
+            return try await addToOpenCode(["--url", url], flag: "--header", secrets: headers, trailing: [name])
         case (.opencode, .local(let command, let env)):
-            let parts = try Self.splitCommand(command)
-            var args = ["mcp", "add", "--global"]
-            for (k, v) in env.sorted(by: { $0.key < $1.key }) { args += ["--env", "\(k)=\(v)"] }
-            return try await check(runner.run("opencode", args + [name, "--"] + parts, timeout: 60))
+            return try await addToOpenCode([], flag: "--env", secrets: env, trailing: [name, "--"] + Self.splitCommand(command))
         case (.claudeCode, .remote(let url, let headers)):
             try Self.validateURL(url)
-            var args = ["mcp", "add", "--scope", "user", "--transport", "http"]
-            for (k, v) in headers.sorted(by: { $0.key < $1.key }) { args += ["-H", "\(k): \(v)"] }
-            return try await check(runner.run("claude", args + [name, url], timeout: 60))
+            return try await addToClaude(name, ["type": "http", "url": url, "headers": headers])
         case (.claudeCode, .local(let command, let env)):
             let parts = try Self.splitCommand(command)
-            var args = ["mcp", "add", "--scope", "user", "--transport", "stdio"]
-            for (k, v) in env.sorted(by: { $0.key < $1.key }) { args += ["-e", "\(k)=\(v)"] }
-            return try await check(runner.run("claude", args + [name, "--"] + parts, timeout: 60))
+            return try await addToClaude(name, ["type": "stdio", "command": parts[0], "args": Array(parts.dropFirst()), "env": env])
         case (.codex, _):
             throw ToolingActionError.notAllowed("Codex 暫不支援從這裡新增 MCP。")
         }
+    }
+
+    private func addToClaude(_ name: String, _ server: [String: Any]) async throws -> String {
+        let r = await runner.run("claude", ["mcp", "add-json", name, "-", "--scope", "user"],
+                                 stdin: try JSONSerialization.data(withJSONObject: server), timeout: 60)
+        guard r.succeeded || r.output.isEmpty else {
+            throw ToolingActionError.failed("\(r.output)\n（若訊息提到 JSON 格式錯誤，請先更新 Claude Code：舊版不能用安全的方式接收金鑰。）")
+        }
+        return try check(r)
+    }
+
+    private func addToOpenCode(_ args: [String], flag: String, secrets: [String: String], trailing: [String]) async throws -> String {
+        let entries = secrets.sorted { $0.key < $1.key }.map { (key: $0.key, value: $0.value, placeholder: "usageview-\(UUID().uuidString)") }
+        let result = await runner.run("opencode", ["mcp", "add", "--global"] + args
+            + entries.flatMap { [flag, "\($0.key)=\($0.placeholder)"] } + trailing, timeout: 60)
+        // Also after a failure: a command that timed out may already have written the placeholders.
+        let stored = try entries.isEmpty || storeSecrets(entries.map { ($0.placeholder, $0.value) })
+        let output = try check(result)
+        guard stored else { throw Self.secretsNotStored }
+        return output
+    }
+
+    private static let secretsNotStored = ToolingActionError.failed(
+        "已新增，但標頭或環境變數沒有寫入 OpenCode 的設定檔，目前是無效的代號；請用同一個名稱再新增一次。")
+
+    /// False when no OpenCode config file holds the placeholders.
+    private func storeSecrets(_ entries: [(placeholder: String, value: String)]) throws -> Bool {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes // OpenCode does not resolve {file:~\/x}
+        let folders = [env["OPENCODE_CONFIG_DIR"].flatMap { $0.isEmpty ? nil : expand($0) }, openCodeBase].compactMap { $0 }
+        for file in folders.flatMap({ [$0.appendingPathComponent("opencode.jsonc"), $0.appendingPathComponent("opencode.json")] }) {
+            let file = file.resolvingSymlinksInPath()
+            guard var text = try? String(contentsOf: file, encoding: .utf8),
+                  entries.allSatisfy({ text.contains("\"\($0.placeholder)\"") }) else { continue }
+            do {
+                for e in entries {
+                    text = text.replacingOccurrences(of: "\"\(e.placeholder)\"", with: String(decoding: try encoder.encode(e.value), as: UTF8.self))
+                }
+                // OpenCode creates the file readable by everyone; `overwrite` keeps the mode set here.
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+                try Self.overwrite(file, with: text)
+            } catch { throw Self.secretsNotStored }
+            return true
+        }
+        return false
     }
 
     public static func splitCommand(_ text: String) throws -> [String] {

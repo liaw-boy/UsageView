@@ -6,10 +6,13 @@ import XCTest
 final class FakeRunner: CommandRunning, @unchecked Sendable {
     private let lock = NSLock()
     private(set) var calls: [(tool: String, args: [String])] = []
+    private(set) var stdin: Data?
+    var onRun: (([String]) -> Void)?
     var result = CommandResult(status: 0, output: "ok")
 
-    func run(_ tool: String, _ args: [String], timeout: TimeInterval) async -> CommandResult {
-        lock.lock(); calls.append((tool, args)); lock.unlock()
+    func run(_ tool: String, _ args: [String], stdin: Data?, timeout: TimeInterval) async -> CommandResult {
+        lock.withLock { calls.append((tool, args)); self.stdin = stdin }
+        onRun?(args)
         return result
     }
 }
@@ -166,18 +169,80 @@ final class ToolingActionsTests: XCTestCase {
 
     // MARK: - CLI argument building
 
-    func testAddRemoteMCPPassesHeadersAsSeparateArguments() async throws {
-        _ = try await actions.addMCP(name: "srv", spec: .remote(url: "https://e.com/mcp", headers: ["Authorization": "Bearer x"]), for: .opencode)
-        let call = try XCTUnwrap(runner.calls.first)
-        XCTAssertEqual(call.tool, "opencode")
-        XCTAssertEqual(call.args, ["mcp", "add", "--global", "--url", "https://e.com/mcp", "--header", "Authorization=Bearer x", "srv"])
+    func testOpenCodeSecretsGoToTheConfigFileNotTheArguments() async throws {
+        let file = home.appendingPathComponent(".config/opencode/opencode.jsonc")
+        try write(".config/opencode/opencode.jsonc", "{}")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        runner.onRun = { args in // what `opencode mcp add` does
+            let value = args[args.firstIndex(of: "--header")! + 1].split(separator: "=")[1]
+            try? Data("{ // keep\n \"Authorization\": \"\(value)\" }".utf8).write(to: file)
+        }
+        let secret = #"Bearer "x"\y {file:~/.tok/x}"#
+        try await actions.addMCP(name: "srv", spec: .remote(url: "https://e.com/mcp", headers: ["Authorization": secret]), for: .opencode)
+        let args = try XCTUnwrap(runner.calls.first).args
+        XCTAssertEqual(args.prefix(6), ["mcp", "add", "--global", "--url", "https://e.com/mcp", "--header"])
+        XCTAssertEqual(args.last, "srv")
+        XCTAssertFalse(args.joined().contains("Bearer"))
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertEqual(JSONCText.object(text)?["Authorization"] as? String, secret)
+        XCTAssertTrue(text.contains("// keep"))
+        XCTAssertTrue(text.contains("{file:~/.tok/x}"), "OpenCode does not resolve escaped slashes")
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int, 0o600)
     }
 
-    func testAddLocalMCPPutsCommandAfterDoubleDash() async throws {
-        _ = try await actions.addMCP(name: "srv", spec: .local(command: "npx -y pkg", env: ["K": "v"]), for: .claudeCode)
-        let call = try XCTUnwrap(runner.calls.first)
-        XCTAssertEqual(call.tool, "claude")
-        XCTAssertEqual(call.args, ["mcp", "add", "--scope", "user", "--transport", "stdio", "-e", "K=v", "srv", "--", "npx", "-y", "pkg"])
+    func testOpenCodeSecretsAreStoredInACustomFolderEvenWhenTheCommandFails() async throws {
+        let file = home.appendingPathComponent("custom/opencode.json")
+        try write("custom/opencode.json", "{}")
+        runner.onRun = { args in
+            let value = args[args.firstIndex(of: "--env")! + 1].split(separator: "=")[1]
+            try? Data("{\"K\": \"\(value)\"}".utf8).write(to: file)
+        }
+        runner.result = CommandResult(status: 15, output: "timeout")
+        actions = ToolingActions(home: home, env: ["OPENCODE_CONFIG_DIR": file.deletingLastPathComponent().path], runner: runner)
+        await XCTAssertThrowsErrorAsync(try await actions.addMCP(name: "srv", spec: .local(command: "npx", env: ["K": "v"]), for: .opencode)) {
+            XCTAssertEqual(($0 as? ToolingActionError)?.errorDescription, "timeout")
+        }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), #"{"K": "v"}"#)
+    }
+
+    func testOpenCodeReportsSecretsItCouldNotStore() async {
+        await XCTAssertThrowsErrorAsync(try await actions.addMCP(name: "srv", spec: .local(command: "npx", env: ["K": "v"]), for: .opencode))
+    }
+
+    func testClaudeGetsTheServerOnStdin() async throws {
+        try await actions.addMCP(name: "srv", spec: .local(command: "npx -y pkg", env: ["K": "s3cret"]), for: .claudeCode)
+        XCTAssertEqual(runner.calls.first?.args, ["mcp", "add-json", "srv", "-", "--scope", "user"])
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(runner.stdin)) as? [String: Any])
+        XCTAssertEqual(json["type"] as? String, "stdio")
+        XCTAssertEqual(json["command"] as? String, "npx")
+        XCTAssertEqual(json["args"] as? [String], ["-y", "pkg"])
+        XCTAssertEqual(json["env"] as? [String: String], ["K": "s3cret"])
+    }
+
+    func testClaudeGetsRemoteHeadersOnStdin() async throws {
+        try await actions.addMCP(name: "srv", spec: .remote(url: "https://e.com/mcp", headers: ["Authorization": "Bearer s3cret"]), for: .claudeCode)
+        XCTAssertEqual(runner.calls.first?.args, ["mcp", "add-json", "srv", "-", "--scope", "user"])
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(runner.stdin)) as? [String: Any])
+        XCTAssertEqual(json["type"] as? String, "http")
+        XCTAssertEqual(json["url"] as? String, "https://e.com/mcp")
+        XCTAssertEqual(json["headers"] as? [String: String], ["Authorization": "Bearer s3cret"])
+    }
+
+    func testClaudeFailureWithoutOutputShowsTheExitCode() async {
+        runner.result = CommandResult(status: 15, output: "")
+        await XCTAssertThrowsErrorAsync(try await actions.addMCP(name: "srv", spec: .local(command: "npx", env: [:]), for: .claudeCode)) {
+            XCTAssertEqual(($0 as? ToolingActionError)?.errorDescription, "指令失敗（代碼 15）")
+        }
+    }
+
+    func testRunnerPassesStdinAndSurvivesAChildThatIgnoresIt() async {
+        let input = Data(repeating: 97, count: 16 * 1024)
+        let echoed = await ShellCommandRunner().run("wc", ["-c"], stdin: input, timeout: 10)
+        XCTAssertEqual(echoed.output, "16384")
+        let ignored = await ShellCommandRunner().run("uname", [], stdin: input, timeout: 10)
+        XCTAssertEqual(ignored.output, "Darwin")
+        let tooLong = await ShellCommandRunner().run("wc", ["-c"], stdin: input + input, timeout: 10)
+        XCTAssertFalse(tooLong.succeeded)
     }
 
     func testInvalidInputNeverReachesTheCLI() async {
