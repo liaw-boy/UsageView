@@ -34,6 +34,7 @@ public final class SnapshotStore: ObservableObject {
     @Published public private(set) var states: [ProviderID: ProviderState] = [:]
     @Published public private(set) var carouselTick: Int = 0
     @Published public private(set) var isOnline = true
+    @Published public private(set) var serviceIncidents: [ProviderID: ServiceIncident] = [:]
 
     public static let manualThrottle: TimeInterval = 15
     public static let providerTimeout: TimeInterval = 120
@@ -44,6 +45,8 @@ public final class SnapshotStore: ObservableObject {
     static let failureBackoff: TimeInterval = 60
     /// While Claude's status line file is current, the API is only needed for what the file lacks (scoped model limits, extra usage).
     static let claudeAPIIntervalWithStatusLine: TimeInterval = 30 * 60
+
+    static let serviceStatusInterval: TimeInterval = 5 * 60
 
     static func rateLimitMessage(until: Date) -> String {
         let f = DateFormatter()
@@ -64,12 +67,16 @@ public final class SnapshotStore: ObservableObject {
     private var lastCarouselTick = Date()
     private var lastManualRefresh: Date?
     private let network: NetworkMonitoring?
+    private let fetchIncident: (@Sendable (ProviderID) async -> ServiceIncident?)?
+    private var lastServiceCheck: Date?
     private let networkRestoreDelay: TimeInterval
     private var pendingNetworkRefresh: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
 
     public init(runtimes: [ProviderRuntime] = ProviderCatalog.all(), settings: SettingsStore, cacheURL: URL? = nil,
-                network: NetworkMonitoring? = nil, networkRestoreDelay: TimeInterval = 2, claudeLimitsURL: URL? = nil) {
+                network: NetworkMonitoring? = nil, networkRestoreDelay: TimeInterval = 2, claudeLimitsURL: URL? = nil,
+                fetchIncident: (@Sendable (ProviderID) async -> ServiceIncident?)? = nil) {
+        self.fetchIncident = fetchIncident
         self.runtimes = runtimes
         self.settings = settings
         self.network = network
@@ -97,6 +104,15 @@ public final class SnapshotStore: ObservableObject {
         network?.start { [weak self] online in
             MainActor.assumeIsolated { self?.networkChanged(online: online) }
         }
+
+        settings.$serviceStatusEnabled.removeDuplicates().map { _ in }.dropFirst()
+            .merge(with: settings.$trackedProviders.removeDuplicates().map { _ in }.dropFirst())
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.lastServiceCheck = nil
+                Task { await self?.refreshServiceStatus() }
+            }
+            .store(in: &cancellables)
 
         settings.$carouselSeconds
             .removeDuplicates()
@@ -144,7 +160,12 @@ public final class SnapshotStore: ObservableObject {
         isOnline = online
         debugLog("network online=\(online)")
         pendingNetworkRefresh?.cancel()
-        guard online else { return }
+        guard online else {
+            // Can't be confirmed any more; ask again as soon as the network is back.
+            lastServiceCheck = nil
+            if !serviceIncidents.isEmpty { serviceIncidents = [:] }
+            return
+        }
         clearFailurePauses()
         scheduleDelayedRefresh(after: networkRestoreDelay)
     }
@@ -218,6 +239,8 @@ public final class SnapshotStore: ObservableObject {
             lastManualRefresh = now
         }
 
+        Task { await self.refreshServiceStatus(now: now) } // separate, so a slow status page never delays quotas
+
         let due = runtimes.filter { r in
             guard let s = states[r.id] else { return false }
             return shouldFetch(r.id, state: s, manual: manual, now: now)
@@ -241,6 +264,21 @@ public final class SnapshotStore: ObservableObject {
         if scanLocalMetadata {
             Task { await self.refreshLocalMetadata() }
         }
+    }
+
+    /// Re-reads the status pages of tracked providers every `serviceStatusInterval`; an unreadable page clears its incident.
+    func refreshServiceStatus(now: Date = Date()) async {
+        guard let fetchIncident else { return }
+        var found: [ProviderID: ServiceIncident] = [:]
+        if settings.serviceStatusEnabled {
+            guard isOnline else { return }
+            if let last = lastServiceCheck, now.timeIntervalSince(last) < Self.serviceStatusInterval { return }
+            lastServiceCheck = now
+            for id in trackedProviders where settings.isTracked(id) { found[id] = await fetchIncident(id) }
+            // Went offline, was switched off or was asked again while waiting: this answer no longer counts.
+            guard lastServiceCheck == now else { return }
+        }
+        if found != serviceIncidents { serviceIncidents = found } // every publish redraws the menu bar
     }
 
     /// Uses the limits Claude Code's status line last saw when they are newer than our snapshot, so the card stays

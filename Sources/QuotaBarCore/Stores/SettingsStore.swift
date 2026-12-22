@@ -86,6 +86,14 @@ public final class SettingsStore: ObservableObject {
     @Published public var notificationsEnabled: Bool {
         didSet { defaults.set(notificationsEnabled, forKey: "notifications") }
     }
+    /// Remind about a weekly quota that is about to reset mostly unused. Off by default: light users would get it every week.
+    @Published public var unusedWeeklyReminder: Bool {
+        didSet { defaults.set(unusedWeeklyReminder, forKey: "unusedWeeklyReminder") }
+    }
+    /// Check the vendors' public status pages and show incidents on the cards.
+    @Published public var serviceStatusEnabled: Bool {
+        didSet { defaults.set(serviceStatusEnabled, forKey: "serviceStatusEnabled") }
+    }
     /// Read Claude limits from Claude Code's status line (installs `ClaudeStatusLineBridge`) instead of mostly polling the API.
     @Published public var claudeStatusLineBridge: Bool {
         didSet { defaults.set(claudeStatusLineBridge, forKey: "claudeStatusLineBridge") }
@@ -215,6 +223,8 @@ public final class SettingsStore: ObservableObject {
         refreshMinutes = max(m == 0 ? 5 : m, Self.minimumRefreshMinutes)
         showRemaining = defaults.bool(forKey: "showRemaining")
         notificationsEnabled = defaults.object(forKey: "notifications") as? Bool ?? true
+        unusedWeeklyReminder = defaults.bool(forKey: "unusedWeeklyReminder")
+        serviceStatusEnabled = defaults.object(forKey: "serviceStatusEnabled") as? Bool ?? true
         claudeStatusLineBridge = defaults.object(forKey: "claudeStatusLineBridge") as? Bool ?? true
 
         let barMode = MultiProviderDisplayMode(rawValue: defaults.string(forKey: "menuBarDisplayMode") ?? "") ?? .all

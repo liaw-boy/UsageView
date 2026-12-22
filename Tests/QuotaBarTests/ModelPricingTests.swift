@@ -87,4 +87,24 @@ final class ModelPricingTests: XCTestCase {
             XCTAssertEqual(LocalUsageScanner.cleanModelName(raw, provider: .claude), name, raw)
         }
     }
+
+    func testCacheSavingsAreNetOfTheWritePremium() throws {
+        func record(_ usage: String) throws -> LocalUsageScanner.Record {
+            let line = #"{"type":"assistant","timestamp":"2026-11-20T08:00:00.000Z","requestId":"req_demo","message":{"id":"msg_demo","model":"claude-opus-5-5","usage":{"# + usage + "}}}\n"
+            return try XCTUnwrap(LocalUsageScanner.parseClaudeJSONL(Data(line.utf8)).first)
+        }
+        // Opus 5.5 input is $4 per million: a cache read costs 5% of that, a 5-minute write 125%.
+        let read = try record(#""input_tokens":0,"cache_read_input_tokens":1000000,"output_tokens":10"#)
+        XCTAssertEqual(read.cacheSavedUSD, 3.8, accuracy: 1e-9)
+        let write = try record(#""input_tokens":0,"cache_creation_input_tokens":1000000,"output_tokens":10"#)
+        XCTAssertEqual(write.cacheSavedUSD, -1, accuracy: 1e-9)
+        let plain = try record(#""input_tokens":500,"output_tokens":10"#)
+        XCTAssertEqual(plain.cacheSavedUSD, 0, accuracy: 1e-9)
+
+        let now = read.timestamp.addingTimeInterval(3600)
+        let summary = try XCTUnwrap(LocalUsageScanner.summarize([read, write], provider: .claude, now: now))
+        XCTAssertEqual(summary.cacheSavedUSD, 2.8, accuracy: 1e-9)
+        let decoded = try JSONDecoder().decode(LocalSpendSummary.self, from: JSONEncoder().encode(summary))
+        XCTAssertEqual(decoded, summary)
+    }
 }

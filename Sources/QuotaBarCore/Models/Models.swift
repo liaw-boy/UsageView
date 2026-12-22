@@ -188,6 +188,8 @@ public struct LocalSpendSummary: Codable, Sendable, Equatable {
     /// 30-day tokens spent by sub-agents (Claude `isSidechain`).
     public let sidechainTokens: Int
     public let projects: [ProjectSpend]
+    /// 30-day net saving from prompt caching.
+    public let cacheSavedUSD: Double
 
     public init(
         todayCostUSD: Double,
@@ -202,7 +204,8 @@ public struct LocalSpendSummary: Codable, Sendable, Equatable {
         hourlyRequests: [Int] = [],
         hourlyAnchorDay: String? = nil,
         sidechainTokens: Int = 0,
-        projects: [ProjectSpend] = []
+        projects: [ProjectSpend] = [],
+        cacheSavedUSD: Double = 0
     ) {
         self.todayCostUSD = todayCostUSD
         self.todayTokens = todayTokens
@@ -217,11 +220,12 @@ public struct LocalSpendSummary: Codable, Sendable, Equatable {
         self.hourlyAnchorDay = hourlyAnchorDay
         self.sidechainTokens = sidechainTokens
         self.projects = projects
+        self.cacheSavedUSD = cacheSavedUSD
     }
 
     public enum CodingKeys: String, CodingKey {
         case todayCostUSD, todayTokens, weekCostUSD, weekTokens, monthCostUSD, monthTokens, models, dailyHistory
-        case hourlyTokens, hourlyRequests, hourlyAnchorDay, sidechainTokens, projects
+        case hourlyTokens, hourlyRequests, hourlyAnchorDay, sidechainTokens, projects, cacheSavedUSD
     }
 
     public init(from decoder: Decoder) throws {
@@ -243,6 +247,7 @@ public struct LocalSpendSummary: Codable, Sendable, Equatable {
         self.hourlyAnchorDay = try c.decodeIfPresent(String.self, forKey: .hourlyAnchorDay)
         self.sidechainTokens = try c.decodeIfPresent(Int.self, forKey: .sidechainTokens) ?? 0
         self.projects = try c.decodeIfPresent([ProjectSpend].self, forKey: .projects) ?? []
+        self.cacheSavedUSD = try c.decodeIfPresent(Double.self, forKey: .cacheSavedUSD) ?? 0
     }
 
     /// The 7×24 grids shifted so the last row is `now`'s day; days that fell out of the window become zero.

@@ -16,7 +16,11 @@ final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sen
 }
 
 public struct URLSessionTransport: HTTPTransport {
-    private let session = URLSession(configuration: .ephemeral, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = 60 // the request timeout only covers silence, not a slow drip
+        return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }()
 
     public init() {}
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

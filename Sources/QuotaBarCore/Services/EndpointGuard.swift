@@ -3,8 +3,8 @@ import Foundation
 /// The single choke point for network safety.
 ///
 /// UsageView must never consume quota or alter account state. Only the read-only usage endpoints
-/// (plus Google's OAuth token endpoint for Antigravity's in-memory access token and GitHub's release
-/// check endpoint) are allowed. Anything else — inference endpoints, rate-limit reset / credit consume
+/// (plus Google's OAuth token endpoint for Antigravity's in-memory access token, GitHub's release
+/// check endpoint and the vendors' public status pages) are allowed. Anything else — inference endpoints, rate-limit reset / credit consume
 /// endpoints, or rotating Claude/Codex OAuth token refresh — is rejected before a byte leaves the machine.
 public enum EndpointGuard {
     public struct Endpoint: Sendable, Equatable {
@@ -27,6 +27,9 @@ public enum EndpointGuard {
         .init(method: "POST", host: "oauth2.googleapis.com", path: "/token"),
         // Read-only GitHub Release check for self-update.
         .init(method: "GET", host: "api.github.com", path: "/repos/liaw-boy/UsageView/releases/latest"),
+        // Public service status pages; requested without credentials.
+        .init(method: "GET", host: "status.claude.com", path: "/api/v2/components.json"),
+        .init(method: "GET", host: "status.openai.com", path: "/api/v2/components.json"),
     ]
 
     public struct Blocked: LocalizedError, Equatable {

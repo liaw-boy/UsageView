@@ -54,7 +54,7 @@ final class AppContainer {
     private var bridgeRetry: AnyCancellable?
 
     init() {
-        store = SnapshotStore(settings: settings, network: NetworkMonitor())
+        store = SnapshotStore(settings: settings, network: NetworkMonitor(), fetchIncident: ServiceStatus.fetch)
         notifier = QuotaNotifier(store: store, settings: settings)
         statusItem = StatusItemController(store: store, settings: settings, updater: updater)
         floatingBall = FloatingBallController(store: store, settings: settings, statusItem: statusItem)
@@ -108,14 +108,14 @@ extension AppContainer {
 
 /// Threshold & Reset notifications:
 /// 1. Alerts once per reset window when crossing 80% or 95% usage, or when the current pace runs out well before the reset.
-/// 2. Alerts when a previously used window (>= 20% used) crosses its reset time or refills back to full (< 10% used).
+/// 2. Optionally reminds about a weekly quota that resets within a day mostly unused.
+/// 3. Alerts when a previously used window (>= 20% used) crosses its reset time or refills back to full (< 10% used).
 @MainActor
 final class QuotaNotifier {
     private static let alertLogKey = "sentQuotaAlerts"
     private var alertLog = QuotaAlertLog(
         sent: UserDefaults.standard.dictionary(forKey: alertLogKey) as? [String: Date] ?? [:])
-    private var fired = Set<String>()
-    private var previousLines: [String: (usedPercent: Double, resetsAt: Date?)] = [:]
+    private var previousLines: [String: MetricLine] = [:]
     private var cancellable: AnyCancellable?
     private var resetWatchTimer: Timer?
     private weak var store: SnapshotStore?
@@ -138,62 +138,64 @@ final class QuotaNotifier {
 
     private func evaluate(_ states: [ProviderID: ProviderState]) {
         let now = Date()
-        for (id, state) in states {
+        for (id, state) in states where settings?.isTracked(id) == true {
             guard let snap = state.snapshot else { continue }
             for line in snap.lines {
                 let lineKey = "\(id.rawValue):\(line.id)"
-                let resetKey = line.resetsAt.map { String(Int($0.timeIntervalSince1970)) } ?? "none"
-
                 // 1. Check if quota refilled compared to previous reading
-                if let prev = previousLines[lineKey] {
-                    let droppedSignificantly = prev.usedPercent >= 20 && line.usedPercent < 10 && (prev.usedPercent - line.usedPercent) >= 15
-                    let deadlinePassed = prev.resetsAt != nil && prev.resetsAt! <= now && prev.usedPercent >= 20 && line.usedPercent < prev.usedPercent
-                    if droppedSignificantly || deadlinePassed {
-                        let refillKey = "refill:\(lineKey):\(resetKey)"
-                        if !fired.contains(refillKey) {
-                            fired.insert(refillKey)
-                            let avail = max(0, min(100, Int((100 - line.usedPercent).rounded())))
-                            send(
-                                title: "\(id.displayName) 額度已滿血復活！",
-                                body: "\(line.label) 已重置完成（目前 \(avail)% 可用），可以繼續開工了！"
-                            )
-                        }
-                    }
+                if let prev = previousLines[lineKey], prev.refilled(by: line, provider: id, now: now) {
+                    notifyRefill(provider: id, before: prev, availablePercent: line.remainingPercent, now: now)
                 }
-                previousLines[lineKey] = (line.usedPercent, line.resetsAt)
+                previousLines[lineKey] = line
 
                 // 2. High usage (80% / 95%), or on pace to run out early
-                guard let alert = line.alert(now: now), alertLog.claim(alert, provider: id, line: line, now: now) else { continue }
-                UserDefaults.standard.set(alertLog.sent, forKey: Self.alertLogKey)
-                let used = "\(line.label) 已使用 \(Int(line.usedPercent.rounded()))%"
-                switch alert {
-                case .nearLimit(let threshold):
-                    send(title: "\(id.displayName) 額度提醒", body: "\(used)（超過 \(threshold)%）")
-                case .runningOutEarly(let seconds):
-                    send(title: "\(id.displayName) 用得比較快",
-                         body: "\(used)，照目前速度約 \(MetricLine.durationText(seconds)) 後用完，早於重置時間")
-                }
+                if let alert = line.alert(now: now) { notify(alert, provider: id, line: line, now: now) }
             }
+            if settings?.unusedWeeklyReminder == true, let unused = snap.unusedWeekly(now: now) {
+                notify(unused.alert, provider: id, line: unused.line, now: now)
+            }
+        }
+    }
+
+    private func notify(_ alert: QuotaAlert, provider id: ProviderID, line: MetricLine, now: Date) {
+        guard claim(alert, provider: id, line: line, now: now) else { return }
+        let used = "\(line.label) 已使用 \(Int(line.usedPercent.rounded()))%"
+        switch alert {
+        case .nearLimit(let threshold):
+            send(title: "\(id.displayName) 額度提醒", body: "\(used)（超過 \(threshold)%）")
+        case .runningOutEarly(let seconds):
+            send(title: "\(id.displayName) 用得比較快",
+                 body: "\(used)，照目前速度約 \(MetricLine.durationText(seconds)) 後用完，早於重置時間")
+        case .weeklyUnused(let seconds):
+            send(title: "\(id.displayName) 每週額度還沒用完",
+                 body: "\(line.label) 還剩 \(Int(line.remainingPercent.rounded()))%，約 \(MetricLine.durationText(seconds)) 後重置")
+        case .refilled:
+            break // needs the reading from before the refill: see notifyRefill
         }
     }
 
     private func checkElapsedResets() {
         guard let store, let settings, settings.notificationsEnabled else { return }
         let now = Date()
-        for (id, state) in store.states {
+        for (id, state) in store.states where settings.isTracked(id) {
             guard let snap = state.snapshot else { continue }
-            for line in snap.lines {
-                guard let reset = line.resetsAt, line.usedPercent >= 20, reset <= now else { continue }
-                let resetKey = String(Int(reset.timeIntervalSince1970))
-                let refillKey = "refill:\(id.rawValue):\(line.id):\(resetKey)"
-                guard !fired.contains(refillKey) else { continue }
-                fired.insert(refillKey)
-                send(
-                    title: "\(id.displayName) 額度已滿血復活！",
-                    body: "\(line.label) 重置時間已到（100% 可用），可以繼續開工了！"
-                )
+            for line in snap.lines where line.isElapsed(provider: id, now: now) {
+                notifyRefill(provider: id, before: line, availablePercent: 100, now: now)
             }
         }
+    }
+
+    private func notifyRefill(provider id: ProviderID, before: MetricLine, availablePercent: Double, now: Date) {
+        guard claim(.refilled, provider: id, line: before, now: now) else { return }
+        send(title: "\(id.displayName) 額度已滿血復活！",
+             body: "\(before.label) 已重置（\(Int(availablePercent.rounded()))% 可用），可以繼續開工了！")
+    }
+
+    /// Recorded on disk, so relaunching the app doesn't repeat a notification.
+    private func claim(_ alert: QuotaAlert, provider id: ProviderID, line: MetricLine, now: Date) -> Bool {
+        guard alertLog.claim(alert, provider: id, line: line, now: now) else { return false }
+        UserDefaults.standard.set(alertLog.sent, forKey: Self.alertLogKey)
+        return true
     }
 
     private func send(title: String, body: String) {

@@ -15,6 +15,8 @@ public actor LocalUsageScanner {
         public let vendor: String?
         /// Folder name of the working directory the request came from (nil when the source doesn't say).
         public let project: String?
+        /// What prompt caching saved versus paying the full input price; negative when a cache write was never reused.
+        public let cacheSavedUSD: Double
 
         public init(
             timestamp: Date,
@@ -24,7 +26,8 @@ public actor LocalUsageScanner {
             isSidechain: Bool = false,
             model: String? = nil,
             vendor: String? = nil,
-            project: String? = nil
+            project: String? = nil,
+            cacheSavedUSD: Double = 0
         ) {
             self.timestamp = timestamp
             self.tokens = tokens
@@ -34,10 +37,11 @@ public actor LocalUsageScanner {
             self.model = model
             self.vendor = vendor
             self.project = project
+            self.cacheSavedUSD = cacheSavedUSD
         }
 
         public enum CodingKeys: String, CodingKey {
-            case timestamp, tokens, costUSD, dedupKey, isSidechain, model, vendor, project
+            case timestamp, tokens, costUSD, dedupKey, isSidechain, model, vendor, project, cacheSavedUSD
         }
 
         public init(from decoder: Decoder) throws {
@@ -50,6 +54,7 @@ public actor LocalUsageScanner {
             self.model = try c.decodeIfPresent(String.self, forKey: .model)
             self.vendor = try c.decodeIfPresent(String.self, forKey: .vendor)
             self.project = try c.decodeIfPresent(String.self, forKey: .project)
+            self.cacheSavedUSD = try c.decodeIfPresent(Double.self, forKey: .cacheSavedUSD) ?? 0
         }
     }
 
@@ -64,7 +69,7 @@ public actor LocalUsageScanner {
     private var fileCache: [String: CachedFile] = [:]
     private var loadedDiskCache = false
     private let diskCacheURL: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("QuotaBar/local-spend-cache-v5.json")
+        .appendingPathComponent("QuotaBar/local-spend-cache-v6.json")
 
     public init() {}
 
@@ -73,7 +78,7 @@ public actor LocalUsageScanner {
         loadedDiskCache = true
         // Our own superseded caches (records hold their cost, so a price change needs a new cache).
         let cacheDir = diskCacheURL.deletingLastPathComponent()
-        for v in 1...4 {
+        for v in 1...5 {
             try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("local-spend-cache-v\(v).json"))
         }
         if let data = try? Data(contentsOf: diskCacheURL),
@@ -149,6 +154,7 @@ public actor LocalUsageScanner {
         var hourlyReq = [Int](repeating: 0, count: 7 * 24)
         let gridStart = cal.date(byAdding: .day, value: -6, to: startOfToday) ?? startOfToday
         var sidechain = 0
+        var cacheSaved = 0.0
         var projectAcc: [String: (week: Double, cost: Double, tok: Int)] = [:]
         // Neighbouring records mostly share a day and a model; formatting either per record dominated the scan.
         var day = DateInterval(start: .distantPast, duration: 0)
@@ -174,6 +180,7 @@ public actor LocalUsageScanner {
                 if r.timestamp >= startOfWeek { p.week += r.costUSD }
                 projectAcc[name] = p
             }
+            cacheSaved += r.cacheSavedUSD
             monthCost += r.costUSD
             monthTok += r.tokens
 
@@ -236,7 +243,8 @@ public actor LocalUsageScanner {
             sidechainTokens: sidechain,
             projects: projectAcc.map { ProjectSpend(name: $0.key, weekCostUSD: $0.value.week,
                                                     monthCostUSD: $0.value.cost, monthTokens: $0.value.tok) }
-                .sorted { ($0.monthCostUSD, $0.monthTokens) > ($1.monthCostUSD, $1.monthTokens) }
+                .sorted { ($0.monthCostUSD, $0.monthTokens) > ($1.monthCostUSD, $1.monthTokens) },
+            cacheSavedUSD: cacheSaved
         )
         return summary.hasAnyUsage ? summary : nil
     }
@@ -403,6 +411,10 @@ public actor LocalUsageScanner {
                 output: outTok,
                 isFast: isFast
             )
+            let uncached = ModelRateTable.estimateClaudeCost(
+                model: model, input: inTok + cacheWrite5m + cacheWrite1h + cacheRead,
+                cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: outTok, isFast: isFast
+            )
 
             let msgID = (extractJSONStringValue(key: #""id":"msg_"#, in: tailSlice)
                 ?? extractJSONStringValue(key: #""id":"msg_"#, in: headerSlice)).map { "msg_" + $0 }
@@ -413,7 +425,7 @@ public actor LocalUsageScanner {
             let cwd = extractJSONStringValue(key: #""cwd":""#, in: headerSlice, maxLength: 1024)
                 ?? extractJSONStringValue(key: #""cwd":""#, in: tailSlice, maxLength: 1024)
             out.append(Record(timestamp: ts, tokens: totalTokens, costUSD: cost, dedupKey: key, isSidechain: sidechain,
-                              model: model, project: projectName(cwd)))
+                              model: model, project: projectName(cwd), cacheSavedUSD: uncached - cost))
         }
         return out
     }
@@ -576,8 +588,9 @@ public actor LocalUsageScanner {
                 cached: min(cachedTok, inTok),
                 output: effectiveOut
             )
+            let uncached = ModelRateTable.estimateCodexCost(model: model, input: inTok, cached: 0, output: effectiveOut)
             out.append(Record(timestamp: ts, tokens: total, costUSD: cost, dedupKey: nil, isSidechain: false, model: model,
-                              project: currentProject))
+                              project: currentProject, cacheSavedUSD: uncached - cost))
         }
         return out
     }
@@ -653,20 +666,20 @@ public actor LocalUsageScanner {
                 guard let ev = ProtoDecode.decodeGeneration(blob: blob, stepBlob: stepBlob) else { continue }
                 let total = ev.inputTokens + ev.cacheReadTokens + ev.outputTokens
                 guard total > 0 else { continue }
+                let model = ev.modelID ?? ev.label ?? "gemini-3.1-pro"
+                let timestamp = Date(timeIntervalSince1970: TimeInterval(ev.timestampSeconds))
                 let cost = ModelRateTable.estimateAntigravityCost(
-                    model: ev.modelID ?? ev.label ?? "gemini-3.1-pro",
-                    input: ev.inputTokens,
-                    cacheRead: ev.cacheReadTokens,
-                    output: ev.outputTokens,
-                    at: Date(timeIntervalSince1970: TimeInterval(ev.timestampSeconds))
-                )
+                    model: model, input: ev.inputTokens, cacheRead: ev.cacheReadTokens, output: ev.outputTokens, at: timestamp)
+                let uncached = ModelRateTable.estimateAntigravityCost(
+                    model: model, input: ev.inputTokens + ev.cacheReadTokens, cacheRead: 0, output: ev.outputTokens, at: timestamp)
                 out.append(Record(
-                    timestamp: Date(timeIntervalSince1970: TimeInterval(ev.timestampSeconds)),
+                    timestamp: timestamp,
                     tokens: total,
                     costUSD: cost,
                     dedupKey: nil,
                     isSidechain: false,
-                    model: ev.modelID ?? ev.label ?? "gemini-3.1-pro"
+                    model: model,
+                    cacheSavedUSD: uncached - cost
                 ))
             }
             return out
@@ -825,6 +838,7 @@ enum ModelRateTable {
         ("gpt-5.4-pro", 30, 30, 180, true), ("gpt-5.4-mini", 0.75, 0.075, 4.5, false), ("gpt-5.4-nano", 0.2, 0.02, 1.25, false),
         ("gpt-5.4", 2.5, 0.25, 15, true),
         ("gpt-5.3", 1.75, 0.175, 14, false), ("gpt-5.2-pro", 21, 21, 168, false), ("gpt-5.2", 1.75, 0.175, 14, false),
+        ("gpt-5.1-codex-mini", 0.25, 0.025, 2, false), ("gpt-5-codex-mini", 0.25, 0.025, 2, false),
         ("gpt-5.1", 1.25, 0.125, 10, false), ("gpt-5-pro", 15, 15, 120, false), ("gpt-5-mini", 0.25, 0.025, 2, false),
         ("gpt-5-nano", 0.05, 0.005, 0.4, false), ("gpt-5", 1.25, 0.125, 10, false),
     ]

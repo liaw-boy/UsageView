@@ -106,6 +106,9 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 ### 通知與更新頻率
 
 - 用量超過 `80%` / `95%`，或照目前速度會明顯早於重置時間用完時提醒（同一窗口各提醒一次）；額度重置回滿時通知。
+- 可另外開啟「每週額度快過期提醒」：7D 額度剩一半以上、24 小時內就要重置時提醒一次（預設關閉）。
+- Claude 或 OpenAI 官方狀態頁回報異常時，對應卡片會直接標示（每 5 分鐘檢查，可在設定關閉）。
+- 動畫會遵守 macOS 的「減少動態效果」設定。
 - 背景更新頻率可選 `2m` / `5m` / `10m` / `15m` / `30m`，以磁碟上的最後更新時間排程，重啟 App 或打開面板不會多打 API。
 - **被官方限流（HTTP 429）時**：照伺服器要求的時間等待（上限 6 小時），沒有指定則等 5 分鐘再自動重試；期間顯示上次的資料，手動重新整理隨時可用。
 - 沒有訂閱額度或登入權限不足的帳號，會直接顯示原因，不會反覆重試。
@@ -123,6 +126,7 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 | **Antigravity 額度與方案** | `POST [daily-]cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`、`:loadCodeAssist` |
 | **Antigravity token 續期** | `POST oauth2.googleapis.com/token` |
 | **檢查更新** | `GET api.github.com/repos/liaw-boy/UsageView/releases/latest` |
+| **官方服務狀態**（不帶憑證） | `GET status.claude.com/api/v2/components.json`、`status.openai.com/api/v2/components.json` |
 
 - 不呼叫任何推論、重設額度或扣點的端點，也不輪換 Claude / Codex 的 OAuth refresh token。
 - 原始碼不內嵌任何 API Key、OAuth Client Secret 或個人路徑；憑證只在執行時唯讀載入，access token 只存在記憶體。
