@@ -16,6 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DocsImageExporter.export(to: args[idx + 1])
             return
         }
+        if let output = StatusCommand.run(Array(args.dropFirst())) {
+            print(output.text)
+            exit(output.exitCode)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

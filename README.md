@@ -114,6 +114,15 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 - **被官方限流（HTTP 429）時**：照伺服器要求的時間等待（上限 6 小時），沒有指定則等 5 分鐘再自動重試；期間顯示上次的資料，手動重新整理隨時可用。
 - 沒有訂閱額度或登入權限不足的帳號，會直接顯示原因，不會反覆重試。
 
+### 命令列
+
+```bash
+/Applications/UsageView.app/Contents/MacOS/UsageView status          # 目前額度
+/Applications/UsageView.app/Contents/MacOS/UsageView status --json   # 給腳本、tmux 或其他狀態列工具使用
+```
+
+只讀取 App 上次儲存的資料，不連網、不讀憑證，可以頻繁執行；要有最新數字，App 需在執行中。`isOutdated` 為 `true` 代表該窗口已重置、App 還沒更新。沒有資料的欄位（`plan`、`resetsAt`、`spend`、`todayUSD`）會省略。
+
 ---
 
 ## <img src="docs/icons/shield-check.svg" width="20" height="20" align="top" alt=""> 唯讀與安全

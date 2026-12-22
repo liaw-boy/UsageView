@@ -54,6 +54,9 @@ public final class SnapshotStore: ObservableObject {
         return "官方暫時限流，約 \(f.string(from: until)) 自動重試"
     }
 
+    nonisolated static let defaultCacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("QuotaBar/snapshots.json")
+
     private let runtimes: [ProviderRuntime]
     private let settings: SettingsStore
     private let cacheURL: URL
@@ -85,8 +88,7 @@ public final class SnapshotStore: ObservableObject {
         self.claudeLimitsURL = claudeLimitsURL ?? (cacheURL == nil
             ? ClaudeStatusLineBridge().limitsURL
             : nil)
-        self.cacheURL = cacheURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("QuotaBar/snapshots.json")
+        self.cacheURL = cacheURL ?? Self.defaultCacheURL
         // History lives in Application Support (not Caches) so the OS doesn't purge it; tests derive it from their own cache file so runs never share it.
         self.history = QuotaHistoryStore(url: cacheURL.map { $0.appendingPathExtension("history.json") }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
