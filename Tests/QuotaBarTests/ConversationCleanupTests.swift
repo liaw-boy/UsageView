@@ -32,8 +32,7 @@ final class ConversationCleanupTests: XCTestCase {
 
     @MainActor
     func testCleanupSettingsDefaultsPersistAndClamp() {
-        let suite = UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = MemoryDefaults()
         let fresh = SettingsStore(defaults: defaults)
         XCTAssertEqual(fresh.cleanupMinAgeDays, 14)
         XCTAssertEqual(fresh.cleanupMinSizeMB, 50)

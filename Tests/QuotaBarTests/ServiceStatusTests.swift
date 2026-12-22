@@ -63,13 +63,11 @@ final class ServiceStatusTests: XCTestCase {
 
     @MainActor
     func testStoreChecksOnItsOwnIntervalAndDropsWhatItCannotConfirm() async {
-        let suite = "service-status-\(UUID().uuidString)"
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: suite)!)
-        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: MemoryDefaults())
         settings.trackedProviders = [.claude]
         let incident = ServiceIncident(service: "Claude Code", level: .degraded)
         let pages = FakePages(incident)
-        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).json")
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("service-status-\(UUID().uuidString).json")
         let store = SnapshotStore(runtimes: [IdleRuntime(id: .claude), IdleRuntime(id: .codex)], settings: settings, cacheURL: cache,
                                   fetchIncident: { await pages.ask($0) })
         let start = Date()
@@ -95,12 +93,10 @@ final class ServiceStatusTests: XCTestCase {
 
     @MainActor
     func testSwitchingOffClearsIncidentsAndStopsRequests() async {
-        let suite = "service-status-\(UUID().uuidString)"
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: suite)!)
-        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: MemoryDefaults())
         settings.trackedProviders = [.claude]
         let pages = FakePages(ServiceIncident(service: "Claude Code", level: .majorOutage))
-        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).json")
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("service-status-\(UUID().uuidString).json")
         let store = SnapshotStore(runtimes: [IdleRuntime(id: .claude)], settings: settings, cacheURL: cache,
                                   fetchIncident: { await pages.ask($0) })
         await store.refreshServiceStatus()
@@ -114,11 +110,9 @@ final class ServiceStatusTests: XCTestCase {
 
     @MainActor
     func testAnswerArrivingAfterGoingOfflineIsDropped() async {
-        let suite = "service-status-\(UUID().uuidString)"
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: suite)!)
-        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: MemoryDefaults())
         settings.trackedProviders = [.claude]
-        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).json")
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("service-status-\(UUID().uuidString).json")
         final class Box: @unchecked Sendable { weak var store: SnapshotStore? }
         let box = Box()
         let store = SnapshotStore(runtimes: [IdleRuntime(id: .claude)], settings: settings, cacheURL: cache, fetchIncident: { _ in

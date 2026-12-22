@@ -201,7 +201,7 @@ final class QuotaBarTests: XCTestCase {
         }
 
         let tmpCache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         let store = SnapshotStore(runtimes: [runtime], settings: settings, cacheURL: tmpCache)
 
         await store.refresh()
@@ -234,7 +234,7 @@ final class QuotaBarTests: XCTestCase {
 
     @MainActor
     func testIndependentTrackingPanelAndMenuBarSettings() {
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         // Initially all 3 are tracked, shown in panel, and shown in menu bar.
         XCTAssertTrue(settings.isTracked(.claude))
         XCTAssertTrue(settings.isShownInPanel(.claude))
@@ -260,8 +260,7 @@ final class QuotaBarTests: XCTestCase {
 
     @MainActor
     func testFloatingBallSettingsPersistAndRestoreMenuBarOnDisable() {
-        let suite = UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = MemoryDefaults()
         let s = SettingsStore(defaults: defaults)
         XCTAssertFalse(s.floatingBallEnabled)
         XCTAssertEqual(s.floatingBallStyle, .pill)
@@ -289,7 +288,7 @@ final class QuotaBarTests: XCTestCase {
 
     @MainActor
     func testCarouselOnlyRunsWhenSomethingOnScreenRotates() {
-        let s = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let s = SettingsStore(defaults: MemoryDefaults())
         s.menuBarDisplayMode = .all
         s.floatingBallDisplayMode = .carousel
         XCTAssertFalse(s.showsCarousel, "the ball is off")
@@ -308,7 +307,7 @@ final class QuotaBarTests: XCTestCase {
 
     @MainActor
     func testFloatingBallHasItsOwnDisplaySettings() {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let defaults = MemoryDefaults()
         defaults.set("carousel", forKey: "menuBarDisplayMode")
         defaults.set(["claude", "codex"], forKey: "menuBarProviders")
         let s = SettingsStore(defaults: defaults)
@@ -338,7 +337,7 @@ final class QuotaBarTests: XCTestCase {
     @MainActor
     func testOldHideMenuBarOptionMigrates() {
         func load(_ values: [String: Bool]) -> SettingsStore {
-            let defaults = UserDefaults(suiteName: UUID().uuidString)!
+            let defaults = MemoryDefaults()
             values.forEach { defaults.set($1, forKey: $0) }
             return SettingsStore(defaults: defaults)
         }

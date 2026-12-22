@@ -101,7 +101,7 @@ final class UpdateSecurityTests: XCTestCase {
 @MainActor
 final class PendingUpdateTests: XCTestCase {
     private func makeDefaults() -> UserDefaults {
-        UserDefaults(suiteName: UUID().uuidString)!
+        MemoryDefaults()
     }
 
     func testPendingNewerUpdateSurvivesRestart() {

@@ -24,7 +24,7 @@ final class RetryBackoffTests: XCTestCase {
     private func makeStore(_ attempts: Attempts, error: ProviderError, restoreDelay: TimeInterval = 2) -> SnapshotStore {
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
         addTeardownBlock { try? FileManager.default.removeItem(at: cache) }
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         return SnapshotStore(
             runtimes: [FailingRuntime(attempts: attempts, error: error)],
             settings: settings,
@@ -113,7 +113,7 @@ final class RetryBackoffTests: XCTestCase {
 
     @MainActor
     private func storeSharing(cache: URL, _ attempts: Attempts, error: ProviderError) -> SnapshotStore {
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         return SnapshotStore(runtimes: [FailingRuntime(attempts: attempts, error: error)], settings: settings, cacheURL: cache)
     }
 
@@ -239,7 +239,7 @@ final class RefreshIntervalTests: XCTestCase {
         )]
         try? JSONEncoder().encode(cached).write(to: cache)
         let counter = Attempts()
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         settings.refreshMinutes = 5
         let store = SnapshotStore(runtimes: [OkRuntime(id: id, attempts: counter)], settings: settings, cacheURL: cache)
         await store.refresh(manual: manual)
@@ -309,7 +309,7 @@ final class ClaudeStatusLineLimitsTests: XCTestCase {
         ]).write(to: limits)
 
         let counter = Attempts()
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         settings.refreshMinutes = 5
         let store = SnapshotStore(runtimes: [OkRuntime(id: .claude, attempts: counter)], settings: settings,
                                   cacheURL: cache, claudeLimitsURL: limits)
@@ -362,7 +362,7 @@ final class ClaudeStatusLineLimitsTests: XCTestCase {
             "rate_limits": ["seven_day": ["used_percentage": 94, "resets_at": now - 300]],
         ]).write(to: limits)
 
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         let store = SnapshotStore(runtimes: [OkRuntime(id: .claude, attempts: Attempts())], settings: settings,
                                   cacheURL: cache, claudeLimitsURL: limits)
         store.applyClaudeStatusLineLimits()

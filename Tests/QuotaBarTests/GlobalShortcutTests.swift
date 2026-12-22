@@ -16,9 +16,7 @@ final class GlobalShortcutTests: XCTestCase {
 
     @MainActor
     func testIsStoredRemovedAndIgnoredWhenDamaged() throws {
-        let suite = "shortcut-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let defaults = MemoryDefaults()
         let settings = SettingsStore(defaults: defaults)
         XCTAssertNil(settings.panelShortcut)
         let shortcut = S(keyCode: 32, modifiers: S.command | S.option, key: "u")

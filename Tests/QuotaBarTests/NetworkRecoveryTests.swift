@@ -31,7 +31,7 @@ final class NetworkRecoveryTests: XCTestCase {
         )]
         try? JSONEncoder().encode(cached).write(to: tmpCache)
         addTeardownBlock { try? FileManager.default.removeItem(at: tmpCache) }
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = SettingsStore(defaults: MemoryDefaults())
         return SnapshotStore(
             runtimes: [CountingRuntime(counter: counter)],
             settings: settings,
