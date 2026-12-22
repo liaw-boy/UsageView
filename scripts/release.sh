@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command release: bump version, test, build + sign, verify signature, then (after confirmation)
+# One-command release: bump version, test, build + sign, verify signature, then
 # commit, tag, push and publish the GitHub Release with zip + .sig + dmg.
 # The signing key never leaves this machine.
 #
@@ -33,7 +33,7 @@ CURRENT="$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<\/st
 echo "==> ${CURRENT} -> ${VERSION}"
 
 restore() { git checkout -- bundle.sh; }
-if [[ "$DRY_RUN" == "1" ]]; then trap restore EXIT; fi
+trap restore EXIT  # any exit before the commit leaves bundle.sh untouched
 
 # Both places that carry the version (Info.plist string and the final echo).
 sed -i '' \
@@ -64,11 +64,9 @@ fi
 echo
 cat "$NOTES"
 echo
-read -r -p "Publish ${TAG} with the notes above? [y/N] " answer
-[[ "$answer" == "y" || "$answer" == "Y" ]] || { restore; die "cancelled; bundle.sh restored"; }
-
 git add bundle.sh
 git commit -m "chore: release ${TAG}"
+trap - EXIT
 git push origin main
 git tag "$TAG"
 git push origin "$TAG"
