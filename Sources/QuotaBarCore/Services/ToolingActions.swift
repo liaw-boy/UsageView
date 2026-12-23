@@ -208,6 +208,19 @@ public struct ToolingActions: Sendable {
         else { throw ToolingActionError.invalidInput("網址必須是 https://（本機測試可用 http://localhost）。") }
     }
 
+    /// "Key: Value" (headers) or "KEY=value" (environment), one per line. Errors give the line number only: the text may hold a token.
+    public static func parsePairs(_ text: String, separator: Character) throws -> [String: String] {
+        var out: [String: String] = [:]
+        for (i, line) in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+            if line.allSatisfy(\.isWhitespace) { continue }
+            let parts = line.split(separator: separator, maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2, line.first != separator, !parts[0].isEmpty, !parts[1].isEmpty
+            else { throw ToolingActionError.invalidInput("第 \(i + 1) 行格式不對，請用\(separator == ":" ? "「Key: Value」" : "「KEY=value」")。") }
+            out[parts[0]] = parts[1]
+        }
+        return out
+    }
+
     // MARK: - Remove
 
     @discardableResult

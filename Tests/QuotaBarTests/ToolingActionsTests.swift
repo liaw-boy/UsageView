@@ -64,6 +64,18 @@ final class ToolingActionsTests: XCTestCase {
         XCTAssertNoThrow(try ToolingActions.validateURL("http://localhost:3000/mcp"))
     }
 
+    func testMalformedHeaderOrEnvLinesAreReportedInsteadOfDropped() throws {
+        XCTAssertEqual(try ToolingActions.parsePairs("Authorization: Bearer a:b\n\n X-Team : demo ", separator: ":"),
+                       ["Authorization": "Bearer a:b", "X-Team": "demo"])
+        XCTAssertEqual(try ToolingActions.parsePairs("API_KEY=abc==", separator: "="), ["API_KEY": "abc=="])
+        XCTAssertEqual(try ToolingActions.parsePairs(" \n", separator: "="), [:])
+        for bad in ["A=1\nAPI_KEY fake-token", "=fake-token", "API_KEY="] {
+            XCTAssertThrowsError(try ToolingActions.parsePairs(bad, separator: "="), bad) {
+                XCTAssertFalse($0.localizedDescription.contains("fake-token"))
+            }
+        }
+    }
+
     func testCommandSplittingRejectsLeadingFlag() {
         XCTAssertThrowsError(try ToolingActions.splitCommand("--help"))
         XCTAssertEqual(try ToolingActions.splitCommand(" npx  -y pkg "), ["npx", "-y", "pkg"])

@@ -462,18 +462,6 @@ private struct AddSheet: View {
         done({ try ToolingActions().installSkill(from: folder, for: t) })
     }
 
-    /// "Key: Value" (headers) or "KEY=value" (env), one per line.
-    private func parsePairs(separator: Character) -> [String: String] {
-        var out: [String: String] = [:]
-        for line in pairs.split(separator: "\n") {
-            guard let idx = line.firstIndex(of: separator) else { continue }
-            let k = line[..<idx].trimmingCharacters(in: .whitespaces)
-            let v = line[line.index(after: idx)...].trimmingCharacters(in: .whitespaces)
-            if !k.isEmpty, !v.isEmpty { out[k] = v }
-        }
-        return out
-    }
-
     private func submit() {
         error = nil
         let t = tool
@@ -488,14 +476,17 @@ private struct AddSheet: View {
             do { try ToolingActions.validateName(n.trimmingCharacters(in: .whitespacesAndNewlines)) }
             catch { self.error = error.localizedDescription; return }
             let spec: NewMCP
+            let extra: [String: String]
+            do { extra = try ToolingActions.parsePairs(pairs, separator: isRemote ? ":" : "=") }
+            catch { self.error = error.localizedDescription; return }
             if isRemote {
                 do { try ToolingActions.validateURL(url.trimmingCharacters(in: .whitespacesAndNewlines)) }
                 catch { self.error = error.localizedDescription; return }
-                spec = .remote(url: url.trimmingCharacters(in: .whitespacesAndNewlines), headers: parsePairs(separator: ":"))
+                spec = .remote(url: url.trimmingCharacters(in: .whitespacesAndNewlines), headers: extra)
             } else {
                 do { _ = try ToolingActions.splitCommand(command) }
                 catch { self.error = error.localizedDescription; return }
-                spec = .local(command: command, env: parsePairs(separator: "="))
+                spec = .local(command: command, env: extra)
             }
             done({ try await ToolingActions().addMCP(name: n, spec: spec, for: t) })
         case .skill, .agent:
