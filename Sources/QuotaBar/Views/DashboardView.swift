@@ -128,7 +128,9 @@ struct DashboardView: View {
                     .overlay(Circle().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(PressableButtonStyle())
-            .help("立即重新整理")
+            .help("立即重新整理（⌘R）")
+            .accessibilityLabel(store.isRefreshing ? "重新整理中" : "立即重新整理")
+            .keyboardShortcut("r")
         }
     }
 
@@ -217,6 +219,8 @@ struct DashboardView: View {
                 .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(PressableButtonStyle())
+            .help("開啟設定（⌘,）")
+            .keyboardShortcut(",")
 
             if !controller.showingSettings && !store.panelProviders.isEmpty {
                 Button {
@@ -315,6 +319,8 @@ struct DashboardView: View {
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(Theme.ink.opacity(0.60))
+            .help("結束 UsageView（⌘Q）")
+            .keyboardShortcut("q")
         }
     }
 }
@@ -367,8 +373,14 @@ struct ProviderCardView: View {
                     }
                     .frame(width: 62, height: 62)
                 } else {
-                    DualRingGauge(provider: provider, lines: lines, showRemaining: showRemaining, size: 62, lineWidth: 4.8)
-                        .onTapGesture(perform: onToggleMode)
+                    Button(action: onToggleMode) {
+                        DualRingGauge(provider: provider, lines: lines, showRemaining: showRemaining, size: 62, lineWidth: 4.8)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .help("點擊切換「已用 %」與「剩餘 %」")
+                    .accessibilityLabel(state.snapshot?.summary(showRemaining: showRemaining) ?? "\(provider.displayName)：尚無資料")
+                    .accessibilityHint(showRemaining ? "切換為已用 %" : "切換為剩餘 %")
                 }
             }
             .opacity(state.isStale ? 0.65 : 1.0)
@@ -427,6 +439,7 @@ struct ProviderCardView: View {
                         }
                         .buttonStyle(PressableButtonStyle())
                         .help("分享 \(provider.displayName) 額度圖卡（開啟 macOS 分享選單並複製到剪貼簿）")
+                        .accessibilityLabel(copiedToast ? "已複製" : "分享 \(provider.displayName) 圖卡")
                     }
                 }
 
@@ -866,6 +879,8 @@ private struct MetricBarRow: View {
         }
         .frame(height: 22)
         .help(tooltipText)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tooltipText)
     }
 
     private var displayLabel: String {
