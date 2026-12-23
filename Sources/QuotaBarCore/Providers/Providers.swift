@@ -434,38 +434,39 @@ struct AntigravityAuthStore: Sendable {
 }
 
 /// Thread-safe in-memory cache for Antigravity's refreshed access token and plan tier so we don't refresh on every cycle.
+/// Entries belong to one login (its refresh token, or access token when there is none), so switching accounts never reuses them.
 private final class InMemoryTokenCache: @unchecked Sendable {
     static let shared = InMemoryTokenCache()
     private let lock = NSLock()
-    private var access: String?
+    private var access: (login: String, token: String)?
     private var expiry: Date?
-    private var planName: String?
+    private var plan: (login: String, name: String)?
     private var workingClient: (id: String, secret: String)?
 
-    func get() -> String? {
+    func get(login: String?) -> String? {
         lock.lock()
         defer { lock.unlock() }
-        guard let access, let expiry, expiry.timeIntervalSinceNow > 60 else { return nil }
-        return access
+        guard let access, access.login == login, let expiry, expiry.timeIntervalSinceNow > 60 else { return nil }
+        return access.token
     }
 
-    func set(_ token: String, expiresIn: TimeInterval) {
+    func set(_ token: String, login: String, expiresIn: TimeInterval) {
         lock.lock()
         defer { lock.unlock() }
-        access = token
+        access = (login, token)
         expiry = Date().addingTimeInterval(max(expiresIn, 300))
     }
 
-    func getPlan() -> String? {
+    func getPlan(login: String?) -> String? {
         lock.lock()
         defer { lock.unlock() }
-        return planName
+        return plan?.login == login ? plan?.name : nil
     }
 
-    func setPlan(_ plan: String) {
+    func setPlan(_ name: String, login: String) {
         lock.lock()
         defer { lock.unlock() }
-        planName = plan
+        plan = (login, name)
     }
 
     func getWorkingClient() -> (id: String, secret: String)? {
@@ -611,7 +612,7 @@ struct AntigravityRuntime: ProviderRuntime {
         }
 
         var token: String?
-        if let cached = InMemoryTokenCache.shared.get() {
+        if let cached = InMemoryTokenCache.shared.get(login: stored.refresh) {
             token = cached
         } else if let access = stored.access, (stored.expiry?.timeIntervalSinceNow ?? 120) > 60 {
             token = access
@@ -638,16 +639,19 @@ struct AntigravityRuntime: ProviderRuntime {
                 try ProviderError.check(r, unauthorizedHint: "Token 已過期，請開啟 Antigravity 或執行 agy 自動更新")
                 bodies.append(r.json)
             } catch let e as ProviderError {
+                // The hosts count usage separately: with one temporarily missing, the other can read as unused.
+                if e.isTemporary { throw e }
                 lastError = e
             }
         }
         let lines = AntigravityMapper.map(bodies)
         if lines.isEmpty { throw lastError }
 
-        var plan = InMemoryTokenCache.shared.getPlan()
+        let login = stored.refresh ?? activeToken
+        var plan = InMemoryTokenCache.shared.getPlan(login: login)
         if plan == nil {
             plan = await fetchPlanName(token: activeToken)
-            if let plan { InMemoryTokenCache.shared.setPlan(plan) }
+            if let plan { InMemoryTokenCache.shared.setPlan(plan, login: login) }
         }
         if plan == nil && lines.contains(where: { $0.id == "argon-weekly" }) {
             plan = "Pro"
@@ -699,7 +703,7 @@ struct AntigravityRuntime: ProviderRuntime {
         return Array(ordered.prefix(maxClientAttempts))
     }
 
-    private func refreshAccessToken(_ refreshToken: String,
+    func refreshAccessToken(_ refreshToken: String,
                                     clients: [(id: String, secret: String)] = AntigravityAuthStore.localOAuthClients) async throws -> String {
         let ordered = Self.refreshCandidates(cached: InMemoryTokenCache.shared.getWorkingClient(), clients: clients)
         guard !ordered.isEmpty else {
@@ -720,13 +724,14 @@ struct AntigravityRuntime: ProviderRuntime {
             let r = try await http.send(req)
             if r.status == 200, let access = r.json["access_token"] as? String {
                 let expiresIn = Parse.number(r.json["expires_in"]) ?? 3500
-                InMemoryTokenCache.shared.set(access, expiresIn: expiresIn)
+                InMemoryTokenCache.shared.set(access, login: refreshToken, expiresIn: expiresIn)
                 InMemoryTokenCache.shared.setWorkingClient(client)
                 return access
             }
             if r.status == 401, (r.json["error"] as? String) == "invalid_client" {
                 continue
             }
+            do { try ProviderError.check(r, unauthorizedHint: "") } catch let e as ProviderError where e.isTemporary { throw e } catch {}
             break
         }
         throw ProviderError.unauthorized("Antigravity 登入已過期，請重新登入")

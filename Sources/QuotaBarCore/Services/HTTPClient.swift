@@ -114,6 +114,15 @@ public enum ProviderError: LocalizedError, Equatable {
         }
     }
 
+    /// The server is busy or down; the login and the request are fine.
+    var isTemporary: Bool {
+        switch self {
+        case .rateLimited: true
+        case .http(let code): code >= 500
+        default: false
+        }
+    }
+
     /// Standard status handling shared by all providers.
     static func check(_ r: HTTPResult, unauthorizedHint: String) throws {
         switch r.status {
