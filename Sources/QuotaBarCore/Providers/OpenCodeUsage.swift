@@ -142,7 +142,8 @@ public enum OpenCodeDatabase {
         sqlite3_bind_int64(stmt, 1, Int64(since.timeIntervalSince1970 * 1000))
 
         var out: [OpenCodeUsageRecord] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
+        var status = sqlite3_step(stmt)
+        while status == SQLITE_ROW {
             let ms = sqlite3_column_double(stmt, 0)
             func text(_ i: Int32) -> String {
                 sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? ""
@@ -155,8 +156,9 @@ public enum OpenCodeDatabase {
                 tokens: Int(sqlite3_column_int64(stmt, 4)),
                 directory: sqlite3_column_text(stmt, 5).map { String(cString: $0) }
             ))
+            status = sqlite3_step(stmt)
         }
-        return out
+        return status == SQLITE_DONE ? out : nil // busy or damaged: partial spend would read as real spend
     }
 }
 

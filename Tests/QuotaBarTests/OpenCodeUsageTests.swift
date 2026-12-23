@@ -161,4 +161,25 @@ final class OpenCodeUsageTests: XCTestCase {
         let m = try JSONDecoder().decode(ModelSpendBreakdown.self, from: Data(json.utf8))
         XCTAssertNil(m.vendor)
     }
+
+    func testDamagedDatabaseIsAnErrorInsteadOfPartialSpend() throws {
+        let path = try makeDatabase()
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var db: OpaquePointer?
+        sqlite3_open(path, &db)
+        let row = #"{"model":{"id":"m","providerID":"opencode-go"},"cost":1,"pad":"\#(String(repeating: "x", count: 900))"}"#
+        sqlite3_exec(db, """
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
+        INSERT INTO session_message SELECT 'r' || i, 's', 'assistant', i, 9999999999999, 0, '\(row)' FROM n;
+        """, nil, nil, nil)
+        sqlite3_close(db)
+        XCTAssertEqual(OpenCodeDatabase.records(at: path, since: .distantPast)?.count, 201)
+
+        let file = try FileHandle(forUpdating: URL(fileURLWithPath: path))
+        let size = try file.seekToEnd()
+        try file.seek(toOffset: size / 2 / 4096 * 4096)
+        try file.write(contentsOf: Data(repeating: 0xFF, count: 8 * 4096))
+        try file.close()
+        XCTAssertNil(OpenCodeDatabase.records(at: path, since: .distantPast))
+    }
 }
