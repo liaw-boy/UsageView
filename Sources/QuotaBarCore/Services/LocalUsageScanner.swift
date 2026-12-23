@@ -888,7 +888,7 @@ enum ModelRateTable {
 
 // MARK: - Lightweight Protobuf Decoder for Antigravity Local Conversation DB
 
-private enum ProtoDecode {
+enum ProtoDecode {
     struct Generation {
         let modelID: String?
         let label: String?
@@ -916,17 +916,16 @@ private enum ProtoDecode {
         guard let wrapped = bytesField(1, in: blob),
               let usage = bytesField(4, in: wrapped)
         else { return nil }
-        let sysPrompt = Int(varintField(1, in: usage) ?? 0)
-        let inTok = Int(varintField(2, in: usage) ?? 0)
-        let outTok = Int(varintField(3, in: usage) ?? 0)
-        let cacheTok = Int(varintField(5, in: usage) ?? 0)
+        let counts = [1, 2, 3, 5].map { varintField($0, in: usage) ?? 0 }
+        guard counts.allSatisfy({ $0 < 1 << 40 }) else { return nil } // damaged record
+        let sysPrompt = Int(counts[0]), inTok = Int(counts[1]), outTok = Int(counts[2]), cacheTok = Int(counts[3])
         guard inTok > 0 || outTok > 0 || cacheTok > 0 else { return nil }
 
         let modelID = stringField(19, in: wrapped)
         let label = stringField(21, in: wrapped)
         let embeddedTS = bytesField(9, in: wrapped).flatMap { bytesField(4, in: $0) }.flatMap { varintField(1, in: $0) }
         let stepTS = stepBlob.flatMap { bytesField(1, in: $0) }.flatMap { varintField(1, in: $0) }
-        guard let ts = embeddedTS ?? stepTS, ts > 0 else { return nil }
+        guard let ts = embeddedTS ?? stepTS, ts > 0, ts < 1 << 40 else { return nil }
 
         return Generation(
             modelID: modelID,
@@ -950,18 +949,18 @@ private enum ProtoDecode {
         return nil
     }
 
-    private static func bytesField(_ target: UInt32, in bytes: [UInt8]) -> [UInt8]? {
+    private static func bytesField(_ target: UInt64, in bytes: [UInt8]) -> [UInt8]? {
         var offset = 0
         while offset < bytes.count {
             guard let (tag, next) = decodeVarint(bytes, at: offset) else { return nil }
-            let fieldNum = UInt32(tag >> 3)
+            let fieldNum = tag >> 3
             switch tag & 0x7 {
             case 0:
                 guard let (_, after) = decodeVarint(bytes, at: next) else { return nil }
                 offset = after
             case 2:
                 guard let (len, start) = decodeVarint(bytes, at: next),
-                      start + Int(len) <= bytes.count else { return nil }
+                      len <= UInt64(bytes.count - start) else { return nil }
                 if fieldNum == target { return Array(bytes[start..<(start + Int(len))]) }
                 offset = start + Int(len)
             case 1:
@@ -975,11 +974,11 @@ private enum ProtoDecode {
         return nil
     }
 
-    private static func varintField(_ target: UInt32, in bytes: [UInt8]) -> UInt64? {
+    private static func varintField(_ target: UInt64, in bytes: [UInt8]) -> UInt64? {
         var offset = 0
         while offset < bytes.count {
             guard let (tag, next) = decodeVarint(bytes, at: offset) else { return nil }
-            let fieldNum = UInt32(tag >> 3)
+            let fieldNum = tag >> 3
             switch tag & 0x7 {
             case 0:
                 guard let (v, after) = decodeVarint(bytes, at: next) else { return nil }
@@ -987,7 +986,7 @@ private enum ProtoDecode {
                 offset = after
             case 2:
                 guard let (len, start) = decodeVarint(bytes, at: next),
-                      start + Int(len) <= bytes.count else { return nil }
+                      len <= UInt64(bytes.count - start) else { return nil }
                 offset = start + Int(len)
             case 1:
                 offset = next + 8
@@ -1000,7 +999,7 @@ private enum ProtoDecode {
         return nil
     }
 
-    private static func stringField(_ target: UInt32, in bytes: [UInt8]) -> String? {
+    private static func stringField(_ target: UInt64, in bytes: [UInt8]) -> String? {
         guard let b = bytesField(target, in: bytes),
               let s = String(bytes: b, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !s.isEmpty else { return nil }

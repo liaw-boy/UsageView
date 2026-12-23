@@ -49,11 +49,13 @@ enum Parse {
     }
 
     static func number(_ v: Any?) -> Double? {
-        switch v {
+        let n: Double? = switch v {
         case let n as NSNumber: n.doubleValue
         case let s as String: Double(s)
         default: nil
         }
+        // NaN, infinity and absurd sizes would crash later conversions to Int.
+        return n.flatMap { abs($0) < 1e15 ? $0 : nil }
     }
 
     static func date(_ v: Any?) -> Date? {
