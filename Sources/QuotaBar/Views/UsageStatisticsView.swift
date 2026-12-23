@@ -250,6 +250,7 @@ public struct UsageStatisticsView: View {
                             .overlay(Capsule().strokeBorder(selected ? Theme.ink.opacity(0.35) : Color.clear, lineWidth: 0.8))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 Spacer(minLength: 0)
             }
@@ -398,6 +399,7 @@ public struct UsageStatisticsView: View {
                                 .background(isSel ? Theme.ink.opacity(0.20) : Color.clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSel ? .isSelected : [])
                     }
                 }
                 .padding(2)

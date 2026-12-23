@@ -323,6 +323,7 @@ struct UsageInsightsSections: View {
                 .background(selected ? Theme.ink.opacity(0.18) : Theme.ink.opacity(0.05), in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func bar(_ fraction: Double, color: Color) -> some View {
