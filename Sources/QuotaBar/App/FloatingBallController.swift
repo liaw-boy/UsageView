@@ -645,8 +645,7 @@ private struct FloatingBallView: View {
                     }
                 }
             } else {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 16, weight: .semibold))
+                AppMark(size: 17)
                     .foregroundStyle(Theme.ink.opacity(0.85))
             }
         }

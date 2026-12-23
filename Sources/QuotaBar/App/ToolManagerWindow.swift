@@ -294,7 +294,7 @@ struct ToolManagerView: View {
             Spacer(minLength: 4)
 
             if actions.canAuthorize(item) {
-                iconButton("key.fill", help: "在「終端機」開始 OAuth 授權") {
+                iconButton("key", help: "在「終端機」開始 OAuth 授權") {
                     Task { await perform("開啟終端機…") { try actions.authorize(item) } }
                 }
             }

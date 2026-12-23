@@ -278,7 +278,7 @@ public struct UsageStatisticsView: View {
 
             // Row 1: 當日 (Today)
             tableRow(
-                icon: "sun.max.fill",
+                icon: "sun.max",
                 iconColor: Theme.ink.opacity(0.6),
                 period: "當日",
                 tokens: stats.todayTok,
@@ -561,7 +561,7 @@ public struct UsageStatisticsView: View {
 
     private var footerNote: some View {
         HStack(spacing: 4.5) {
-            Image(systemName: "checkmark.shield.fill")
+            Image(systemName: "checkmark.shield")
                 .font(.system(size: 9.5))
                 .foregroundStyle(Theme.positive)
             Text("100% 本機離線計算 · 官方 API 等效價值 · 零額度消耗")

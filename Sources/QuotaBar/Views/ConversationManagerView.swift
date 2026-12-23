@@ -146,7 +146,7 @@ public struct ConversationManagerView: View {
         VStack(spacing: 7) {
             HStack(alignment: .firstTextBaseline) {
                 HStack(spacing: 5) {
-                    Image(systemName: "internaldrive.fill")
+                    Image(systemName: "internaldrive")
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.ink.opacity(0.75))
                     Text("對話歷史總佔用空間")
@@ -458,10 +458,10 @@ public struct ConversationManagerView: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 4) {
-                iconAction("eye.fill", hovering, help: "預覽對話內容") { openPreview(session) }
-                iconAction("folder.fill", hovering, help: "在 Finder 中顯示") { revealInFinder(session) }
+                iconAction("eye", hovering, help: "預覽對話內容") { openPreview(session) }
+                iconAction("folder", hovering, help: "在 Finder 中顯示") { revealInFinder(session) }
                 iconAction("square.and.arrow.up", hovering, help: "匯出為 Markdown") { exportMarkdown(session) }
-                iconAction("trash.fill", hovering, help: "移至垃圾桶，可以復原", tint: Theme.critical) {
+                iconAction("trash", hovering, help: "移至垃圾桶，可以復原", tint: Theme.critical) {
                     trashSession(session)
                 }
             }
@@ -526,7 +526,7 @@ public struct ConversationManagerView: View {
                     openPreview(session)
                 } label: {
                     HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "eye.fill")
+                        Image(systemName: "eye")
                             .font(.system(size: 9.5, weight: .semibold))
                             .offset(y: 0.2)
                         Text("預覽")
@@ -544,7 +544,7 @@ public struct ConversationManagerView: View {
                     revealInFinder(session)
                 } label: {
                     HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "folder.fill")
+                        Image(systemName: "folder")
                             .font(.system(size: 9.5, weight: .semibold))
                             .offset(y: 0.1)
                         Text("Finder")
@@ -584,7 +584,7 @@ public struct ConversationManagerView: View {
                     trashSession(session)
                 } label: {
                     HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "trash.fill")
+                        Image(systemName: "trash")
                             .font(.system(size: 9.5, weight: .semibold))
                             .offset(y: -0.2)
                         Text("丟入垃圾桶")
@@ -878,7 +878,7 @@ public struct ConversationManagerView: View {
                                 HStack(alignment: .center) {
                                     HStack(spacing: 4) {
                                         if msg.role == "User" {
-                                            Image(systemName: "person.fill")
+                                            Image(systemName: "person")
                                                 .font(.system(size: 10, weight: .semibold))
                                         } else {
                                             ProviderLogoView(provider: session.provider, size: 12, tinted: true)
@@ -951,7 +951,7 @@ public struct ConversationManagerView: View {
                     revealInFinder(session)
                 } label: {
                     HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "folder.fill")
+                        Image(systemName: "folder")
                             .font(.system(size: 9.5))
                             .offset(y: 0.1)
                         Text("在 Finder 中顯示")

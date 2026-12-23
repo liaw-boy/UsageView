@@ -53,8 +53,7 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 6) {
-            Image(systemName: "waveform.path.ecg")
-                .font(.system(size: 13, weight: .bold))
+            AppMark(size: 14)
                 .foregroundStyle(Theme.ink.opacity(0.85))
 
             VStack(alignment: .leading, spacing: 1) {
@@ -75,7 +74,7 @@ struct DashboardView: View {
                             Task { await updater.performUpdate() }
                         } label: {
                             HStack(spacing: 3) {
-                                Image(systemName: "arrow.down.circle.fill")
+                                Image(systemName: "arrow.down.circle")
                                     .font(.system(size: 9.5, weight: .bold))
                                 Text("有新版 v\(newVer)")
                                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
@@ -580,7 +579,7 @@ private struct CardSpendFooterRow: View {
                     onOpenStats?()
                 } label: {
                     HStack(spacing: 4.5) {
-                        Image(systemName: "dollarsign.circle.fill")
+                        Image(systemName: "dollarsign.circle")
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.positive)
                         Text(spendLabel(spend))
@@ -604,7 +603,7 @@ private struct CardSpendFooterRow: View {
             }
             if let extra = extraUsageText {
                 HStack(spacing: 4.5) {
-                    Image(systemName: "creditcard.fill")
+                    Image(systemName: "creditcard")
                         .font(.system(size: 9.5))
                         .foregroundStyle(Theme.info)
                     Text(extra)
@@ -731,8 +730,7 @@ private struct ShareCardSnapshotView: View {
                 isSnapshotExport: true
             )
             HStack {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 9.5, weight: .bold))
+                AppMark(size: 10.5)
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 Text("UsageView for macOS · github.com/liaw-boy/UsageView")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
@@ -763,8 +761,7 @@ private struct ShareAllCardsSnapshotView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 12, weight: .bold))
+                AppMark(size: 13)
                     .foregroundStyle(Theme.ink.opacity(0.85))
                 Text("UsageView")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -949,11 +946,11 @@ private struct PaceChip: View {
 
     private var icon: String {
         switch pace {
-        case .useFaster: "bolt.fill"
-        case .comfortable: "hand.thumbsup.fill"
-        case .slowDown: "tortoise.fill"
-        case .conserve: "exclamationmark.triangle.fill"
-        case .almostGone: "flame.fill"
+        case .useFaster: "bolt"
+        case .comfortable: "hand.thumbsup"
+        case .slowDown: "tortoise"
+        case .conserve: "exclamationmark.triangle"
+        case .almostGone: "flame"
         }
     }
 
@@ -1000,7 +997,7 @@ struct SettingsView: View {
     }
 
     private var providerMatrixCard: some View {
-        SettingsCard(title: "服務追蹤與顯示位置", icon: "square.stack.3d.up.fill") {
+        SettingsCard(title: "服務追蹤與顯示位置", icon: "square.stack.3d.up") {
             VStack(spacing: 6) {
                 ForEach(ProviderID.allCases) { id in
                     let tracked = settings.isTracked(id)
@@ -1019,7 +1016,7 @@ struct SettingsView: View {
 
                         PillToggleButton(
                             title: "追蹤",
-                            icon: tracked ? "bolt.fill" : "bolt.slash",
+                            icon: tracked ? "bolt" : "bolt.slash",
                             isOn: tracked,
                             accent: accent
                         ) {
@@ -1277,7 +1274,7 @@ struct SettingsView: View {
     }
 
     private var floatingBallCard: some View {
-        SettingsCard(title: "桌面懸浮球（釋放狀態列空間）", icon: "circle.circle.fill") {
+        SettingsCard(title: "桌面懸浮球（釋放狀態列空間）", icon: "circle.circle") {
             VStack(alignment: .leading, spacing: 7) {
                 SettingsToggleRow(
                     title: "顯示桌面懸浮球",
@@ -1367,7 +1364,7 @@ struct SettingsView: View {
     }
 
     private var scheduleAndAlertsCard: some View {
-        SettingsCard(title: "自動更新頻率與提醒", icon: "bell.badge.fill") {
+        SettingsCard(title: "自動更新頻率與提醒", icon: "bell.badge") {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     Text("背景自動更新")
@@ -1439,7 +1436,7 @@ struct SettingsView: View {
     }
 
     private var updateCard: some View {
-        SettingsCard(title: "版本與 GitHub 更新", icon: "arrow.triangle.2.circlepath.circle.fill") {
+        SettingsCard(title: "版本與 GitHub 更新", icon: "arrow.triangle.2.circlepath") {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1.5) {
                     Text("UsageView v\(UpdateService.currentVersion)")
@@ -1457,7 +1454,7 @@ struct SettingsView: View {
                         Task { await updater.performUpdate() }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.down.circle.fill")
+                            Image(systemName: "arrow.down.circle")
                             Text("更新至 v\(version)")
                         }
                         .font(.system(size: 10.5, weight: .bold, design: .rounded))

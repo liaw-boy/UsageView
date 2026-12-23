@@ -17,8 +17,8 @@ public enum MultiProviderDisplayMode: String, CaseIterable, Codable, Sendable {
 
     public var icon: String {
         switch self {
-        case .all: "rectangle.grid.1x2.fill"
-        case .single: "1.circle.fill"
+        case .all: "rectangle.grid.1x2"
+        case .single: "1.circle"
         case .carousel: "arrow.triangle.2.circlepath"
         }
     }

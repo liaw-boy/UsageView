@@ -95,6 +95,25 @@ enum Theme {
     }
 }
 
+/// The three rings of the app icon in one color, for places too small for the icon itself.
+struct AppMark: View {
+    var size: CGFloat
+
+    var body: some View {
+        ZStack {
+            ForEach(Array([(1.0, 0.8), (0.66, 0.62), (0.32, 1.0)].enumerated()), id: \.offset) { _, ring in
+                Circle()
+                    .trim(from: 0, to: ring.1)
+                    .stroke(style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: size * 0.89 * ring.0, height: size * 0.89 * ring.0)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Vector Provider Logos (Claude / Codex / Antigravity)
 
 struct ProviderLogoView: View {
@@ -132,7 +151,7 @@ struct VendorLogoView: View {
         if let p = OpenCodeVendor.logoProvider(vendor) {
             ProviderLogoView(provider: p, size: size, tinted: true)
         } else {
-            Image(systemName: "building.2.fill")
+            Image(systemName: "building.2")
                 .font(.system(size: size * 0.85))
                 .foregroundStyle(Theme.ink.opacity(0.6))
                 .frame(width: size, height: size)
@@ -488,8 +507,7 @@ struct MenuBarStripView: View {
         HStack(spacing: 6) {
             if activeItems.isEmpty {
                 HStack(spacing: 3.5) {
-                    Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 13, weight: .semibold))
+                    AppMark(size: 14)
                         .foregroundStyle(Theme.ink)
                     fixedPercent(nil, font: singleFont, color: Theme.ink)
                 }
