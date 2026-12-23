@@ -14,24 +14,24 @@ struct ShortcutRecorder: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("開關面板的快捷鍵")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.ink.opacity(0.92))
                 Text(hint)
                     .font(.system(size: 9.5))
-                    .foregroundStyle(hotKey.isRejected || needsModifier ? Color.orange : .white.opacity(0.50))
+                    .foregroundStyle(hotKey.isRejected || needsModifier ? Theme.warning : Theme.ink.opacity(0.6))
             }
             Spacer()
             Button { monitor == nil ? start() : stop() } label: {
                 Text(monitor != nil ? "請按下按鍵…" : shortcut?.displayText ?? "設定")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(monitor != nil ? 0.24 : 0.12)))
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(monitor != nil ? 0.24 : 0.12)))
             }
             .buttonStyle(PressableButtonStyle())
             if shortcut != nil, monitor == nil {
                 Button { shortcut = nil } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.ink.opacity(0.6))
                 }
                 .buttonStyle(PressableButtonStyle())
                 .help("移除快捷鍵")

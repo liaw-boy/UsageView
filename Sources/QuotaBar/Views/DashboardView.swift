@@ -45,7 +45,6 @@ struct DashboardView: View {
             .frame(width: 392)
             .fixedSize(horizontal: true, vertical: true)
             .background(Theme.panelBackground)
-            .environment(\.colorScheme, .dark)
             .environment(\.gaugeReveal, controller.gaugeReveal)
         }
     }
@@ -56,19 +55,19 @@ struct DashboardView: View {
         HStack(alignment: .center, spacing: 6) {
             Image(systemName: "waveform.path.ecg")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Theme.ink.opacity(0.85))
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(controller.showingSettings ? "偏好設定" : "UsageView")
                         .font(.system(size: 15.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                     Text("v\(UpdateService.currentVersion)")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .background(Theme.ink.opacity(0.08), in: Capsule())
 
                     if case .available(let newVer, _, _) = updater.status {
                         Button {
@@ -83,10 +82,10 @@ struct DashboardView: View {
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                             }
-                            .foregroundStyle(.black.opacity(0.9))
+                            .foregroundStyle(Color.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
-                            .background(Color(red: 0.30, green: 0.88, blue: 0.56), in: Capsule())
+                            .background(Theme.positiveFill, in: Capsule())
                         }
                         .buttonStyle(PressableButtonStyle())
                         .help("點擊立即自動下載並更新至 v\(newVer)")
@@ -94,7 +93,7 @@ struct DashboardView: View {
                 }
                 Text(updatedSubtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.58))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
 
             Spacer()
@@ -104,7 +103,7 @@ struct DashboardView: View {
             } label: {
                 Text(settings.showRemaining ? "剩餘 %" : "已用 %")
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.90))
+                    .foregroundStyle(Theme.ink.opacity(0.90))
                     .padding(.horizontal, 8.5)
                     .padding(.vertical, 3.5)
                     .background(Theme.cardBackground, in: Capsule())
@@ -118,7 +117,7 @@ struct DashboardView: View {
             } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.90))
+                    .foregroundStyle(Theme.ink.opacity(0.90))
                     // Scoped animation: only the rotation repeats; layout moves (popover resize) must not.
                     .animation(Motion.allow(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default)) {
                         $0.rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
@@ -155,19 +154,19 @@ struct DashboardView: View {
             VStack(spacing: 6) {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 18))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                 Text("目前未勾選任何面板顯示服務")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                 Button("前往設定調整") {
                     controller.openMainWindow(.settings)
                 }
                 .buttonStyle(PressableButtonStyle())
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(Color.white.opacity(0.12), in: Capsule())
+                .background(Theme.ink.opacity(0.12), in: Capsule())
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
@@ -211,7 +210,7 @@ struct DashboardView: View {
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Theme.ink.opacity(0.85))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Theme.cardBackground, in: Capsule())
@@ -231,7 +230,7 @@ struct DashboardView: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 4)
                     .background(Theme.cardBackground, in: Capsule())
@@ -251,7 +250,7 @@ struct DashboardView: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 4)
                     .background(Theme.cardBackground, in: Capsule())
@@ -271,7 +270,7 @@ struct DashboardView: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 4)
                     .background(Theme.cardBackground, in: Capsule())
@@ -296,7 +295,7 @@ struct DashboardView: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(sharedDashboardToast ? Color(red: 0.30, green: 0.88, blue: 0.56) : .white.opacity(0.82))
+                    .foregroundStyle(sharedDashboardToast ? Theme.positive : Theme.ink.opacity(0.82))
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 4)
                     .background(Theme.cardBackground, in: Capsule())
@@ -315,12 +314,12 @@ struct DashboardView: View {
             .font(.system(size: 11.5, weight: .medium))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(.white.opacity(0.60))
+            .foregroundStyle(Theme.ink.opacity(0.60))
         }
     }
 }
 
-// MARK: - Provider Card (Native Neutral Dark Surface + Provider Logo)
+// MARK: - Provider Card (Neutral Surface + Provider Logo)
 
 struct ProviderCardView: View {
     let provider: ProviderID
@@ -350,17 +349,17 @@ struct ProviderCardView: View {
             Group {
                 if provider == .opencode && lines.isEmpty {
                     ZStack {
-                        Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 4.8)
+                        Circle().strokeBorder(Theme.ink.opacity(0.10), lineWidth: 4.8)
                         if let today = state.snapshot?.localSpend?.todayCostUSD {
                             VStack(spacing: 0) {
                                 Text(MenuBarStripView.spendText(today))
                                     .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Theme.ink)
                                     .monospacedDigit()
                                     .minimumScaleFactor(0.7)
                                 Text("今日")
                                     .font(.system(size: 8, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.65))
+                                    .foregroundStyle(Theme.ink.opacity(0.65))
                             }
                         } else {
                             ProviderLogoView(provider: provider, size: 22, tinted: true)
@@ -379,10 +378,10 @@ struct ProviderCardView: View {
                     ProviderLogoView(provider: provider, size: 14.5, tinted: true)
                     Text(provider.displayName)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
 
                     if let plan = state.snapshot?.planName, !plan.isEmpty {
-                        PlanBadgeView(plan: plan, color: Theme.brandColor(provider))
+                        PlanBadgeView(plan: plan, color: Theme.accent(provider))
                     }
 
                     if state.snapshot != nil, isOffline || state.error != nil {
@@ -392,10 +391,10 @@ struct ProviderCardView: View {
                             Text("快取")
                                 .font(.system(size: 9, weight: .semibold, design: .rounded))
                         }
-                        .foregroundStyle(.white.opacity(0.48))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(Color.white.opacity(0.07), in: Capsule())
+                        .background(Theme.ink.opacity(0.07), in: Capsule())
                         .help(isOffline
                               ? "目前離線，顯示上次成功同步的快取資料，恢復連線後會自動更新"
                               : "最近一次更新失敗，目前顯示上次成功同步的快取資料（\(state.error ?? "")）")
@@ -419,11 +418,11 @@ struct ProviderCardView: View {
                                         .font(.system(size: 8.5, weight: .bold, design: .rounded))
                                 }
                             }
-                            .foregroundStyle(copiedToast ? Color(red: 0.30, green: 0.88, blue: 0.56) : .white.opacity(isHovered ? 0.88 : 0.48))
+                            .foregroundStyle(copiedToast ? Theme.positive : Theme.ink.opacity(isHovered ? 0.88 : 0.6))
                             .padding(.horizontal, 5.5)
                             .padding(.vertical, 2.5)
                             .background(
-                                Capsule().fill(copiedToast ? Color(red: 0.30, green: 0.88, blue: 0.56).opacity(0.18) : Color.white.opacity(isHovered ? 0.12 : 0.05))
+                                Capsule().fill(copiedToast ? Theme.positive.opacity(0.18) : Theme.ink.opacity(isHovered ? 0.12 : 0.05))
                             )
                         }
                         .buttonStyle(PressableButtonStyle())
@@ -437,7 +436,7 @@ struct ProviderCardView: View {
                     } label: {
                         Label("\(incident.service) 官方回報：\(incident.level.title)", systemImage: "exclamationmark.icloud.fill")
                             .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(incident.level == .maintenance ? Color.white.opacity(0.65) : .orange)
+                            .foregroundStyle(incident.level == .maintenance ? Theme.ink.opacity(0.65) : Theme.warning)
                     }
                     .buttonStyle(PressableButtonStyle())
                     .help("開啟官方服務狀態頁")
@@ -447,20 +446,20 @@ struct ProviderCardView: View {
                     if isOffline {
                         Text("目前離線，恢復連線後會自動更新")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     } else if let error = state.error {
                         Text(error)
                             .font(.system(size: 11))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if provider == .opencode, state.snapshot != nil {
                         Text("本機花費統計 · 未設定額度上限")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     } else {
                         Text(state.isRefreshing ? "讀取中…" : "尚無資料，請按右上角重新整理")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                 } else {
                     VStack(spacing: 3.5) {
@@ -479,12 +478,12 @@ struct ProviderCardView: View {
                 if let message = state.staleErrorMessage(isOffline: isOffline) {
                     Text(message)
                         .font(.system(size: 10.5))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warning)
                         .fixedSize(horizontal: false, vertical: true)
                     if state.isRateLimited {
                         Text("手動重新整理可能讓限流更久，請耐心等候")
                             .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                 }
 
@@ -573,11 +572,11 @@ private struct CardSpendFooterRow: View {
                     HStack(spacing: 4.5) {
                         Image(systemName: "dollarsign.circle.fill")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.62).opacity(0.88))
+                            .foregroundStyle(Theme.positive)
                         Text(spendLabel(spend))
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.78))
+                            .foregroundStyle(Theme.ink.opacity(0.78))
                             .lineLimit(1)
                             .rolling(spend.monthCostUSD)
                         Spacer(minLength: 0)
@@ -587,7 +586,7 @@ private struct CardSpendFooterRow: View {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 8, weight: .bold))
                         }
-                        .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.62).opacity(0.85))
+                        .foregroundStyle(Theme.positive)
                     }
                     .contentShape(Rectangle())
                 }
@@ -597,11 +596,11 @@ private struct CardSpendFooterRow: View {
                 HStack(spacing: 4.5) {
                     Image(systemName: "creditcard.fill")
                         .font(.system(size: 9.5))
-                        .foregroundStyle(Color(red: 0.56, green: 0.78, blue: 1.0).opacity(0.85))
+                        .foregroundStyle(Theme.info)
                     Text(extra)
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(Color(red: 0.56, green: 0.78, blue: 1.0))
+                        .foregroundStyle(Theme.info)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
@@ -642,6 +641,11 @@ private struct CardSpendFooterRow: View {
 
 @MainActor
 private enum ShareExporter {
+    /// An image has no window to take its appearance from, so exported cards use the app's.
+    static var scheme: ColorScheme {
+        NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+    }
+
     static func shareSingleCard(
         provider: ProviderID,
         state: ProviderState,
@@ -719,14 +723,14 @@ private struct ShareCardSnapshotView: View {
             HStack {
                 Image(systemName: "waveform.path.ecg")
                     .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                 Text("UsageView for macOS · github.com/liaw-boy/UsageView")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.50))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                 Spacer()
                 Text(showRemaining ? "剩餘 %" : "已用 %")
                     .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
             .padding(.horizontal, 4)
         }
@@ -734,10 +738,10 @@ private struct ShareCardSnapshotView: View {
         .frame(width: 368)
         .background(Theme.panelBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
         .padding(8)
-        .background(Color(red: 0.09, green: 0.10, blue: 0.12))
-        .environment(\.colorScheme, .dark)
+        .background(Theme.sidebarBackground)
+        .environment(\.colorScheme, ShareExporter.scheme)
     }
 }
 
@@ -751,14 +755,14 @@ private struct ShareAllCardsSnapshotView: View {
             HStack(spacing: 6) {
                 Image(systemName: "waveform.path.ecg")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                 Text("UsageView")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                 Spacer()
                 Text(showRemaining ? "剩餘 %" : "已用 %")
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(Theme.ink.opacity(0.65))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(Theme.cardBackground, in: Capsule())
@@ -778,7 +782,7 @@ private struct ShareAllCardsSnapshotView: View {
             HStack {
                 Text("github.com/liaw-boy/UsageView")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                 Spacer()
             }
             .padding(.horizontal, 4)
@@ -787,10 +791,10 @@ private struct ShareAllCardsSnapshotView: View {
         .frame(width: 368)
         .background(Theme.panelBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
         .padding(8)
-        .background(Color(red: 0.09, green: 0.10, blue: 0.12))
-        .environment(\.colorScheme, .dark)
+        .background(Theme.sidebarBackground)
+        .environment(\.colorScheme, ShareExporter.scheme)
     }
 }
 
@@ -803,7 +807,7 @@ private struct MetricBarRow: View {
 
     private var color: Color {
         if line.pool == "argon" && line.usedPercent < 80 {
-            return Color(red: 0.95, green: 0.72, blue: 0.28)
+            return Theme.argon
         }
         return Theme.ringColor(for: provider, usedPercent: line.usedPercent, secondaryPool: line.pool == "3p")
     }
@@ -818,7 +822,7 @@ private struct MetricBarRow: View {
 
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                    .fill(Theme.ink.opacity(0.06))
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(color.opacity(0.35))
                     .frame(width: fillWidth)
@@ -828,17 +832,17 @@ private struct MetricBarRow: View {
                 if let tick = tickFraction {
                     let tickX = min(max(3, geo.size.width * CGFloat(tick)), geo.size.width - 3)
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(Color.white.opacity(0.75))
-                        .frame(width: 1.5, height: 17)
-                        .shadow(color: .black.opacity(0.6), radius: 1, x: 0, y: 0)
-                        .offset(x: tickX - 0.75)
+                        .fill(Theme.ink.opacity(0.75))
+                        .frame(width: 2, height: 4)
+                        .frame(maxHeight: .infinity, alignment: .bottom) // under the text, never through it
+                        .offset(x: tickX - 1)
                         .animation(Motion.value, value: showRemaining)
                 }
 
                 HStack(spacing: 4) {
                     Text(displayLabel)
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.94))
+                        .foregroundStyle(Theme.ink.opacity(0.94))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
 
@@ -853,7 +857,7 @@ private struct MetricBarRow: View {
                     }
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.88))
+                        .foregroundStyle(Theme.ink.opacity(0.88))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                 }
@@ -943,11 +947,10 @@ private struct PaceChip: View {
 
     private var tint: Color {
         switch pace {
-        case .useFaster: Color(red: 0.22, green: 0.88, blue: 0.68)
-        case .comfortable: Color(red: 0.45, green: 0.72, blue: 1.00)
-        case .slowDown: Color(red: 1.00, green: 0.76, blue: 0.24)
-        case .conserve: Color(red: 1.00, green: 0.52, blue: 0.22)
-        case .almostGone: Color(red: 0.98, green: 0.30, blue: 0.36)
+        case .useFaster: Theme.positive
+        case .comfortable: Theme.info
+        case .slowDown, .conserve: Theme.warning
+        case .almostGone: Theme.critical
         }
     }
 
@@ -962,11 +965,11 @@ private struct PaceChip: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
-            .background(tint.opacity(0.18), in: Capsule())
+            .background(tint.opacity(0.15), in: Capsule())
     }
 }
 
-// MARK: - Settings View (Native Neutral Dark Surface + Provider Logos)
+// MARK: - Settings View (Neutral Surface + Provider Logos)
 
 struct SettingsView: View {
     @ObservedObject var settings: SettingsStore
@@ -991,14 +994,14 @@ struct SettingsView: View {
                     let tracked = settings.isTracked(id)
                     let inPanel = settings.isShownInPanel(id)
                     let inBar = settings.isShownInMenuBar(id)
-                    let accent = Theme.brandColor(id)
+                    let accent = Theme.accent(id)
 
                     HStack(spacing: 7) {
                         ProviderLogoView(provider: id, size: 14, tinted: tracked)
                             .opacity(tracked ? 1.0 : 0.38)
                         Text(id.displayName)
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(tracked ? 0.95 : 0.45))
+                            .foregroundStyle(Theme.ink.opacity(tracked ? 0.95 : 0.6))
 
                         Spacer()
 
@@ -1052,7 +1055,7 @@ struct SettingsView: View {
                 HStack {
                     Text("額度模式")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.ink.opacity(0.9))
                     Spacer()
                     HStack(spacing: 3) {
                         ForEach(OpenCodeQuotaMode.allCases, id: \.self) { mode in
@@ -1064,16 +1067,16 @@ struct SettingsView: View {
                                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .foregroundStyle(selected ? .white : .white.opacity(0.5))
+                                    .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3.5)
-                                    .background(Capsule().fill(selected ? Color.white.opacity(0.18) : Color.clear))
+                                    .background(Capsule().fill(selected ? Theme.ink.opacity(0.18) : Color.clear))
                             }
                             .buttonStyle(PressableButtonStyle())
                         }
                     }
                     .padding(2)
-                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .background(Theme.ink.opacity(0.06), in: Capsule())
                     .fixedSize(horizontal: true, vertical: false)
                 }
 
@@ -1084,7 +1087,7 @@ struct SettingsView: View {
 
                 Text(opencodeModeHint)
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1103,7 +1106,7 @@ struct SettingsView: View {
         HStack {
             Text(title)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Theme.ink.opacity(0.7))
             Spacer()
             TextField("", value: value, format: .number.precision(.fractionLength(0...2)))
                 .textFieldStyle(.roundedBorder)
@@ -1146,7 +1149,7 @@ struct SettingsView: View {
                 HStack {
                     Text("\(prefix)模式")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.ink.opacity(0.9))
                         .lineLimit(1)
                     Spacer()
                     ModeSegmentedPicker(selection: mode)
@@ -1157,7 +1160,7 @@ struct SettingsView: View {
                     HStack(spacing: 6) {
                         Text("單一顯示")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.70))
+                            .foregroundStyle(Theme.ink.opacity(0.70))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                         Spacer(minLength: 4)
@@ -1174,11 +1177,11 @@ struct SettingsView: View {
                                             .lineLimit(1)
                                             .fixedSize(horizontal: true, vertical: false)
                                     }
-                                    .foregroundStyle(sel ? .white : .white.opacity(0.55))
+                                    .foregroundStyle(sel ? Theme.ink : Theme.ink.opacity(0.6))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 3.5)
                                     .background(
-                                        Capsule().fill(sel ? Color.white.opacity(0.18) : Color.white.opacity(0.06))
+                                        Capsule().fill(sel ? Theme.ink.opacity(0.18) : Theme.ink.opacity(0.06))
                                     )
                                 }
                                 .buttonStyle(PressableButtonStyle())
@@ -1191,7 +1194,7 @@ struct SettingsView: View {
                 HStack {
                     Text("\(prefix)週期")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.ink.opacity(0.9))
                         .lineLimit(1)
                     Spacer()
                     HStack(spacing: 3) {
@@ -1204,19 +1207,19 @@ struct SettingsView: View {
                                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
-                                    .foregroundStyle(selected ? .white : .white.opacity(0.5))
+                                    .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3.5)
                                     .background(
                                         Capsule()
-                                            .fill(selected ? Color.white.opacity(0.18) : Color.clear)
+                                            .fill(selected ? Theme.ink.opacity(0.18) : Color.clear)
                                     )
                             }
                             .buttonStyle(PressableButtonStyle())
                         }
                     }
                     .padding(2)
-                    .background(Color.white.opacity(0.06), in: Capsule())
+                    .background(Theme.ink.opacity(0.06), in: Capsule())
                     .fixedSize(horizontal: true, vertical: false)
                 }
 
@@ -1224,7 +1227,7 @@ struct SettingsView: View {
                     HStack {
                         Text("\(prefix)圖示")
                             .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(Theme.ink.opacity(0.9))
                             .lineLimit(1)
                         Spacer()
                         HStack(spacing: 3) {
@@ -1237,19 +1240,19 @@ struct SettingsView: View {
                                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                         .lineLimit(1)
                                         .fixedSize(horizontal: true, vertical: false)
-                                        .foregroundStyle(selected ? .white : .white.opacity(0.5))
+                                        .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3.5)
                                         .background(
                                             Capsule()
-                                                .fill(selected ? Color.white.opacity(0.18) : Color.clear)
+                                                .fill(selected ? Theme.ink.opacity(0.18) : Color.clear)
                                         )
                                 }
                                 .buttonStyle(PressableButtonStyle())
                             }
                         }
                         .padding(2)
-                        .background(Color.white.opacity(0.06), in: Capsule())
+                        .background(Theme.ink.opacity(0.06), in: Capsule())
                         .fixedSize(horizontal: true, vertical: false)
                     }
                 }
@@ -1265,7 +1268,7 @@ struct SettingsView: View {
                 )
 
                 if settings.floatingBallEnabled {
-                    Divider().overlay(Color.white.opacity(0.08))
+                    Divider().overlay(Theme.ink.opacity(0.08))
 
                     SettingsToggleRow(
                         title: "貼右邊自動隱藏",
@@ -1280,7 +1283,7 @@ struct SettingsView: View {
                         HStack {
                             Text("懸浮球外觀")
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.9))
+                                .foregroundStyle(Theme.ink.opacity(0.9))
                                 .lineLimit(1)
                             Spacer()
                             HStack(spacing: 3) {
@@ -1293,25 +1296,25 @@ struct SettingsView: View {
                                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                             .lineLimit(1)
                                             .fixedSize(horizontal: true, vertical: false)
-                                            .foregroundStyle(selected ? .white : .white.opacity(0.5))
+                                            .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 3.5)
                                             .background(
-                                                Capsule().fill(selected ? Color.white.opacity(0.18) : Color.clear)
+                                                Capsule().fill(selected ? Theme.ink.opacity(0.18) : Color.clear)
                                             )
                                     }
                                     .buttonStyle(PressableButtonStyle())
                                 }
                             }
                             .padding(2)
-                            .background(Color.white.opacity(0.06), in: Capsule())
+                            .background(Theme.ink.opacity(0.06), in: Capsule())
                             .fixedSize(horizontal: true, vertical: false)
                         }
 
                         HStack {
                             Text("不透明度")
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.9))
+                                .foregroundStyle(Theme.ink.opacity(0.9))
                                 .lineLimit(1)
                             Spacer()
                             HStack(spacing: 3) {
@@ -1323,18 +1326,18 @@ struct SettingsView: View {
                                         Text("\(Int((level * 100).rounded()))%")
                                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                             .monospacedDigit()
-                                            .foregroundStyle(selected ? .white : .white.opacity(0.5))
+                                            .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 3.5)
                                             .background(
-                                                Capsule().fill(selected ? Color.white.opacity(0.18) : Color.clear)
+                                                Capsule().fill(selected ? Theme.ink.opacity(0.18) : Color.clear)
                                             )
                                     }
                                     .buttonStyle(PressableButtonStyle())
                                 }
                             }
                             .padding(2)
-                            .background(Color.white.opacity(0.06), in: Capsule())
+                            .background(Theme.ink.opacity(0.06), in: Capsule())
                             .fixedSize(horizontal: true, vertical: false)
                         }
                     }
@@ -1349,7 +1352,7 @@ struct SettingsView: View {
                 HStack {
                     Text("背景自動更新")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.ink.opacity(0.9))
                     Spacer()
                     HStack(spacing: 4) {
                         ForEach(SettingsStore.refreshOptions, id: \.self) { m in
@@ -1361,10 +1364,10 @@ struct SettingsView: View {
                                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 3.5)
-                                    .foregroundStyle(selected ? .white : .white.opacity(0.58))
+                                    .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                                     .background(
                                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(selected ? Color.white.opacity(0.20) : Color.white.opacity(0.06))
+                                            .fill(selected ? Theme.ink.opacity(0.20) : Theme.ink.opacity(0.06))
                                     )
                             }
                             .buttonStyle(PressableButtonStyle())
@@ -1372,7 +1375,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Divider().overlay(Color.white.opacity(0.08))
+                Divider().overlay(Theme.ink.opacity(0.08))
 
                 SettingsToggleRow(
                     title: "從 Claude Code 狀態列讀取額度",
@@ -1420,7 +1423,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 1.5) {
                     Text("UsageView v\(UpdateService.currentVersion)")
                         .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.92))
+                        .foregroundStyle(Theme.ink.opacity(0.92))
                     Text(statusDescription)
                         .font(.system(size: 10))
                         .foregroundStyle(statusColor)
@@ -1437,10 +1440,10 @@ struct SettingsView: View {
                             Text("更新至 v\(version)")
                         }
                         .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.white)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4.5)
-                        .background(Color(red: 0.25, green: 0.78, blue: 0.52), in: Capsule())
+                        .background(Theme.positiveFill, in: Capsule())
                     }
                     .buttonStyle(PressableButtonStyle())
                 } else {
@@ -1456,10 +1459,10 @@ struct SettingsView: View {
                             Text(updater.status == .checking ? "檢查中…" : "檢查更新")
                         }
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Theme.ink.opacity(0.9))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4.5)
-                        .background(Color.white.opacity(0.10), in: Capsule())
+                        .background(Theme.ink.opacity(0.10), in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                     }
                     .buttonStyle(PressableButtonStyle())
@@ -1482,9 +1485,9 @@ struct SettingsView: View {
 
     private var statusColor: Color {
         switch updater.status {
-        case .available: Color(red: 0.30, green: 0.88, blue: 0.56)
-        case .failed: .orange
-        default: .white.opacity(0.56)
+        case .available: Theme.positive
+        case .failed: Theme.warning
+        default: Theme.ink.opacity(0.56)
         }
     }
 }
@@ -1509,18 +1512,18 @@ private struct ModeSegmentedPicker: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(active ? .white : .white.opacity(0.55))
+                    .foregroundStyle(active ? Theme.ink : Theme.ink.opacity(0.6))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(
-                        Capsule().fill(active ? Color.white.opacity(0.20) : Color.clear)
+                        Capsule().fill(active ? Theme.ink.opacity(0.20) : Color.clear)
                     )
                 }
                 .buttonStyle(PressableButtonStyle())
             }
         }
         .padding(2)
-        .background(Color.white.opacity(0.06), in: Capsule())
+        .background(Theme.ink.opacity(0.06), in: Capsule())
         .fixedSize(horizontal: true, vertical: false)
     }
 }
@@ -1535,10 +1538,10 @@ private struct SettingsCard<Content: View>: View {
             HStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Theme.ink.opacity(0.75))
                 Text(title)
                     .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.ink.opacity(0.92))
             }
             content
         }
@@ -1572,16 +1575,16 @@ private struct PillToggleButton: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .foregroundStyle(isOn ? .white : .white.opacity(0.42))
+            .foregroundStyle(isOn ? Theme.ink : Theme.ink.opacity(0.6))
             .padding(.horizontal, 7)
             .padding(.vertical, 3.5)
             .background(
                 Capsule()
-                    .fill(isOn ? accent.opacity(0.28) : Color.white.opacity(0.05))
+                    .fill(isOn ? accent.opacity(0.28) : Theme.ink.opacity(0.05))
             )
             .overlay(
                 Capsule()
-                    .strokeBorder(isOn ? accent.opacity(0.78) : Color.white.opacity(0.10), lineWidth: 0.9)
+                    .strokeBorder(isOn ? accent.opacity(0.78) : Theme.ink.opacity(0.10), lineWidth: 0.9)
             )
         }
         .buttonStyle(PressableButtonStyle())
@@ -1598,10 +1601,10 @@ private struct SettingsToggleRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(Theme.ink.opacity(0.92))
                 Text(subtitle)
                     .font(.system(size: 9.5))
-                    .foregroundStyle(.white.opacity(0.50))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
             Spacer()
             Button {
@@ -1611,10 +1614,10 @@ private struct SettingsToggleRow: View {
             } label: {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
-                        .fill(isOn ? Color(red: 0.20, green: 0.78, blue: 0.48) : Color.white.opacity(0.14))
+                        .fill(isOn ? Theme.positiveFill : Theme.ink.opacity(0.28))
                         .frame(width: 32, height: 18)
                     Circle()
-                        .fill(.white)
+                        .fill(Color.white)
                         .frame(width: 14, height: 14)
                         .padding(.horizontal, 2)
                 }

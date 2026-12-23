@@ -274,6 +274,7 @@ enum DocsImageExporter {
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
             .padding(12)
             .background(Color(red: 0.09, green: 0.10, blue: 0.12))
+            .environment(\.colorScheme, .dark)
         save(dashboard, to: "\(directory)/dashboard-preview.png")
 
         // 2. Settings Preview
@@ -283,6 +284,7 @@ enum DocsImageExporter {
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
             .padding(12)
             .background(Color(red: 0.09, green: 0.10, blue: 0.12))
+            .environment(\.colorScheme, .dark)
         save(settingsView, to: "\(directory)/settings-preview.png")
 
         // 3. Menu Bar Modes Comparison Banner

@@ -572,22 +572,21 @@ private struct FloatingBallView: View {
                 isHovered = hovering
             }
         }
-        .environment(\.colorScheme, .dark)
     }
 
-    /// Light grey tab growing out of the right screen edge (square, borderless on that side); hovering it slides
+    /// Flat tab growing out of the right screen edge (square, borderless on that side); hovering it slides
     /// the dashboard out.
     private var edgeHandle: some View {
         let tab = UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous)
         return tab
-            .fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.78)], startPoint: .top, endPoint: .bottom))
+            .fill(Theme.cardBackground)
+            .overlay(tab.strokeBorder(Theme.cardHoverBorder, lineWidth: 1))
             .overlay(
                 Image(systemName: "chevron.compact.left")
                     .font(.system(size: 11, weight: .heavy))
-                    .foregroundStyle(Color(white: 0.25))
+                    .foregroundStyle(Theme.ink.opacity(0.7))
                     .padding(.leading, 1)
             )
-            .shadow(color: .black.opacity(0.35), radius: 3, x: -1)
             .frame(width: 13, height: 64)
             .padding(.vertical, 5)
             .padding(.leading, 5)
@@ -609,9 +608,9 @@ private struct FloatingBallView: View {
     private func orb(_ item: (ProviderID, ProviderSnapshot)?) -> some View {
         ZStack {
             Circle()
-                .fill(Color(red: 0.125, green: 0.133, blue: 0.153).opacity(0.94))
+                .fill(Theme.panelBackground.opacity(0.94))
                 .overlay(
-                    Circle().strokeBorder(Color.white.opacity(isHovered ? 0.28 : 0.14), lineWidth: 1)
+                    Circle().strokeBorder(Theme.ink.opacity(isHovered ? 0.28 : 0.14), lineWidth: 1)
                 )
 
             if let (id, snap) = item {
@@ -621,7 +620,7 @@ private struct FloatingBallView: View {
                         Text(MenuBarStripView.spendText(snap.localSpend?.todayCostUSD ?? 0))
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                     }
                 } else {
                     DualRingGauge(
@@ -639,16 +638,16 @@ private struct FloatingBallView: View {
                                 .map { Theme.formattedPercent($0, showRemaining: settings.showRemaining) } ?? "—")
                                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                 .monospacedDigit()
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.ink)
                         }
                         .padding(.top, 1)
-                        .background(Circle().fill(Color(red: 0.125, green: 0.133, blue: 0.153)).frame(width: 28, height: 28))
+                        .background(Circle().fill(Theme.panelBackground).frame(width: 28, height: 28))
                     }
                 }
             } else {
                 Image(systemName: "waveform.path.ecg")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
             }
         }
         .frame(width: 54, height: 54)
@@ -661,11 +660,11 @@ private struct FloatingBallView: View {
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(Color(red: 0.125, green: 0.133, blue: 0.153).opacity(0.94))
+                    .fill(Theme.panelBackground.opacity(0.94))
             )
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.white.opacity(isHovered ? 0.28 : 0.15), lineWidth: 1)
+                    .strokeBorder(Theme.ink.opacity(isHovered ? 0.28 : 0.15), lineWidth: 1)
             )
             .padding(4)
     }
@@ -687,7 +686,7 @@ private final class DashGripView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let pill = NSRect(x: bounds.midX - 18, y: bounds.midY - 2, width: 36, height: 4)
-        NSColor(white: 0.75, alpha: 0.8).setFill()
+        NSColor.tertiaryLabelColor.setFill()
         NSBezierPath(roundedRect: pill, xRadius: 2, yRadius: 2).fill()
     }
 

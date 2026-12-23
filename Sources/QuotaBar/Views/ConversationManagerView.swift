@@ -82,16 +82,15 @@ public struct ConversationManagerView: View {
             if let toast = freedToastText {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color(red: 0.30, green: 0.88, blue: 0.56))
+                        .foregroundStyle(Theme.positive)
                     Text(toast)
                         .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(Color.black.opacity(0.85), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                .shadow(radius: 6)
+                .background(Theme.cardBackground, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.cardHoverBorder, lineWidth: 1))
                 .padding(.bottom, 16)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -115,7 +114,7 @@ public struct ConversationManagerView: View {
                         Text("返回面板")
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(Theme.ink.opacity(0.88))
                     .padding(.horizontal, 8.5)
                     .padding(.vertical, 4)
                     .background(Theme.cardBackground, in: Capsule())
@@ -127,7 +126,7 @@ public struct ConversationManagerView: View {
 
                 Text("對話紀錄與空間管理")
                     .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
 
                 Spacer()
 
@@ -143,7 +142,7 @@ public struct ConversationManagerView: View {
         } label: {
             Image(systemName: "arrow.clockwise")
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Theme.ink.opacity(0.85))
                 .frame(width: 25, height: 25)
                 .background(Theme.cardBackground, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.cardBorder, lineWidth: 1))
@@ -160,16 +159,16 @@ public struct ConversationManagerView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "internaldrive.fill")
                         .font(.system(size: 13))
-                        .foregroundStyle(Color(red: 0.98, green: 0.65, blue: 0.22))
+                        .foregroundStyle(Theme.ink.opacity(0.75))
                     Text("對話歷史總佔用空間")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(Theme.ink.opacity(0.75))
                 }
                 Spacer()
                 Text(stats.formattedTotal)
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(Color(red: 0.98, green: 0.45, blue: 0.35))
+                    .foregroundStyle(Theme.ink)
             }
 
             // Visual bar
@@ -181,64 +180,64 @@ public struct ConversationManagerView: View {
 
                 HStack(spacing: 2) {
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Theme.brandColor(.claude))
+                        .fill(Theme.accent(.claude))
                         .frame(width: max(0, geo.size.width * claudeFrac - 1))
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Theme.brandColor(.codex))
+                        .fill(Theme.accent(.codex))
                         .frame(width: max(0, geo.size.width * codexFrac - 1))
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Theme.brandColor(.antigravity))
+                        .fill(Theme.accent(.antigravity))
                         .frame(width: max(0, geo.size.width * antiFrac - 1))
                 }
             }
             .frame(height: 7)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 3.5))
+            .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 3.5))
 
             HStack {
                 HStack(spacing: 4) {
-                    Circle().fill(Theme.brandColor(.claude)).frame(width: 6, height: 6)
+                    Circle().fill(Theme.accent(.claude)).frame(width: 6, height: 6)
                     Text("Claude \(stats.formattedClaude) · \(stats.claudeCount)")
                         .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(Theme.ink.opacity(0.72))
                 }
                 Spacer()
                 HStack(spacing: 4) {
-                    Circle().fill(Theme.brandColor(.codex)).frame(width: 6, height: 6)
+                    Circle().fill(Theme.accent(.codex)).frame(width: 6, height: 6)
                     Text("Codex \(stats.formattedCodex) · \(stats.codexCount)")
                         .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(Theme.ink.opacity(0.72))
                 }
                 Spacer()
                 HStack(spacing: 4) {
-                    Circle().fill(Theme.brandColor(.antigravity)).frame(width: 6, height: 6)
+                    Circle().fill(Theme.accent(.antigravity)).frame(width: 6, height: 6)
                     Text("Antigravity \(stats.formattedAntigravity) · \(stats.antigravityCount)")
                         .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
+                        .foregroundStyle(Theme.ink.opacity(0.72))
                 }
             }
 
-            Divider().overlay(Color.white.opacity(0.08))
+            Divider().overlay(Theme.ink.opacity(0.08))
 
             HStack {
                 Text("刪除的對話移至 macOS 垃圾桶，可復原。")
                     .font(.system(size: 9.5))
-                    .foregroundStyle(.white.opacity(0.48))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                     .lineLimit(1)
                 Spacer()
                 Button {
                     cleanOldSessionsPrompt()
                 } label: {
                     HStack(spacing: 3) {
-                        Image(systemName: "sparkles")
+                        Image(systemName: "trash")
                             .font(.system(size: 10))
                         Text("釋放空間")
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     }
-                    .foregroundStyle(Color(red: 0.30, green: 0.88, blue: 0.56))
+                    .foregroundStyle(Theme.positive)
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 3)
-                    .background(Color(red: 0.30, green: 0.88, blue: 0.56).opacity(0.15), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(red: 0.30, green: 0.88, blue: 0.56).opacity(0.35), lineWidth: 0.8))
+                    .background(Theme.positive.opacity(0.15), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.positive.opacity(0.35), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .help("將超過 \(settings.cleanupMinAgeDays) 天且大於 \(settings.cleanupMinSizeMB)MB 的舊對話移至垃圾桶釋放空間")
@@ -253,7 +252,7 @@ public struct ConversationManagerView: View {
                 } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -276,7 +275,7 @@ public struct ConversationManagerView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                     TextField("搜尋提示詞、專案名稱或 ID…", text: $searchText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11.5))
@@ -286,7 +285,7 @@ public struct ConversationManagerView: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.55))
+                                .foregroundStyle(Theme.ink.opacity(0.6))
                         }
                         .buttonStyle(.plain)
                     }
@@ -317,9 +316,9 @@ public struct ConversationManagerView: View {
                             .fixedSize()
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.60))
+                            .foregroundStyle(Theme.ink.opacity(0.60))
                     }
-                    .foregroundStyle(.white.opacity(0.90))
+                    .foregroundStyle(Theme.ink.opacity(0.90))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -345,10 +344,10 @@ public struct ConversationManagerView: View {
         } label: {
             Text(title)
                 .font(.system(size: 10.5, weight: selectedProvider == filter ? .bold : .medium, design: .rounded))
-                .foregroundStyle(selectedProvider == filter ? .white : .white.opacity(0.55))
+                .foregroundStyle(selectedProvider == filter ? Theme.ink : Theme.ink.opacity(0.6))
                 .padding(.horizontal, 7.5)
                 .padding(.vertical, 2.5)
-                .background(selectedProvider == filter ? Color.white.opacity(0.14) : Color.clear, in: Capsule())
+                .background(selectedProvider == filter ? Theme.ink.opacity(0.14) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -396,7 +395,7 @@ public struct ConversationManagerView: View {
                         .scaleEffect(0.85)
                     Text("正在掃描本機對話與磁碟佔用…")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.60))
+                        .foregroundStyle(Theme.ink.opacity(0.60))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 36)
@@ -404,10 +403,10 @@ public struct ConversationManagerView: View {
                 VStack(spacing: 6) {
                     Image(systemName: "tray")
                         .font(.system(size: 20))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                     Text(searchText.isEmpty ? "目前無對話紀錄" : "找不到符合「\(searchText)」的對話")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(Theme.ink.opacity(0.65))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
@@ -434,7 +433,7 @@ public struct ConversationManagerView: View {
 
     /// Single-line row for the wide main window: actions are icon-only and appear on hover.
     private func embeddedRow(_ session: ConversationSession, hovering: Bool) -> some View {
-        let brand = Theme.brandColor(session.provider)
+        let brand = Theme.accent(session.provider)
         return HStack(spacing: 12) {
             ProviderLogoView(provider: session.provider, size: 16, tinted: true)
                 .frame(width: 34, height: 34)
@@ -448,11 +447,11 @@ public struct ConversationManagerView: View {
                         .lineLimit(1)
                     Text(session.formattedRelativeTime)
                         .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                 }
                 Text(session.prompt)
                     .font(.system(size: 12.5))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -463,7 +462,7 @@ public struct ConversationManagerView: View {
                 iconAction("eye.fill", help: "預覽對話內容") { openPreview(session) }
                 iconAction("folder.fill", help: "在 Finder 中顯示") { revealInFinder(session) }
                 iconAction("square.and.arrow.up", help: "匯出為 Markdown") { exportMarkdown(session) }
-                iconAction("trash.fill", help: "移至垃圾桶，可安全復原", tint: Color(red: 0.98, green: 0.38, blue: 0.42)) {
+                iconAction("trash.fill", help: "移至垃圾桶，可安全復原", tint: Theme.critical) {
                     trashSession(session)
                 }
             }
@@ -477,7 +476,7 @@ public struct ConversationManagerView: View {
         .background(Theme.cardBackground)
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(hovering ? 0.025 : 0))
+                .fill(Theme.ink.opacity(hovering ? 0.025 : 0))
                 .allowsHitTesting(false)
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -485,11 +484,11 @@ public struct ConversationManagerView: View {
         .animation(Motion.allow(.easeInOut(duration: 0.2)), value: hovering)
     }
 
-    private func iconAction(_ symbol: String, help: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
+    private func iconAction(_ symbol: String, help: String, tint: Color = Theme.ink, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(tint.opacity(0.85))
+                .foregroundStyle(tint)
                 .frame(width: 26, height: 26)
                 .background(tint.opacity(0.10), in: Circle())
         }
@@ -503,14 +502,14 @@ public struct ConversationManagerView: View {
                 ProviderLogoView(provider: session.provider, size: 14, tinted: true)
                 Text(session.projectName)
                     .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.brandColor(session.provider))
+                    .foregroundStyle(Theme.accent(session.provider))
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
 
                 Text(session.formattedRelativeTime)
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.50))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
 
                 sizeBadge(session.totalSizeBytes, label: session.formattedSize)
             }
@@ -518,7 +517,7 @@ public struct ConversationManagerView: View {
             Text(session.prompt)
                 .font(.system(size: 12.5, weight: .regular))
                 .lineSpacing(2.5)
-                .foregroundStyle(.white.opacity(0.92))
+                .foregroundStyle(Theme.ink.opacity(0.92))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -533,11 +532,11 @@ public struct ConversationManagerView: View {
                         Text("預覽")
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 8.5)
                     .frame(height: 24)
-                    .background(Color.white.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8))
+                    .background(Theme.ink.opacity(0.09), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
 
@@ -551,11 +550,11 @@ public struct ConversationManagerView: View {
                         Text("Finder")
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 8.5)
                     .frame(height: 24)
-                    .background(Color.white.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8))
+                    .background(Theme.ink.opacity(0.09), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .help("在 macOS Finder 中顯示檔案")
@@ -570,11 +569,11 @@ public struct ConversationManagerView: View {
                         Text("匯出")
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 8.5)
                     .frame(height: 24)
-                    .background(Color.white.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8))
+                    .background(Theme.ink.opacity(0.09), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .help("將此對話匯出為 Markdown 格式文件")
@@ -591,11 +590,11 @@ public struct ConversationManagerView: View {
                         Text("丟入垃圾桶")
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     }
-                    .foregroundStyle(Color(red: 0.98, green: 0.38, blue: 0.42))
+                    .foregroundStyle(Theme.critical)
                     .padding(.horizontal, 8.5)
                     .frame(height: 24)
-                    .background(Color(red: 0.98, green: 0.38, blue: 0.42).opacity(0.14), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(red: 0.98, green: 0.38, blue: 0.42).opacity(0.35), lineWidth: 0.8))
+                    .background(Theme.critical.opacity(0.14), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.critical.opacity(0.35), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .help("移至 macOS 垃圾桶，可安全復原")
@@ -611,7 +610,7 @@ public struct ConversationManagerView: View {
     private func sizeBadge(_ bytes: Int64, label: String) -> some View {
         let isHuge = bytes >= 500 * 1024 * 1024
         let isBig = bytes >= 50 * 1024 * 1024
-        let color = isHuge ? Color(red: 0.98, green: 0.35, blue: 0.35) : (isBig ? Color(red: 0.98, green: 0.72, blue: 0.22) : Color.white.opacity(0.70))
+        let color = isHuge ? Theme.critical : (isBig ? Theme.warning : Theme.ink.opacity(0.70))
 
         return Text(label)
             .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -619,7 +618,7 @@ public struct ConversationManagerView: View {
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(color.opacity(isBig ? 0.18 : 0.09), in: Capsule())
+            .background(color.opacity(isBig ? 0.15 : 0.09), in: Capsule())
     }
 
     // MARK: - Actions
@@ -776,7 +775,7 @@ public struct ConversationManagerView: View {
                         Text("返回列表")
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(Theme.ink.opacity(0.88))
                     .padding(.horizontal, 8.5)
                     .padding(.vertical, 4)
                     .background(Theme.cardBackground, in: Capsule())
@@ -790,7 +789,7 @@ public struct ConversationManagerView: View {
                     ProviderLogoView(provider: session.provider, size: 14, tinted: true)
                     Text(session.projectName)
                         .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                 }
 
@@ -803,7 +802,7 @@ public struct ConversationManagerView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(Theme.ink.opacity(0.65))
                 }
                 .buttonStyle(.plain)
             }
@@ -814,16 +813,16 @@ public struct ConversationManagerView: View {
                     HStack(spacing: 4) {
                         Text(previewMessages.isEmpty ? "讀取中…" : "最近 \(previewMessages.count) 則對話")
                             .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(Theme.ink.opacity(0.65))
                         Text("•")
-                            .foregroundStyle(.white.opacity(0.30))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                         Text(session.formattedRelativeTime)
                             .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.50))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                     Text(session.id)
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.40))
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                 }
 
                 Spacer()
@@ -839,17 +838,17 @@ public struct ConversationManagerView: View {
                         Text(previewNewestFirst ? "最新在最前 (預設)" : "依時間順序 (舊到新)")
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(Color(red: 0.40, green: 0.75, blue: 1.0))
+                    .foregroundStyle(Theme.info)
                     .padding(.horizontal, 7.5)
                     .padding(.vertical, 3)
-                    .background(Color(red: 0.40, green: 0.75, blue: 1.0).opacity(0.12), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color(red: 0.40, green: 0.75, blue: 1.0).opacity(0.25), lineWidth: 0.8))
+                    .background(Theme.info.opacity(0.12), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.info.opacity(0.25), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .help("切換對話排列順序")
             }
 
-            Divider().overlay(Color.white.opacity(0.10))
+            Divider().overlay(Theme.ink.opacity(0.10))
 
             // Scrollable messages list filling all remaining middle space
             ScrollView(.vertical) {
@@ -859,7 +858,7 @@ public struct ConversationManagerView: View {
                             .scaleEffect(0.85)
                         Text("讀取訊息中…")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 80)
@@ -880,28 +879,29 @@ public struct ConversationManagerView: View {
                                         Text(msg.role == "User" ? "使用者" : msg.role)
                                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                     }
-                                    .foregroundStyle(msg.role == "User" ? Color(red: 0.40, green: 0.75, blue: 1.0) : Theme.brandColor(session.provider))
+                                    .foregroundStyle(msg.role == "User" ? Theme.info : Theme.accent(session.provider))
 
                                     if isLatest {
                                         HStack(spacing: 2.5) {
                                             Circle()
-                                                .fill(Color(red: 0.35, green: 0.85, blue: 0.55))
+                                                .fill(Theme.positive)
                                                 .frame(width: 4.5, height: 4.5)
                                             Text("最新內容")
                                                 .font(.system(size: 9.5, weight: .bold, design: .rounded))
                                         }
-                                        .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.55))
+                                        .foregroundStyle(Theme.positive)
                                         .padding(.horizontal, 5.5)
                                         .padding(.vertical, 1.5)
-                                        .background(Color(red: 0.35, green: 0.85, blue: 0.55).opacity(0.14), in: Capsule())
+                                        .background(Theme.positive.opacity(0.14), in: Capsule())
                                     }
 
                                     Spacer()
 
                                     if !msg.formattedTimestamp.isEmpty {
                                         Text(msg.formattedTimestamp)
-                                            .font(.system(size: 9.5, weight: .regular, design: .monospaced))
-                                            .foregroundStyle(.white.opacity(0.40))
+                                            .font(.system(size: 9.5, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(Theme.ink.opacity(0.6))
                                     }
                                 }
 
@@ -919,15 +919,15 @@ public struct ConversationManagerView: View {
                                         )
                                     }
                                 }
-                                .foregroundStyle(.white.opacity(0.92))
+                                .foregroundStyle(Theme.ink.opacity(0.92))
                             }
                             .padding(.horizontal, embedded ? 14 : 9)
                             .padding(.vertical, embedded ? 11 : 7)
-                            .background(isLatest ? Color.white.opacity(0.08) : (msg.role == "User" ? Color.white.opacity(0.05) : Color.white.opacity(0.025)))
+                            .background(isLatest ? Theme.ink.opacity(0.08) : (msg.role == "User" ? Theme.ink.opacity(0.05) : Theme.ink.opacity(0.025)))
                             .clipShape(RoundedRectangle(cornerRadius: embedded ? 10 : 6))
                             .overlay(
                                 RoundedRectangle(cornerRadius: embedded ? 10 : 6)
-                                    .strokeBorder(isLatest ? Color(red: 0.35, green: 0.85, blue: 0.55).opacity(0.35) : Color.clear, lineWidth: 0.8)
+                                    .strokeBorder(isLatest ? Theme.positive.opacity(0.35) : Color.clear, lineWidth: 0.8)
                             )
                         }
                     }
@@ -936,7 +936,7 @@ public struct ConversationManagerView: View {
             }
             .frame(height: embedded ? nil : 380)
 
-            Divider().overlay(Color.white.opacity(0.10))
+            Divider().overlay(Theme.ink.opacity(0.10))
 
             // Footer actions
             HStack {
@@ -950,11 +950,11 @@ public struct ConversationManagerView: View {
                         Text("在 Finder 中顯示")
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Theme.ink.opacity(0.85))
                     .padding(.horizontal, 9)
                     .frame(height: 25)
-                    .background(Color.white.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8))
+                    .background(Theme.ink.opacity(0.09), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
 
@@ -970,10 +970,10 @@ public struct ConversationManagerView: View {
                         Text("匯出為 Markdown")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.white)
                     .padding(.horizontal, 10)
                     .frame(height: 25)
-                    .background(Color(red: 0.18, green: 0.52, blue: 0.95), in: Capsule())
+                    .background(Theme.infoFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }

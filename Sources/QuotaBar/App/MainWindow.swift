@@ -106,7 +106,6 @@ struct MainWindowView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.panelBackground.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
     }
 
     private var sidebar: some View {
@@ -117,14 +116,13 @@ struct MainWindowView: View {
                     .interpolation(.high)
                     .antialiased(true)
                     .frame(width: 34, height: 34)
-                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("UsageView")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                     lastUpdatedText
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .lineLimit(1)
                 }
             }
@@ -143,19 +141,19 @@ struct MainWindowView: View {
                         Spacer(minLength: 0)
                     }
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(selected ? 1 : 0.68))
+                    .foregroundStyle(Theme.ink.opacity(selected ? 1 : 0.68))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .background {
                         if selected {
-                            RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08))
+                            RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.08))
                                 .matchedGeometryEffect(id: "row", in: selection)
                         }
                     }
                     .overlay(alignment: .leading) {
                         if selected {
                             UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3)
-                                .fill(Theme.brandColor(.claude))
+                                .fill(Theme.accent(.claude))
                                 .matchedGeometryEffect(id: "mark", in: selection)
                                 .frame(width: 3)
                                 .padding(.vertical, 7)
@@ -174,16 +172,16 @@ struct MainWindowView: View {
                 Text(updateLabel)
             }
             .font(.system(size: 10.5, weight: .medium, design: .rounded))
-            .foregroundStyle(.white.opacity(0.4))
+            .foregroundStyle(Theme.ink.opacity(0.6))
             .padding(.horizontal, 8)
             .padding(.top, 6)
             .padding(.bottom, 2)
         }
         .padding(10)
         .frame(maxHeight: .infinity)
-        .background(Color.black.opacity(0.22).ignoresSafeArea())
+        .background(Theme.sidebarBackground.ignoresSafeArea())
         .overlay(alignment: .trailing) {
-            Rectangle().fill(Color.white.opacity(0.06)).frame(width: 1).ignoresSafeArea()
+            Rectangle().fill(Theme.ink.opacity(0.06)).frame(width: 1).ignoresSafeArea()
         }
     }
 
@@ -219,18 +217,19 @@ struct MainWindowView: View {
                         ProviderLogoView(provider: id, size: 11, tinted: true)
                         Text("5H")
                             .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(Color.white.opacity(0.08))
+                                Capsule().fill(Theme.ink.opacity(0.08))
                                 Capsule().fill(color).frame(width: geo.size.width * min(max(shown, 0), 100) / 100)
                                     .animation(Motion.value, value: shown)
                             }
                         }
                         .frame(height: 4)
                         Text(Theme.formattedPercent(used, showRemaining: settings.showRemaining))
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(used >= 80 ? color : .white.opacity(0.8))
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(used >= 80 ? color : Theme.ink.opacity(0.8))
                             .rolling(shown)
                             .frame(width: 34, alignment: .trailing)
                     }
@@ -238,7 +237,7 @@ struct MainWindowView: View {
                 }
             }
             .padding(10)
-            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+            .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
         }
     }
 
@@ -279,10 +278,10 @@ struct PageHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                 Text(subtitle)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
             Spacer()
             trailing

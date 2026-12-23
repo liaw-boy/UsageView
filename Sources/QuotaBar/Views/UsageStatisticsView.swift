@@ -185,7 +185,7 @@ public struct UsageStatisticsView: View {
                         Text("額度面板")
                             .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                     }
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(Theme.ink.opacity(0.88))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4.5)
                     .background(Theme.cardBackground, in: Capsule())
@@ -197,7 +197,7 @@ public struct UsageStatisticsView: View {
 
                 Text("額度使用統計表")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
 
                 Spacer()
 
@@ -216,7 +216,7 @@ public struct UsageStatisticsView: View {
                 Text(copiedToast ? "已複製" : "複製")
                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
             }
-            .foregroundStyle(copiedToast ? Color(red: 0.30, green: 0.88, blue: 0.56) : .white.opacity(0.88))
+            .foregroundStyle(copiedToast ? Theme.positive : Theme.ink.opacity(0.88))
             .padding(.horizontal, 9)
             .padding(.vertical, 4.5)
             .background(Theme.cardBackground, in: Capsule())
@@ -240,11 +240,11 @@ public struct UsageStatisticsView: View {
                     } label: {
                         Text(item.title)
                             .font(.system(size: 11.5, weight: selected ? .bold : .medium, design: .rounded))
-                            .foregroundStyle(selected ? .white : .white.opacity(0.70))
+                            .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.70))
                             .padding(.horizontal, 10.5)
                             .padding(.vertical, 4.5)
-                            .background(selected ? Color.white.opacity(0.20) : Color.white.opacity(0.06), in: Capsule())
-                            .overlay(Capsule().strokeBorder(selected ? Color.white.opacity(0.35) : Color.clear, lineWidth: 0.8))
+                            .background(selected ? Theme.ink.opacity(0.20) : Theme.ink.opacity(0.06), in: Capsule())
+                            .overlay(Capsule().strokeBorder(selected ? Theme.ink.opacity(0.35) : Color.clear, lineWidth: 0.8))
                     }
                     .buttonStyle(.plain)
                 }
@@ -269,41 +269,41 @@ public struct UsageStatisticsView: View {
                     .frame(width: 108, alignment: .trailing)
             }
             .font(.system(size: 11, weight: .bold, design: .rounded))
-            .foregroundStyle(.white.opacity(0.60))
+            .foregroundStyle(Theme.ink.opacity(0.60))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(Color.white.opacity(0.04))
+            .background(Theme.ink.opacity(0.04))
 
-            Divider().overlay(Color.white.opacity(0.10))
+            Divider().overlay(Theme.ink.opacity(0.10))
 
             // Row 1: 當日 (Today)
             tableRow(
                 icon: "sun.max.fill",
-                iconColor: Color(red: 0.98, green: 0.76, blue: 0.22),
+                iconColor: Theme.ink.opacity(0.6),
                 period: "當日",
                 tokens: stats.todayTok,
                 cost: stats.todayCost,
                 isHighlight: true
             )
 
-            Divider().overlay(Color.white.opacity(0.07))
+            Divider().overlay(Theme.ink.opacity(0.07))
 
             // Row 2: 本週 (7 Days)
             tableRow(
                 icon: "calendar",
-                iconColor: Color(red: 0.40, green: 0.75, blue: 1.0),
+                iconColor: Theme.ink.opacity(0.6),
                 period: "本週 (7D)",
                 tokens: stats.weekTok,
                 cost: stats.weekCost,
                 isHighlight: false
             )
 
-            Divider().overlay(Color.white.opacity(0.07))
+            Divider().overlay(Theme.ink.opacity(0.07))
 
             // Row 3: 本月 (30 Days)
             tableRow(
                 icon: "chart.bar.doc.horizontal",
-                iconColor: Color(red: 0.70, green: 0.50, blue: 1.0),
+                iconColor: Theme.ink.opacity(0.6),
                 period: "本月 (30D)",
                 tokens: stats.monthTok,
                 cost: stats.monthCost,
@@ -330,19 +330,19 @@ public struct UsageStatisticsView: View {
                     .foregroundStyle(iconColor)
                 Text(period)
                     .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.95))
+                    .foregroundStyle(Theme.ink.opacity(0.95))
             }
             .frame(width: 92, alignment: .leading)
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text(formatTokens(tokens))
                     .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .monospacedDigit()
                 if tokens > 0 {
                     Text(NumberFormatter.localizedString(from: NSNumber(value: tokens), number: .decimal))
                         .font(.system(size: 9.5, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .monospacedDigit()
                 }
             }
@@ -351,14 +351,14 @@ public struct UsageStatisticsView: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(formatCostMatrix(cost))
                     .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color(red: 0.35, green: 0.88, blue: 0.62))
+                    .foregroundStyle(Theme.positive)
                     .monospacedDigit()
                     .lineLimit(1)
                     .help(String(format: "$%.2f", cost))
                 let ntd = cost * 32.2
                 Text("≈ NT$\(formatNTD(ntd))")
                     .font(.system(size: 9.5, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                     .monospacedDigit()
                     .lineLimit(1)
             }
@@ -366,7 +366,7 @@ public struct UsageStatisticsView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(isHighlight ? Color.white.opacity(0.03) : Color.clear)
+        .background(isHighlight ? Theme.ink.opacity(0.03) : Color.clear)
     }
 
     // MARK: - Model Breakdown
@@ -377,7 +377,7 @@ public struct UsageStatisticsView: View {
             HStack {
                 Text("模型明細")
                     .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(Theme.ink.opacity(0.88))
 
                 Spacer()
 
@@ -389,17 +389,17 @@ public struct UsageStatisticsView: View {
                         } label: {
                             Text(p.rawValue)
                                 .font(.system(size: 10.5, weight: isSel ? .bold : .medium, design: .rounded))
-                                .foregroundStyle(isSel ? .white : .white.opacity(0.60))
+                                .foregroundStyle(isSel ? Theme.ink : Theme.ink.opacity(0.60))
                                 .padding(.horizontal, 8.5)
                                 .padding(.vertical, 3.5)
-                                .background(isSel ? Color.white.opacity(0.20) : Color.clear, in: Capsule())
+                                .background(isSel ? Theme.ink.opacity(0.20) : Color.clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(2)
-                .background(Color.white.opacity(0.06), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8))
+                .background(Theme.ink.opacity(0.06), in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 0.8))
             }
             .padding(.horizontal, 2)
 
@@ -420,7 +420,7 @@ public struct UsageStatisticsView: View {
                 if sortedModels.isEmpty {
                     Text("此期間無模型紀錄")
                         .font(.system(size: 11, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.40))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .frame(maxWidth: .infinity, minHeight: 40, alignment: .center)
                 } else {
                     ForEach(sortedModels) { m in
@@ -435,27 +435,27 @@ public struct UsageStatisticsView: View {
                                 }
                                 Text(m.model)
                                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.92))
+                                    .foregroundStyle(Theme.ink.opacity(0.92))
                                     .lineLimit(1)
                                 if let vendor = m.vendor {
                                     Text(OpenCodeVendor.displayName(vendor))
                                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(.white.opacity(0.62))
+                                        .foregroundStyle(Theme.ink.opacity(0.62))
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 1)
-                                        .background(Color.white.opacity(0.08), in: Capsule())
+                                        .background(Theme.ink.opacity(0.08), in: Capsule())
                                         .lineLimit(1)
                                         .fixedSize()
                                 }
                                 Spacer(minLength: 4)
                                 Text(formatTokens(tok))
                                     .font(.system(size: 11, weight: .medium, design: .rounded))
-                                    .foregroundStyle(.white.opacity(0.65))
+                                    .foregroundStyle(Theme.ink.opacity(0.65))
                                     .monospacedDigit()
                                     .lineLimit(1)
                                 Text(formatCostCompact(cost))
                                     .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Color(red: 0.35, green: 0.88, blue: 0.62))
+                                    .foregroundStyle(Theme.positive)
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .frame(minWidth: 54, alignment: .trailing)
@@ -466,10 +466,10 @@ public struct UsageStatisticsView: View {
                             GeometryReader { proxy in
                                 ZStack(alignment: .leading) {
                                     RoundedRectangle(cornerRadius: 2)
-                                        .fill(Color.white.opacity(0.08))
+                                        .fill(Theme.ink.opacity(0.08))
                                         .frame(height: 4)
                                     RoundedRectangle(cornerRadius: 2)
-                                        .fill(Color(red: 0.35, green: 0.88, blue: 0.62).opacity(0.78))
+                                        .fill(Theme.positive.opacity(0.78))
                                         .frame(width: proxy.size.width * fraction, height: 4)
                                 }
                             }
@@ -480,7 +480,7 @@ public struct UsageStatisticsView: View {
                     if idleCount > 0 {
                         Text("另有 \(idleCount) 個模型在此期間無用量")
                             .font(.system(size: 10.5, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.40))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 2)
                     }
@@ -516,32 +516,32 @@ public struct UsageStatisticsView: View {
         return VStack(alignment: .leading, spacing: 5) {
             Text("近期每日趨勢")
                 .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.80))
+                .foregroundStyle(Theme.ink.opacity(0.80))
                 .padding(.horizontal, 2)
 
             HStack(spacing: 5) {
                 if history.isEmpty {
                     Text("暫無歷史資料")
                         .font(.system(size: 10, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.40))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .frame(maxWidth: .infinity, minHeight: 34)
-                        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                 } else {
                     ForEach(history.reversed()) { item in
                         VStack(spacing: 2) {
                             Text(formatCostCompact(item.costUSD))
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color(red: 0.35, green: 0.88, blue: 0.62))
+                                .foregroundStyle(Theme.positive)
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .help(String(format: "$%.2f", item.costUSD))
                             Text(shortDate(item.date))
                                 .font(.system(size: 9, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.50))
+                                .foregroundStyle(Theme.ink.opacity(0.6))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5.5)
-                        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                     }
                 }
             }
@@ -563,10 +563,10 @@ public struct UsageStatisticsView: View {
         HStack(spacing: 4.5) {
             Image(systemName: "checkmark.shield.fill")
                 .font(.system(size: 9.5))
-                .foregroundStyle(Color(red: 0.35, green: 0.88, blue: 0.62))
+                .foregroundStyle(Theme.positive)
             Text("100% 本機離線計算 · 官方 API 等效價值 · 零額度消耗")
                 .font(.system(size: 9.5, design: .rounded))
-                .foregroundStyle(.white.opacity(0.50))
+                .foregroundStyle(Theme.ink.opacity(0.6))
             Spacer()
         }
         .padding(.top, 4)

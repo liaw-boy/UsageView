@@ -39,7 +39,7 @@ struct MarkdownTextView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(marker)
                     .font(.system(size: fontSize, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                 Text(inline(text))
                     .font(.system(size: fontSize))
                     .lineSpacing(lineSpacing)
@@ -48,10 +48,10 @@ struct MarkdownTextView: View {
         case .code(_, let text):
             Text(text)
                 .font(.system(size: fontSize - 1, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Theme.ink.opacity(0.9))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(9)
-                .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
     }
 

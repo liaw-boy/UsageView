@@ -1,39 +1,70 @@
 import QuotaBarCore
 import SwiftUI
 
-// MARK: - Brand Palette & Native Neutral Dark Surface Colors
+// MARK: - Palette
 
 enum Theme {
-    /// Native neutral dark grey palette matching macOS dark system panels (截圖 14.24.21)
-    static let panelBackground = Color(red: 0.145, green: 0.153, blue: 0.173)   // #25272C
-    static let cardBackground = Color(red: 0.188, green: 0.196, blue: 0.220)    // #303238
-    static let cardBorder = Color.white.opacity(0.09)
-    static let cardHoverBorder = Color.white.opacity(0.20)
-    static let pillBackground = Color(red: 0.155, green: 0.163, blue: 0.184).opacity(0.95)
+    /// A flat color with a light and a dark value; it follows the appearance of the view that draws it.
+    private static func adaptive(_ light: Int, _ dark: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+    }
 
+    static let panelBackground = adaptive(0xF1F1EF, 0x25272C)
+    static let cardBackground = adaptive(0xFFFFFF, 0x303238)
+    static let sidebarBackground = adaptive(0xE7E7E4, 0x1D1E22)
+    /// Text and neutral fills. Text needs an opacity of at least 0.6 to keep a 4.5:1 contrast on every surface.
+    static let ink = adaptive(0x000000, 0xFFFFFF)
+    static let cardBorder = ink.opacity(0.10)
+    static let cardHoverBorder = ink.opacity(0.22)
+
+    // Status colors, readable as text on every surface (4.5:1 or more).
+    static let positive = adaptive(0x1C6B41, 0x84C29B)
+    static let warning = adaptive(0x80520A, 0xDDB36B)
+    static let critical = adaptive(0xA8322B, 0xF5A29A)
+    static let info = adaptive(0x2A5F9E, 0x94BBE3)
+    /// Solid fills behind white text or a white knob.
+    static let positiveFill = adaptive(0x2E7A4E, 0x2E7A4E)
+    static let infoFill = adaptive(0x2F5F9E, 0x2F5F9E)
+
+    /// Official logo colors; only for the logos themselves.
     static func brandColor(_ id: ProviderID) -> Color {
         switch id {
         case .claude: Color(red: 0.85, green: 0.47, blue: 0.34)      // Anthropic Terracotta
         case .codex: Color(red: 0.16, green: 0.80, blue: 0.62)       // OpenAI Emerald
         case .antigravity: Color(red: 0.36, green: 0.56, blue: 0.98) // Antigravity Blue
-        case .opencode: Color(red: 0.86, green: 0.88, blue: 0.92)    // OpenCode Silver
+        case .opencode: adaptive(0x4A505C, 0xDCE0EB)                 // OpenCode mark, dark on light surfaces
         }
     }
 
-    static let antigravitySecondary = Color(red: 0.68, green: 0.48, blue: 0.96) // Claude/GPT Pool
+    /// Calmer tone of each brand for text, rings, bars and charts.
+    static func accent(_ id: ProviderID) -> Color {
+        switch id {
+        case .claude: adaptive(0x9A4526, 0xE8A083)
+        case .codex: adaptive(0x0F6B52, 0x78C7AB)
+        case .antigravity: adaptive(0x2F5AB8, 0x9DB8F5)
+        case .opencode: adaptive(0x4A505C, 0xDCE0EB)
+        }
+    }
+
+    static let antigravitySecondary = adaptive(0x6B45A8, 0xC3A6EC) // Claude/GPT Pool
+    static let argon = adaptive(0x665A2E, 0xC9BC8E)
 
     /// Overrides the brand accent with Amber (>80%) or Crimson (>95%) when quota runs hot.
     static func ringColor(for id: ProviderID, usedPercent: Double, secondaryPool: Bool = false) -> Color {
-        if usedPercent >= 95 { return Color(red: 0.98, green: 0.30, blue: 0.36) }
-        if usedPercent >= 80 { return Color(red: 0.98, green: 0.72, blue: 0.22) }
+        if usedPercent >= 95 { return Theme.critical }
+        if usedPercent >= 80 { return Theme.warning }
         if id == .antigravity && secondaryPool { return antigravitySecondary }
-        return brandColor(id)
+        return accent(id)
     }
 
     /// Menu bar text/label color rule:
     /// 1. Quota almost exhausted (used >= 95% -> Red; used >= 80% -> Yellow)
     /// 2. Reset time remaining <= 1 hour -> AI Brand Color (only when `highlightReset`)
-    /// 3. Otherwise (normal state) -> White
+    /// 3. Otherwise (normal state) -> plain text color
     static func menuBarWindowColor(
         for id: ProviderID,
         snap: ProviderSnapshot,
@@ -43,12 +74,12 @@ enum Theme {
         now: Date = Date()
     ) -> Color {
         let used = (kind == .session ? snap.sessionPercent : snap.weeklyPercent) ?? 0
-        if used >= 95 { return Color(red: 0.98, green: 0.30, blue: 0.36) }
-        if used >= 80 { return Color(red: 0.98, green: 0.76, blue: 0.22) }
+        if used >= 95 { return Theme.critical }
+        if used >= 80 { return Theme.warning }
         if highlightReset && snap.isResettingWithinOneHour(kind: kind, now: now) {
-            return brandColor(id)
+            return accent(id)
         }
-        return Color.white.opacity(normalOpacity)
+        return Theme.ink.opacity(normalOpacity)
     }
 
     static func formattedPercent(_ used: Double, showRemaining: Bool) -> String {
@@ -66,7 +97,7 @@ struct ProviderLogoView: View {
 
     var body: some View {
         SVGPathShape(d: Self.svgPath(for: provider))
-            .fill(tinted ? Theme.brandColor(provider) : Color.white.opacity(0.88))
+            .fill(tinted ? Theme.brandColor(provider) : Theme.ink.opacity(0.88))
             .frame(width: size, height: size)
     }
 
@@ -96,7 +127,7 @@ struct VendorLogoView: View {
         } else {
             Image(systemName: "building.2.fill")
                 .font(.system(size: size * 0.85))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(Theme.ink.opacity(0.6))
                 .frame(width: size, height: size)
         }
     }
@@ -231,22 +262,21 @@ struct DualRingGauge: View {
                 VStack(spacing: 0) {
                     Text(headlineUsed.map { Theme.formattedPercent($0, showRemaining: showRemaining) } ?? "—")
                         .font(.system(size: size * 0.22, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .monospacedDigit()
                         .rolling(headlineUsed.map { showRemaining ? 100 - $0 : $0 } ?? 0)
                     if headlineUsed != nil {
                         Text(showRemaining ? "剩餘" : "已用")
                             .font(.system(size: size * 0.13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(Theme.ink.opacity(0.65))
                     }
                 }
             }
         }
         .frame(width: size, height: size)
-        // One pulse of light when the quota refills.
-        .phaseAnimator([0.0, 1.0, 0.0], trigger: refills) { ring, glow in
-            ring.shadow(color: Theme.brandColor(provider).opacity(0.9 * glow), radius: 9 * glow)
-                .scaleEffect(1 + 0.05 * glow)
+        // One small pulse when the quota refills.
+        .phaseAnimator([0.0, 1.0, 0.0], trigger: refills) { ring, pulse in
+            ring.scaleEffect(1 + 0.05 * pulse)
         } animation: { _ in .easeInOut(duration: 0.45) }
         .onChange(of: sessionUsed) { old, new in
             if size >= 44, let old, let new, old - new >= 15, !Motion.isReduced { refills += 1 }
@@ -273,7 +303,7 @@ struct DualRingGauge: View {
         ZStack {
             Circle()
                 .inset(by: inset + lineWidth / 2)
-                .stroke(Color.white.opacity(0.10), lineWidth: lineWidth)
+                .stroke(Theme.ink.opacity(0.10), lineWidth: lineWidth)
             Circle()
                 .inset(by: inset + lineWidth / 2)
                 .trim(from: 0, to: progress)
@@ -293,7 +323,7 @@ struct DualRingGauge: View {
             Circle()
                 .inset(by: inset + lineWidth / 2)
                 .trim(from: 0.03, to: 0.47)
-                .stroke(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(Theme.ink.opacity(0.10), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Circle()
                 .inset(by: inset + lineWidth / 2)
@@ -304,7 +334,7 @@ struct DualRingGauge: View {
             Circle()
                 .inset(by: inset + lineWidth / 2)
                 .trim(from: 0.53, to: 0.97)
-                .stroke(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(Theme.ink.opacity(0.10), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Circle()
                 .inset(by: inset + lineWidth / 2)
@@ -333,10 +363,10 @@ private struct MenuBarCircleGauge: View {
     var body: some View {
         let lineWidth: CGFloat = 2.6
         ZStack {
-            // High-visibility white track so the full circle is always clear against any wallpaper
+            // High-visibility track so the full circle is always clear against any wallpaper
             Circle()
                 .inset(by: lineWidth / 2)
-                .stroke(Color.white.opacity(0.28), lineWidth: lineWidth)
+                .stroke(Theme.ink.opacity(0.28), lineWidth: lineWidth)
             Circle()
                 .inset(by: lineWidth / 2)
                 .trim(from: 0, to: fraction)
@@ -407,7 +437,7 @@ struct MenuBarStripView: View {
             MenuBarCircleGauge(
                 sessionUsed: snap.sessionPercent,
                 showRemaining: settings.showRemaining,
-                color: Theme.brandColor(id),
+                color: Theme.accent(id),
                 size: size
             )
         }
@@ -453,8 +483,8 @@ struct MenuBarStripView: View {
                 HStack(spacing: 3.5) {
                     Image(systemName: "waveform.path.ecg")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                    fixedPercent(nil, font: singleFont, color: .white)
+                        .foregroundStyle(Theme.ink)
+                    fixedPercent(nil, font: singleFont, color: Theme.ink)
                 }
                 .padding(.horizontal, 2)
                 .frame(height: 22)
@@ -493,7 +523,7 @@ struct MenuBarStripView: View {
                             .overlay {
                                 Text(Self.spendText(snap.localSpend?.todayCostUSD ?? 0))
                                     .font(singleFont)
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Theme.ink)
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .fixedSize()
@@ -534,6 +564,5 @@ struct MenuBarStripView: View {
             }
         }
         .fixedSize()
-        .environment(\.colorScheme, .dark)
     }
 }

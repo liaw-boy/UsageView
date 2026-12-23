@@ -20,7 +20,7 @@ struct UsageInsightsSections: View {
     @State private var historyKind: WindowKind = .session
     @State private var showAllProjects = false
 
-    private static let costGreen = Color(red: 0.35, green: 0.88, blue: 0.62)
+    private static let costColor = Theme.positive
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -39,7 +39,7 @@ struct UsageInsightsSections: View {
         return VStack(alignment: .leading, spacing: 6) {
             sectionTitle("總覽", note: "依近 30 天本機紀錄估算")
             HStack(spacing: 8) {
-                tile("本月推估", value: money(i.projectedMonthUSD), sub: "本月至今 \(money(i.monthToDateUSD))", tint: Self.costGreen)
+                tile("本月推估", value: money(i.projectedMonthUSD), sub: "本月至今 \(money(i.monthToDateUSD))", tint: Self.costColor)
                 tile("尖峰日", value: i.peakDay.map { shortDate($0.date) } ?? "—",
                      sub: i.peakDay.map { "\(money($0.costUSD)) · \(tokens($0.tokens))" } ?? "尚無紀錄")
                 tile("連續使用", value: "\(i.streakDays) 天", sub: "近 30 天有 \(i.activeDays) 天使用")
@@ -48,24 +48,24 @@ struct UsageInsightsSections: View {
                          sub: "\(tokens(sidechainTokens)) tokens")
                 }
                 if cacheSavedUSD >= 0.01 {
-                    tile("快取省下", value: money(cacheSavedUSD), sub: "已扣除寫入加價", tint: Self.costGreen)
+                    tile("快取省下", value: money(cacheSavedUSD), sub: "已扣除寫入加價", tint: Self.costColor)
                         .help("近 30 天用到提示快取的輸入，和全部照一般輸入價計費的差額（估算，不含 OpenCode）")
                 }
             }
         }
     }
 
-    private func tile(_ title: String, value: String, sub: String, tint: Color = .white) -> some View {
+    private func tile(_ title: String, value: String, sub: String, tint: Color = Theme.ink) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 10.5, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+            Text(title).font(.system(size: 10.5, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6))
             Text(value).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(tint).monospacedDigit()
                 .contentTransition(.numericText()).animation(Motion.value, value: value)
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(sub).font(.system(size: 10, design: .rounded)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+            Text(sub).font(.system(size: 10, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6)).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: - Provider comparison
@@ -90,13 +90,13 @@ struct UsageInsightsSections: View {
                     HStack(spacing: 8) {
                         ProviderLogoView(provider: p.id, size: 12, tinted: true)
                         Text(p.id.displayName).font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.85)).frame(width: 92, alignment: .leading)
-                        bar(share, color: Theme.brandColor(p.id))
+                            .foregroundStyle(Theme.ink.opacity(0.85)).frame(width: 92, alignment: .leading)
+                        bar(share, color: Theme.accent(p.id))
                         Text("\(money(p.summary.monthCostUSD)) · \(tokens(p.summary.monthTokens))")
-                            .font(.system(size: 10.5, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
+                            .font(.system(size: 10.5, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink.opacity(0.7))
                             .frame(width: 150, alignment: .trailing)
                         Text(percent(share)).font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.85)).frame(width: 40, alignment: .trailing)
+                            .foregroundStyle(Theme.ink.opacity(0.85)).frame(width: 40, alignment: .trailing)
                     }
                 }
             }
@@ -105,8 +105,8 @@ struct UsageInsightsSections: View {
                     .foregroundStyle(by: .value("AI", pt.provider.displayName))
             }
             .chartForegroundStyleScale(domain: perProvider.map(\.id.displayName),
-                                       range: perProvider.map { Theme.brandColor($0.id) })
-            .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                                       range: perProvider.map { Theme.accent($0.id) })
+            .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(Theme.ink.opacity(0.08))
                 AxisValueLabel { if let d = v.as(Double.self) { Text(money(d)) } } } }
             .chartXAxis { AxisMarks(values: .stride(by: .day, count: 5)) { _ in
                 AxisValueLabel(format: .dateTime.month(.defaultDigits).day()) } }
@@ -115,7 +115,7 @@ struct UsageInsightsSections: View {
             .frame(height: 150)
         }
         .padding(12)
-        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - Heatmap (last 7 days × 24 hours, today at the bottom)
@@ -138,14 +138,14 @@ struct UsageInsightsSections: View {
                         HStack(spacing: gap) {
                             Text(label(row))
                                 .font(.system(size: 9.5, weight: row == 6 ? .bold : .medium))
-                                .foregroundStyle(.white.opacity(row == 6 ? 0.9 : 0.5))
+                                .foregroundStyle(Theme.ink.opacity(row == 6 ? 0.9 : 0.6))
                                 .frame(width: 14)
                             ForEach(0..<24, id: \.self) { h in
                                 let i = row * 24 + h
                                 let v = i < hourly.count ? hourly[i] : 0
                                 RoundedRectangle(cornerRadius: 3)
-                                    .fill(v == 0 ? Color.white.opacity(0.05)
-                                          : Self.costGreen.opacity(0.18 + 0.82 * Double(v) / Double(maxValue)))
+                                    .fill(v == 0 ? Theme.ink.opacity(0.05)
+                                          : Self.costColor.opacity(0.18 + 0.82 * Double(v) / Double(maxValue)))
                                     .frame(width: cell, height: cell)
                                     .help("\(label(row) == "今" ? "今天" : "週" + label(row)) \(h):00 · \(tokens(v)) tokens · \(requests(i)) 次")
                             }
@@ -154,7 +154,7 @@ struct UsageInsightsSections: View {
                     HStack(spacing: gap) {
                         Color.clear.frame(width: 14, height: 1)
                         ForEach(0..<24, id: \.self) { h in
-                            Text(h % 6 == 0 ? "\(h)" : "").font(.system(size: 9)).foregroundStyle(.white.opacity(0.4))
+                            Text(h % 6 == 0 ? "\(h)" : "").font(.system(size: 9)).foregroundStyle(Theme.ink.opacity(0.6))
                                 .frame(width: cell, alignment: .leading).fixedSize()
                         }
                     }
@@ -164,7 +164,7 @@ struct UsageInsightsSections: View {
             }
         }
         .padding(12)
-        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func requests(_ i: Int) -> Int { i < hourlyRequests.count ? hourlyRequests[i] : 0 }
@@ -185,11 +185,11 @@ struct UsageInsightsSections: View {
             return "週" + weekdayNames[Calendar.current.component(.weekday, from: d) - 1]
         }
         return VStack(alignment: .leading, spacing: 5) {
-            Text("今天").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Self.costGreen)
+            Text("今天").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Self.costColor)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(tokens(todayTok)).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text(tokens(todayTok)).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink)
                     .monospacedDigit()
-                Text("tokens").font(.system(size: 12, design: .rounded)).foregroundStyle(.white.opacity(0.5))
+                Text("tokens").font(.system(size: 12, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6))
             }
             Group {
                 Text("\(todayReq) 次回覆" + (busiestToday.map { " · 最忙 \($0) 時" } ?? ""))
@@ -201,7 +201,7 @@ struct UsageInsightsSections: View {
                 }
             }
             .font(.system(size: 11.5, design: .rounded))
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(Theme.ink.opacity(0.7))
         }
     }
 
@@ -216,13 +216,13 @@ struct UsageInsightsSections: View {
                 ForEach(shown) { p in
                     HStack(spacing: 8) {
                         Text(p.name).font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.88)).lineLimit(1).truncationMode(.middle)
+                            .foregroundStyle(Theme.ink.opacity(0.88)).lineLimit(1).truncationMode(.middle)
                             .frame(width: 150, alignment: .leading)
-                        bar(p.monthCostUSD / top, color: Self.costGreen)
-                        Text("7D \(money(p.weekCostUSD))").font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.5)).frame(width: 90, alignment: .trailing)
-                        Text(money(p.monthCostUSD)).font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Self.costGreen).frame(width: 80, alignment: .trailing)
+                        bar(p.monthCostUSD / top, color: Self.costColor)
+                        Text("7D \(money(p.weekCostUSD))").font(.system(size: 10.5, design: .rounded)).monospacedDigit()
+                            .foregroundStyle(Theme.ink.opacity(0.6)).frame(width: 90, alignment: .trailing)
+                        Text(money(p.monthCostUSD)).font(.system(size: 11, weight: .bold, design: .rounded)).monospacedDigit()
+                            .foregroundStyle(Self.costColor).frame(width: 80, alignment: .trailing)
                     }
                     .help("\(p.name) · \(tokens(p.monthTokens)) tokens")
                 }
@@ -231,11 +231,11 @@ struct UsageInsightsSections: View {
                 Button(showAllProjects ? "收合" : "顯示全部 \(projects.count) 個專案") { showAllProjects.toggle() }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
             }
         }
         .padding(12)
-        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - Quota history
@@ -260,56 +260,56 @@ struct UsageInsightsSections: View {
             }
             if series.count < 2 {
                 Text("從這個版本開始在本機記錄額度變化，累積幾次更新後就會顯示曲線。")
-                    .font(.system(size: 11, design: .rounded)).foregroundStyle(.white.opacity(0.45))
+                    .font(.system(size: 11, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 Chart {
                     ForEach(Array(series.enumerated()), id: \.offset) { _, s in
                         LineMark(x: .value("時間", s.at), y: .value("已用", s.used))
                             .interpolationMethod(.stepEnd)
-                            .foregroundStyle(Theme.brandColor(provider))
+                            .foregroundStyle(Theme.accent(provider))
                         AreaMark(x: .value("時間", s.at), y: .value("已用", s.used))
                             .interpolationMethod(.stepEnd)
-                            .foregroundStyle(Theme.brandColor(provider).opacity(0.12))
+                            .foregroundStyle(Theme.accent(provider).opacity(0.12))
                     }
                     RuleMark(y: .value("警戒", 80))
-                        .foregroundStyle(Color(red: 0.98, green: 0.76, blue: 0.22).opacity(0.5))
+                        .foregroundStyle(Theme.warning.opacity(0.5))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
                 .chartYScale(domain: 0...100)
-                .chartYAxis { AxisMarks(values: [0, 50, 80, 100]) { v in AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                .chartYAxis { AxisMarks(values: [0, 50, 80, 100]) { v in AxisGridLine().foregroundStyle(Theme.ink.opacity(0.08))
                     AxisValueLabel { if let d = v.as(Double.self) { Text("\(Int(d))%") } } } }
                 .frame(height: 140)
             }
             if !peaks.isEmpty {
                 Text("最近幾次重置前用到").font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(Theme.ink.opacity(0.6))
                 HStack(spacing: 6) {
                     ForEach(peaks) { p in
                         VStack(spacing: 2) {
                             Text("\(Int(p.peak.rounded()))%").font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundStyle(Theme.ringColor(for: provider, usedPercent: p.peak))
                             Text(p.resetsAt, format: .dateTime.month(.defaultDigits).day().hour().minute())
-                                .font(.system(size: 9, design: .rounded)).foregroundStyle(.white.opacity(0.45))
+                                .font(.system(size: 9, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                     }
                 }
             }
         }
         .padding(12)
-        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - Pieces
 
     private func sectionTitle(_ title: String, note: String = "") -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+            Text(title).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.85))
             if !note.isEmpty {
-                Text(note).font(.system(size: 10.5, design: .rounded)).foregroundStyle(.white.opacity(0.45))
+                Text(note).font(.system(size: 10.5, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6))
             }
         }
     }
@@ -318,9 +318,9 @@ struct UsageInsightsSections: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(selected ? .white : .white.opacity(0.6))
+                .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(selected ? Color.white.opacity(0.18) : Color.white.opacity(0.05), in: Capsule())
+                .background(selected ? Theme.ink.opacity(0.18) : Theme.ink.opacity(0.05), in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -328,7 +328,7 @@ struct UsageInsightsSections: View {
     private func bar(_ fraction: Double, color: Color) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.07))
+                Capsule().fill(Theme.ink.opacity(0.07))
                 Capsule().fill(color).frame(width: max(2, geo.size.width * min(max(fraction, 0), 1)))
                     .animation(Motion.value, value: fraction)
             }

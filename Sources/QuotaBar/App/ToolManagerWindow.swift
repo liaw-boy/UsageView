@@ -28,7 +28,6 @@ struct ToolManagerView: View {
         }
         .pageFrame(scrolls: false)
         .background(Theme.panelBackground)
-        .environment(\.colorScheme, .dark)
         .task { await reload() }
         .overlay { if let busy { busyOverlay(busy) } }
         .confirmationDialog(
@@ -113,15 +112,15 @@ struct ToolManagerView: View {
                     HStack(spacing: 6) {
                         Text(t.displayName)
                         if missing {
-                            Text("未安裝").font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
+                            Text("未安裝").font(.system(size: 10)).foregroundStyle(Theme.ink.opacity(0.6))
                         }
                     }
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(missing ? 0.4 : (selected ? 1 : 0.55)))
+                    .foregroundStyle(Theme.ink.opacity(selected ? 1 : 0.6))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .overlay(alignment: .bottom) {
-                        Rectangle().fill(selected ? Color.white : .clear).frame(height: 2)
+                        Rectangle().fill(selected ? Theme.ink : .clear).frame(height: 2)
                     }
                     .contentShape(Rectangle())
                 }
@@ -129,7 +128,7 @@ struct ToolManagerView: View {
             }
             Spacer()
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink.opacity(0.07)).frame(height: 1) }
     }
 
     // MARK: Header
@@ -148,13 +147,13 @@ struct ToolManagerView: View {
                         Text(k.title)
                         Text("\(inventory.count(for: tool, kind: k))")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(selected ? .white : .white.opacity(0.6))
+                    .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
-                    .background(selected ? Theme.brandColor(.claude).opacity(0.22) : Color.white.opacity(0.05), in: Capsule())
+                    .background(selected ? Theme.accent(.claude).opacity(0.22) : Theme.ink.opacity(0.05), in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -174,17 +173,17 @@ struct ToolManagerView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.white.opacity(0.85))
+            .foregroundStyle(Theme.ink.opacity(0.85))
             if canAdd {
                 Button { showingAdd = true } label: {
                     Label("新增", systemImage: "plus")
                         .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.14), in: Capsule())
+                        .background(Theme.ink.opacity(0.14), in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Theme.ink.opacity(0.9))
             }
         }
     }
@@ -209,7 +208,7 @@ struct ToolManagerView: View {
                         ForEach(group.items) { row($0) }
                     }
                     ForEach(inventory.warnings, id: \.self) { w in
-                        Label(w, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.orange)
+                        Label(w, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(Theme.warning)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -241,7 +240,7 @@ struct ToolManagerView: View {
             Text("\(count)")
         }
         .font(.system(size: 11, weight: .semibold, design: .rounded))
-        .foregroundStyle(.white.opacity(0.45))
+        .foregroundStyle(Theme.ink.opacity(0.6))
         .padding(.horizontal, 4)
         .padding(.top, 6)
     }
@@ -249,7 +248,7 @@ struct ToolManagerView: View {
     private func placeholder(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 13))
-            .foregroundStyle(.white.opacity(0.5))
+            .foregroundStyle(Theme.ink.opacity(0.6))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -259,26 +258,26 @@ struct ToolManagerView: View {
                 HStack(spacing: 6) {
                     Text(item.name)
                         .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     statusBadge(item.status)
                     if let source = item.source {
-                        badge(source, tint: .white.opacity(0.55)).help("唯讀：請到來源處管理")
+                        badge(source, tint: Theme.ink.opacity(0.65)).help("唯讀：請到來源處管理")
                     }
                     ForEach(item.sharedWith) { other in
-                        badge("與 \(other.displayName) 共用", tint: Theme.brandColor(.antigravity))
+                        badge("與 \(other.displayName) 共用", tint: Theme.accent(.antigravity))
                     }
                 }
                 if !item.detail.isEmpty {
                     Text(item.detail)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(Theme.ink.opacity(0.65))
                         .lineLimit(2)
                 }
                 if let loc = item.location {
                     Text((loc as NSString).abbreviatingWithTildeInPath)
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.ink.opacity(0.6))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -302,7 +301,7 @@ struct ToolManagerView: View {
                 }
             }
             if actions.removalMethod(for: item) != nil {
-                iconButton("trash", help: "移除", tint: Color(red: 0.98, green: 0.45, blue: 0.45)) {
+                iconButton("trash", help: "移除", tint: Theme.critical) {
                     pendingRemoval = item
                 }
             }
@@ -312,7 +311,7 @@ struct ToolManagerView: View {
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 0.8))
     }
 
-    private func iconButton(_ systemName: String, help: String, tint: Color = .white.opacity(0.6),
+    private func iconButton(_ systemName: String, help: String, tint: Color = Theme.ink.opacity(0.6),
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
@@ -327,8 +326,8 @@ struct ToolManagerView: View {
     @ViewBuilder
     private func statusBadge(_ s: ToolingStatus) -> some View {
         switch s {
-        case .enabled: badge("啟用", tint: Color(red: 0.30, green: 0.88, blue: 0.56))
-        case .disabled: badge("停用", tint: .gray)
+        case .enabled: badge("啟用", tint: Theme.positive)
+        case .disabled: badge("停用", tint: Theme.ink.opacity(0.65))
         case .unknown: EmptyView()
         }
     }
@@ -345,10 +344,10 @@ struct ToolManagerView: View {
 
     private func busyOverlay(_ label: String) -> some View {
         ZStack {
-            Color.black.opacity(0.45)
+            Theme.panelBackground.opacity(0.7)
             VStack(spacing: 8) {
                 ProgressView()
-                Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink)
             }
             .padding(20)
             .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
@@ -379,17 +378,17 @@ private struct AddSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
 
             switch kind {
             case .skill:
                 Text("選擇一個包含 SKILL.md 的資料夾，會複製到 \(tool.displayName) 的 skills 資料夾（不覆蓋同名項目）。")
-                    .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 11.5)).foregroundStyle(Theme.ink.opacity(0.7))
                 Button("選擇資料夾…") { pickFolder() }
             case .plugin:
                 field("套件", text: $spec, prompt: tool == .opencode ? "npm 套件或 Git 指定字串" : "plugin@marketplace")
                 Text(tool == .opencode ? "會執行 opencode plugin add" : "會執行 claude plugin install")
-                    .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 10.5)).foregroundStyle(Theme.ink.opacity(0.6))
             case .mcp:
                 field("名稱", text: $name, prompt: "my-server")
                 Picker("", selection: $isRemote) {
@@ -407,14 +406,14 @@ private struct AddSheet: View {
                 Text(tool == .opencode
                      ? "建議填 {env:MY_TOKEN} 這種環境變數參照，不要把金鑰寫進設定檔。遠端伺服器多半支援 OAuth，可先留空再用鑰匙按鈕授權。金鑰不要放在網址或指令裡，OpenCode 會把它們寫進紀錄檔。"
                      : "UsageView 不會儲存或顯示機密值，但 \(tool.displayName) 會以明文存進自己的設定檔。請盡量用可隨時撤銷的 token。")
-                    .font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 10.5)).foregroundStyle(Theme.ink.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
             case .agent:
                 EmptyView()
             }
 
             if let error {
-                Text(error).font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.system(size: 11)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
@@ -428,7 +427,6 @@ private struct AddSheet: View {
         .padding(18)
         .frame(width: 420)
         .background(Theme.panelBackground)
-        .environment(\.colorScheme, .dark)
     }
 
     private var title: String {
@@ -438,13 +436,13 @@ private struct AddSheet: View {
     @ViewBuilder
     private func field(_ label: String, text: Binding<String>, prompt: String, multiline: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.75))
             if multiline {
                 TextEditor(text: text)
                     .font(.system(size: 11.5, design: .monospaced))
                     .frame(height: 54)
                     .scrollContentBackground(.hidden)
-                    .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+                    .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
             } else {
                 TextField(prompt, text: text).textFieldStyle(.roundedBorder)
             }
