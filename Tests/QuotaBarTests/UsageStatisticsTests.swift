@@ -240,6 +240,19 @@ final class UsageStatisticsTests: XCTestCase {
         XCTAssertTrue(files.contains { $0 == "broken.json.corrupt" }, "the unreadable file is kept aside, not overwritten")
     }
 
+    @MainActor
+    func testUnreadableHistoryFileIsNeverOverwritten() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("qh-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let old = Data(#"[{"provider":"claude","kind":"session","used":42,"at":2}]"#.utf8)
+        try old.write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        let store = QuotaHistoryStore(url: url)
+        XCTAssertTrue(store.record(snap(10, reset: now), now: now), "still recorded in memory")
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        XCTAssertEqual(try Data(contentsOf: url), old)
+    }
+
     func testWindowPeaksDoNotSplitAcrossBucketEdges() {
         let edge = Date(timeIntervalSince1970: 1_907_335_800 + 300) // xx:05:00
         let samples = [

@@ -34,6 +34,8 @@ public final class QuotaHistoryStore {
 
     public private(set) var samples: [QuotaSample] = []
     private let url: URL
+    /// False when the existing file could not be read: saving would replace history that is still there.
+    private var canSave = true
 
     /// Decodes one array element without failing the whole file (e.g. a provider added by a newer version).
     private struct Lossy: Decodable {
@@ -43,7 +45,11 @@ public final class QuotaHistoryStore {
 
     public init(url: URL) {
         self.url = url
-        guard let data = try? Data(contentsOf: url) else { return }
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch {
+            canSave = (error as? CocoaError)?.code == .fileReadNoSuchFile
+            return
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         if let items = try? decoder.decode([Lossy].self, from: data) {
@@ -53,7 +59,7 @@ public final class QuotaHistoryStore {
             // One fixed name, so repeated corruption never piles up copies.
             let aside = url.appendingPathExtension("corrupt")
             try? FileManager.default.removeItem(at: aside)
-            try? FileManager.default.moveItem(at: url, to: aside)
+            do { try FileManager.default.moveItem(at: url, to: aside) } catch { canSave = false }
         }
     }
 
@@ -106,6 +112,7 @@ public final class QuotaHistoryStore {
     }
 
     private func save() {
+        guard canSave else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
