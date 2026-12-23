@@ -186,12 +186,10 @@ struct MainWindowView: View {
         }
     }
 
-    @ViewBuilder
+    /// Same words as the panel, and a redraw every 15 s instead of every second.
     private var lastUpdatedText: some View {
-        if let date = store.lastUpdated {
-            Text("更新於 ") + Text(date, style: .relative) + Text(" 前")
-        } else {
-            Text("尚未更新")
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            Text(store.lastUpdated.map { Theme.updatedText($0) } ?? "尚未更新")
         }
     }
 

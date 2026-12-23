@@ -86,6 +86,13 @@ enum Theme {
         let val = showRemaining ? max(0, 100 - used) : used
         return "\(Int(val.rounded()))%"
     }
+
+    static func updatedText(_ date: Date) -> String {
+        let secs = max(0, Int(Date().timeIntervalSince(date)))
+        if secs < 60 { return "剛剛更新" }
+        if secs < 3600 { return "更新於 \(secs / 60) 分鐘前" }
+        return "更新於 \(secs < 48 * 3600 ? "\(secs / 3600) 小時" : "\(secs / 86400) 天")前"
+    }
 }
 
 // MARK: - Vector Provider Logos (Claude / Codex / Antigravity)

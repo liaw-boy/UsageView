@@ -140,11 +140,8 @@ struct DashboardView: View {
 
     private var updatedSubtitle: String {
         guard let date = store.lastUpdated else { return "唯讀查詢 · \(syncInterval)" }
-        let secs = max(0, Int(Date().timeIntervalSince(date)))
-        if secs < 30 { return "剛剛更新 · \(syncInterval)" }
-        if secs < 3600 { return "更新於 \(secs / 60) 分鐘前 · \(syncInterval)" }
-        let age = secs < 48 * 3600 ? "\(secs / 3600) 小時" : "\(secs / 86400) 天"
-        return "更新於 \(age)前 · 點擊右上立即重試"
+        let stale = Date().timeIntervalSince(date) >= 3600
+        return "\(Theme.updatedText(date)) · \(stale ? "點擊右上立即重試" : syncInterval)"
     }
 
     // MARK: - Cards Content (Always shows all enabled panel providers)
