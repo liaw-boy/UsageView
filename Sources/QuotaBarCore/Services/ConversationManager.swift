@@ -110,9 +110,11 @@ public actor ConversationManager {
 
     private let codexHomeOverride: URL?
     private let geminiRootOverride: URL?
+    private let claudeHome: URL
 
-    /// `codexHome` and `geminiRoot` are for tests; by default `$CODEX_HOME` (or `~/.codex`) and `~/.gemini` are used.
-    public init(codexHome: URL? = nil, geminiRoot: URL? = nil) {
+    /// The arguments are for tests; by default `$CODEX_HOME` (or `~/.codex`), `~/.gemini` and `~/.claude` are used.
+    public init(codexHome: URL? = nil, geminiRoot: URL? = nil, claudeHome: URL? = nil) {
+        self.claudeHome = claudeHome ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")
         codexHomeOverride = codexHome
         geminiRootOverride = geminiRoot
     }
@@ -213,9 +215,8 @@ public actor ConversationManager {
 
     // MARK: - Claude Scanner
 
-    private func scanClaudeSessions() -> [ConversationSession] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let historyURL = home.appendingPathComponent(".claude/history.jsonl")
+    func scanClaudeSessions() -> [ConversationSession] {
+        let historyURL = claudeHome.appendingPathComponent("history.jsonl")
         var historyMap: [String: (prompt: String, project: String, createdAt: Date, updatedAt: Date)] = [:]
 
         if let historyData = try? Data(contentsOf: historyURL) {
@@ -242,7 +243,7 @@ public actor ConversationManager {
             }
         }
 
-        let projectsURL = home.appendingPathComponent(".claude/projects")
+        let projectsURL = claudeHome.appendingPathComponent("projects")
         guard let pEntries = try? FileManager.default.contentsOfDirectory(at: projectsURL, includingPropertiesForKeys: [.isDirectoryKey]) else {
             return []
         }
@@ -289,8 +290,9 @@ public actor ConversationManager {
                 var prompt = hInfo?.prompt ?? ""
                 let projPath = hInfo?.project ?? decodedProject
                 let createdAt = hInfo?.createdAt ?? mainMtime
-                // Use true conversation timestamp from history.jsonl if available; never corrupted by Finder opening!
-                let updatedAt = hInfo?.updatedAt ?? latestFileMtime
+                // Times written by Claude Code itself, never corrupted by Finder opening. history.jsonl only has prompts
+                // typed in the terminal, so the log's own last time decides whether the session is really old.
+                let updatedAt = [hInfo?.updatedAt, lastClaudeTimestamp(in: file)].compactMap { $0 }.max() ?? latestFileMtime
 
                 // If prompt is empty, read the first user prompt from the file
                 if prompt.isEmpty {
@@ -334,23 +336,21 @@ public actor ConversationManager {
         return dirName
     }
 
+    private func lastClaudeTimestamp(in url: URL) -> Date? {
+        // The second, larger read is for sessions that end in one very long line.
+        for maxBytes in [64 * 1024, 4 * 1024 * 1024] {
+            for line in readTrailingLines(url: url, maxBytes: maxBytes).reversed() {
+                if let obj = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let d = Parse.date(obj["timestamp"]) { return d }
+            }
+        }
+        return nil
+    }
+
     private func extractFirstClaudePrompt(from url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        let chunk = handle.readData(ofLength: 32768)
-        let marker = Data(#""type":"user""#.utf8)
-        guard let r = chunk.range(of: marker) else { return nil }
-        let slice = chunk[r.upperBound...]
-        let contentMarker = Data(#""content":""#.utf8)
-        guard let cr = slice.range(of: contentMarker) else { return nil }
-        let start = cr.upperBound
-        var end = start
-        while end < slice.endIndex && slice[end] != UInt8(ascii: "\"") {
-            end = slice.index(after: end)
-        }
-        guard end > start else { return nil }
-        let raw = String(decoding: slice[start..<end], as: UTF8.self)
-        return raw.replacingOccurrences(of: "\\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lines = handle.readData(ofLength: 256 * 1024).split(separator: UInt8(ascii: "\n")).map { Data($0) }
+        return parseClaudeMessages(lines: lines).first { $0.role == "User" }.flatMap { Self.cleanPrompt($0.text) }
     }
 
     // MARK: - Codex Scanner
@@ -622,8 +622,7 @@ public actor ConversationManager {
     }
 
     private func isTrashable(_ path: String) -> Bool {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let roots = [home.appendingPathComponent(".claude"), geminiRootURL(), codexHomeURL()]
+        let roots = [claudeHome, geminiRootURL(), codexHomeURL()]
             .map { $0.resolvingSymlinksInPath().standardizedFileURL.path + "/" }
         let url = URL(fileURLWithPath: path)
         if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true { return false }

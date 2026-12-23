@@ -724,7 +724,12 @@ public struct ConversationManagerView: View {
             Task {
                 let (freed, count) = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
                 await loadData()
-                showToast("清理完成！共 \(count) 筆對話移至垃圾桶，釋放 \(formatBytesBrief(freed))")
+                if count < candidates.count {
+                    alertMessage = "已移動 \(count) 筆，另有 \(candidates.count - count) 筆無法移至垃圾桶，仍保留在清單中。"
+                    showAlert = true
+                } else {
+                    showToast("清理完成！共 \(count) 筆對話移至垃圾桶，釋放 \(formatBytesBrief(freed))")
+                }
             }
         }
     }
