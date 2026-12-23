@@ -110,6 +110,66 @@ final class ConversationCleanupTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: link.path))
     }
 
+    func testTrashedConversationCanBePutBackWithoutOverwriting() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("undo-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let convs = root.appendingPathComponent("antigravity/conversations")
+        let brain = root.appendingPathComponent("antigravity/brain/demo-undo")
+        try fm.createDirectory(at: convs, withIntermediateDirectories: true)
+        try fm.createDirectory(at: brain, withIntermediateDirectories: true)
+        let db = convs.appendingPathComponent("demo-undo.db"), wal = convs.appendingPathComponent("demo-undo.db-wal")
+        try Data("12345".utf8).write(to: db)
+        try Data("678".utf8).write(to: wal)
+        try Data("90".utf8).write(to: brain.appendingPathComponent("note.txt"))
+        let session = ConversationSession(
+            id: "demo-undo", provider: .antigravity, projectName: "demo", projectPath: "", prompt: "p",
+            createdAt: Date(), updatedAt: Date(), totalSizeBytes: 10, mainFilePath: db.path, subagentDirPath: brain.path
+        )
+        let manager = ConversationManager(geminiRoot: root)
+
+        let first = await manager.batchMoveToTrash(sessions: [session])
+        XCTAssertEqual(first.count, 1)
+        XCTAssertGreaterThanOrEqual(first.freedBytes, 10)
+        XCTAssertFalse(fm.fileExists(atPath: db.path) || fm.fileExists(atPath: wal.path) || fm.fileExists(atPath: brain.path))
+        let failures = await manager.restore(first.moves)
+        XCTAssertEqual(failures, 0)
+        XCTAssertEqual(try String(contentsOf: db, encoding: .utf8), "12345")
+        XCTAssertEqual(try String(contentsOf: wal, encoding: .utf8), "678")
+        XCTAssertTrue(fm.fileExists(atPath: brain.appendingPathComponent("note.txt").path))
+
+        // A file written since then wins over the trashed one.
+        let second = try await manager.moveToTrash(session: session)
+        defer { for move in second.moves { try? fm.removeItem(at: move.trashed) } }
+        try Data("new".utf8).write(to: db)
+        let blocked = await manager.restore(second.moves)
+        XCTAssertEqual(blocked, 1)
+        XCTAssertEqual(try String(contentsOf: db, encoding: .utf8), "new")
+    }
+
+    func testConversationStaysWholeWhenOnePartCannotBeTrashed() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("partial-" + UUID().uuidString)
+        let main = root.appendingPathComponent("sessions/a.jsonl"), locked = root.appendingPathComponent("locked")
+        let sub = locked.appendingPathComponent("sub")
+        try fm.createDirectory(at: main.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: sub, withIntermediateDirectories: true)
+        try "data".write(to: main, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? fm.removeItem(at: root)
+        }
+        let session = ConversationSession(
+            id: "a", provider: .codex, projectName: "demo", projectPath: "", prompt: "p",
+            createdAt: Date(), updatedAt: Date(), totalSizeBytes: 4, mainFilePath: main.path, subagentDirPath: sub.path
+        )
+        let result = await ConversationManager(codexHome: root).batchMoveToTrash(sessions: [session])
+        XCTAssertEqual(result.count, 0)
+        XCTAssertTrue(result.moves.isEmpty)
+        XCTAssertTrue(fm.fileExists(atPath: main.path), "the conversation itself must not disappear when its subfolder stays")
+    }
+
     func testAntigravityScannerFindsStandardSessionsAndSkipsBackups() async throws {
         let fm = FileManager.default
         let geminiRoot = fm.temporaryDirectory.appendingPathComponent("gemini-" + UUID().uuidString)

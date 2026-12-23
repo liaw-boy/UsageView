@@ -19,7 +19,7 @@ public struct ConversationManagerView: View {
     @State private var isCleaningOld = false
     @State private var alertMessage: String? = nil
     @State private var showAlert = false
-    @State private var freedToastText: String? = nil
+    @State private var toast: Toast?
 
     enum ProviderFilter: Hashable {
         case all, claude, codex, antigravity
@@ -78,23 +78,7 @@ public struct ConversationManagerView: View {
         } message: {
             Text(alertMessage ?? "")
         }
-        .overlay(alignment: .bottom) {
-            if let toast = freedToastText {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Theme.positive)
-                    Text(toast)
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Theme.ink)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Theme.cardBackground, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.cardHoverBorder, lineWidth: 1))
-                .padding(.bottom, 16)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
+        .toast($toast)
     }
 
     // MARK: - Header
@@ -660,7 +644,7 @@ public struct ConversationManagerView: View {
             Task {
                 do {
                     try await ConversationManager.shared.exportToMarkdown(session: session, targetURL: url)
-                    showToast("已成功匯出至 \(url.lastPathComponent)")
+                    toast = Toast(text: "已匯出至 \(url.lastPathComponent)")
                 } catch {
                     alertMessage = "匯出失敗：\(error.localizedDescription)"
                     showAlert = true
@@ -672,29 +656,42 @@ public struct ConversationManagerView: View {
     private func trashSession(_ session: ConversationSession) {
         Task {
             do {
-                let freed = try await ConversationManager.shared.moveToTrash(session: session)
-                let freedStr = formatBytesBrief(freed)
-                await MainActor.run {
-                    self.sessions.removeAll { $0.id == session.id }
-                    switch session.provider {
-                    case .claude:
-                        self.stats.claudeBytes = max(0, self.stats.claudeBytes - freed)
-                        self.stats.claudeCount = max(0, self.stats.claudeCount - 1)
-                    case .codex:
-                        self.stats.codexBytes = max(0, self.stats.codexBytes - freed)
-                        self.stats.codexCount = max(0, self.stats.codexCount - 1)
-                    case .antigravity:
-                        self.stats.antigravityBytes = max(0, self.stats.antigravityBytes - freed)
-                        self.stats.antigravityCount = max(0, self.stats.antigravityCount - 1)
-                    case .opencode:
-                        break // OpenCode sessions live in its database; the cleaner never lists them.
-                    }
-                    self.stats.totalBytes = self.stats.claudeBytes + self.stats.antigravityBytes + self.stats.codexBytes
-                    showToast("已移至垃圾桶，釋放 \(freedStr)")
+                let result = try await ConversationManager.shared.moveToTrash(session: session)
+                let freed = result.freedBytes
+                sessions.removeAll { $0.id == session.id }
+                switch session.provider {
+                case .claude:
+                    stats.claudeBytes = max(0, stats.claudeBytes - freed)
+                    stats.claudeCount = max(0, stats.claudeCount - 1)
+                case .codex:
+                    stats.codexBytes = max(0, stats.codexBytes - freed)
+                    stats.codexCount = max(0, stats.codexCount - 1)
+                case .antigravity:
+                    stats.antigravityBytes = max(0, stats.antigravityBytes - freed)
+                    stats.antigravityCount = max(0, stats.antigravityCount - 1)
+                case .opencode:
+                    break // OpenCode sessions live in its database; the cleaner never lists them.
                 }
+                stats.totalBytes = stats.claudeBytes + stats.antigravityBytes + stats.codexBytes
+                offerUndo(result, "已移至垃圾桶")
             } catch {
                 alertMessage = "移至垃圾桶失敗：\(error.localizedDescription)"
                 showAlert = true
+            }
+        }
+    }
+
+    private func offerUndo(_ result: ConversationManager.TrashResult, _ text: String) {
+        toast = Toast(text: "\(text)（\(formatBytesBrief(result.freedBytes))）") {
+            Task {
+                let failures = await ConversationManager.shared.restore(result.moves)
+                await loadData()
+                if failures == 0 {
+                    toast = Toast(text: "已放回原處")
+                } else {
+                    alertMessage = "有 \(failures) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。"
+                    showAlert = true
+                }
             }
         }
     }
@@ -721,26 +718,13 @@ public struct ConversationManagerView: View {
 
         if alert.runModal() == .alertFirstButtonReturn {
             Task {
-                let (freed, count) = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
+                let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
                 await loadData()
-                if count < candidates.count {
-                    alertMessage = "已移動 \(count) 筆，另有 \(candidates.count - count) 筆無法移至垃圾桶，仍保留在清單中。"
+                if result.count > 0 { offerUndo(result, "已將 \(result.count) 筆對話移至垃圾桶") }
+                if result.count < candidates.count {
+                    alertMessage = "另有 \(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。"
                     showAlert = true
-                } else {
-                    showToast("清理完成！共 \(count) 筆對話移至垃圾桶，釋放 \(formatBytesBrief(freed))")
                 }
-            }
-        }
-    }
-
-    private func showToast(_ text: String) {
-        withAnimation(Motion.allow(.easeInOut(duration: 0.2))) {
-            freedToastText = text
-        }
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2.5))
-            withAnimation(Motion.allow(.easeInOut(duration: 0.25))) {
-                freedToastText = nil
             }
         }
     }

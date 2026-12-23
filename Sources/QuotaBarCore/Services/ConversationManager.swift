@@ -568,57 +568,58 @@ public actor ConversationManager {
 
     // MARK: - Safe Delete / Trash Action
 
-    /// Safely moves the session's files to macOS Trash (垃圾桶). Returns the freed byte count.
-    /// This is 100% reversible by the user in Finder Trash!
-    public func moveToTrash(session: ConversationSession) throws -> Int64 {
-        var freed: Int64 = 0
-        let fm = FileManager.default
+    /// What one trash action moved, so it can be undone.
+    public struct TrashResult: Sendable {
+        public struct Move: Sendable {
+            let original: URL
+            let trashed: URL
+        }
 
+        public var freedBytes: Int64 = 0
+        public var count = 0
+        public var moves: [Move] = []
+    }
+
+    /// Moves every file of the session to the macOS Trash, or none of them: when one can't be moved, the others go back.
+    public func moveToTrash(session: ConversationSession) throws -> TrashResult {
         // Only ever touch files inside the CLIs' own data folders, never symlinks.
-        let paths = [session.mainFilePath] + (session.subagentDirPath.map { [$0] } ?? [])
+        var paths = [session.mainFilePath] + (session.subagentDirPath.map { [$0] } ?? [])
         for path in paths where !isTrashable(path) {
             throw CocoaError(.fileWriteNoPermission)
         }
+        if session.provider == .antigravity { paths += ["-wal", "-shm"].map { session.mainFilePath + $0 } }
 
-        // 1. Main file
-        let mainURL = URL(fileURLWithPath: session.mainFilePath)
-        if fm.fileExists(atPath: mainURL.path) {
-            let size = (try? mainURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            try fm.trashItem(at: mainURL, resultingItemURL: nil)
-            freed += Int64(size)
-        }
-
-        // 2. Subagent / Brain directory
-        if let sub = session.subagentDirPath {
-            let subURL = URL(fileURLWithPath: sub)
-            if fm.fileExists(atPath: subURL.path) {
-                // Compute size before trashing
-                var sSize: Int64 = 0
-                if let enumerator = fm.enumerator(at: subURL, includingPropertiesForKeys: [.fileSizeKey]) {
-                    for case let f as URL in enumerator {
-                        let sz = (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                        sSize += Int64(sz)
-                    }
-                }
-                try fm.trashItem(at: subURL, resultingItemURL: nil)
-                freed += sSize
+        var result = TrashResult(count: 1)
+        do {
+            for path in paths where FileManager.default.fileExists(atPath: path) {
+                let url = URL(fileURLWithPath: path)
+                let size = Self.size(of: url)
+                var trashed: NSURL?
+                try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
+                if let trashed { result.moves.append(.init(original: url, trashed: trashed as URL)) }
+                result.freedBytes += size
             }
+        } catch {
+            restore(result.moves)
+            throw error
         }
+        return result
+    }
 
-        // 3. Antigravity WAL/SHM files
-        if session.provider == .antigravity {
-            for suffix in ["-wal", "-shm"] {
-                let sideURL = URL(fileURLWithPath: session.mainFilePath + suffix)
-                if fm.fileExists(atPath: sideURL.path) {
-                    let size = (try? sideURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                    if (try? fm.trashItem(at: sideURL, resultingItemURL: nil)) != nil {
-                        freed += Int64(size)
-                    }
-                }
-            }
+    /// Puts trashed files back where they were and returns how many could not be. Never overwrites a newer file.
+    @discardableResult
+    public func restore(_ moves: [TrashResult.Move]) -> Int {
+        moves.filter { (try? FileManager.default.moveItem(at: $0.trashed, to: $0.original)) == nil }.count
+    }
+
+    /// Bytes of a file, or of everything inside a folder.
+    private static func size(of url: URL) -> Int64 {
+        var total = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        let inside = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
+        while let file = inside?.nextObject() as? URL {
+            total += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
-
-        return freed
+        return total
     }
 
     private func isTrashable(_ path: String) -> Bool {
@@ -630,16 +631,16 @@ public actor ConversationManager {
         return roots.contains { resolved.hasPrefix($0) }
     }
 
-    public func batchMoveToTrash(sessions: [ConversationSession]) -> (freedBytes: Int64, count: Int) {
-        var totalFreed: Int64 = 0
-        var count = 0
-        for s in sessions {
-            if let freed = try? moveToTrash(session: s) {
-                totalFreed += freed
-                count += 1
-            }
+    /// Sessions that can't be moved are skipped; `count` says how many were.
+    public func batchMoveToTrash(sessions: [ConversationSession]) -> TrashResult {
+        var total = TrashResult()
+        for session in sessions {
+            guard let one = try? moveToTrash(session: session) else { continue }
+            total.freedBytes += one.freedBytes
+            total.count += 1
+            total.moves += one.moves
         }
-        return (totalFreed, count)
+        return total
     }
 
     // MARK: - Preview Messages (Latest / Trailing First)
