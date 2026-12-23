@@ -68,6 +68,13 @@ final class UsageStatisticsTests: XCTestCase {
         XCTAssertEqual(s.hourlyGrids(asOf: now.addingTimeInterval(8 * 86_400), calendar: cal).tokens.reduce(0, +), 0)
     }
 
+    func testHourlyGridsWorkWithANonGregorianSystemCalendar() throws {
+        let s = try XCTUnwrap(LocalUsageScanner.summarize([record(0)], provider: .claude, now: now, calendar: cal))
+        var roc = Calendar(identifier: .republicOfChina)
+        roc.timeZone = cal.timeZone
+        XCTAssertEqual(s.hourlyGrids(asOf: now, calendar: roc).tokens[6 * 24 + 15], 100)
+    }
+
     func testOldCachedSummaryWithoutNewFieldsStillDecodes() throws {
         let json = #"{"todayCostUSD":1,"todayTokens":2,"monthCostUSD":3,"monthTokens":4}"#
         let s = try JSONDecoder().decode(LocalSpendSummary.self, from: Data(json.utf8))

@@ -254,7 +254,6 @@ public struct LocalSpendSummary: Codable, Sendable, Equatable {
     public func hourlyGrids(asOf now: Date = Date(), calendar cal: Calendar = .current) -> (tokens: [Int], requests: [Int]) {
         let empty = [Int](repeating: 0, count: 168)
         let f = DateFormatter()
-        f.calendar = cal
         f.timeZone = cal.timeZone
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
