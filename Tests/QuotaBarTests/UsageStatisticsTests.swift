@@ -175,6 +175,14 @@ final class UsageStatisticsTests: XCTestCase {
         XCTAssertEqual(i.projectedMonthUSD, 0)
     }
 
+    func testInsightsReadGregorianDaysUnderAnotherSystemCalendar() {
+        var roc = Calendar(identifier: .republicOfChina)
+        roc.timeZone = cal.timeZone
+        let i = UsageInsights.compute(daily: [day(0, cost: 2), day(1, cost: 3)], now: now, calendar: roc)
+        XCTAssertEqual(i.streakDays, 2)
+        XCTAssertEqual(i.monthToDateUSD, 5, accuracy: 0.001)
+    }
+
     // MARK: - Quota history
 
     private func snap(_ used: Double, reset: Date?, weekly: Double? = nil) -> ProviderSnapshot {

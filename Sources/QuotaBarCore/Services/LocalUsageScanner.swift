@@ -148,6 +148,7 @@ public actor LocalUsageScanner {
         var modelAcc: [String: ModelAcc] = [:]
         var dailyAcc: [String: (tok: Int, cost: Double)] = [:]
         let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: "en_US_POSIX") // Gregorian years, whatever calendar the system uses
         dateFormatter.dateFormat = "yyyy-MM-dd"
         dateFormatter.timeZone = cal.timeZone
         var hourly = [Int](repeating: 0, count: 7 * 24)

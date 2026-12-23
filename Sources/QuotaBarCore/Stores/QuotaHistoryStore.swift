@@ -125,7 +125,6 @@ public struct UsageInsights: Sendable, Equatable {
 
     public static func compute(daily: [DailyUsageItem], now: Date = Date(), calendar cal: Calendar = .current) -> UsageInsights {
         let f = DateFormatter()
-        f.calendar = cal
         f.timeZone = cal.timeZone
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
