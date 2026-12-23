@@ -188,22 +188,26 @@ struct DualRingGauge: View {
     @Environment(\.gaugeReveal) private var reveal
     @State private var refills = 0
 
-    private var sessionUsed: Double {
+    /// nil when there is no such window, so a missing value is never drawn as 0% used (100% left).
+    private var sessionUsed: Double? {
         if provider == .antigravity,
            let gemini = lines.first(where: { $0.kind == .session && $0.pool == "gemini" }) {
             return gemini.usedPercent
         }
-        return lines.filter { $0.kind == .session }.map(\.usedPercent).max() ?? 0
+        return lines.filter { $0.kind == .session }.map(\.usedPercent).max()
     }
 
-    private var weeklyUsed: Double {
+    private var weeklyUsed: Double? {
         if provider == .antigravity,
            let gemini = lines.first(where: { $0.id == "gemini-weekly" })
                ?? lines.first(where: { $0.kind == .weekly && $0.pool == "gemini" }) {
             return gemini.usedPercent
         }
-        return lines.filter { $0.kind == .weekly }.map(\.usedPercent).max() ?? 0
+        return lines.filter { $0.kind == .weekly }.map(\.usedPercent).max()
     }
+
+    /// The number in the middle.
+    private var headlineUsed: Double? { sessionUsed ?? weeklyUsed }
 
     private var innerInset: CGFloat {
         size < 24 ? (lineWidth + 1.2) : (lineWidth + 2.5)
@@ -225,14 +229,16 @@ struct DualRingGauge: View {
 
             if size >= 44 {
                 VStack(spacing: 0) {
-                    Text(Theme.formattedPercent(sessionUsed, showRemaining: showRemaining))
+                    Text(headlineUsed.map { Theme.formattedPercent($0, showRemaining: showRemaining) } ?? "—")
                         .font(.system(size: size * 0.22, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .monospacedDigit()
-                        .rolling(showRemaining ? 100 - sessionUsed : sessionUsed)
-                    Text(showRemaining ? "剩餘" : "已用")
-                        .font(.system(size: size * 0.13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .rolling(headlineUsed.map { showRemaining ? 100 - $0 : $0 } ?? 0)
+                    if headlineUsed != nil {
+                        Text(showRemaining ? "剩餘" : "已用")
+                            .font(.system(size: size * 0.13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.65))
+                    }
                 }
             }
         }
@@ -243,7 +249,7 @@ struct DualRingGauge: View {
                 .scaleEffect(1 + 0.05 * glow)
         } animation: { _ in .easeInOut(duration: 0.45) }
         .onChange(of: sessionUsed) { old, new in
-            if size >= 44, old - new >= 15, !Motion.isReduced { refills += 1 }
+            if size >= 44, let old, let new, old - new >= 15, !Motion.isReduced { refills += 1 }
         }
         .animation(Motion.value, value: sessionUsed)
         .animation(Motion.value, value: weeklyUsed)
@@ -254,14 +260,15 @@ struct DualRingGauge: View {
         lines.contains { $0.pool == "gemini" } && lines.contains { $0.pool == "3p" }
     }
 
-    private func displayedFraction(used: Double, minFloor: Double) -> Double {
+    private func displayedFraction(used: Double?, minFloor: Double) -> Double {
+        guard let used else { return 0 }
         let value = showRemaining ? max(0, 100 - used) : used
         return min(max(value / 100, minFloor), 1) * reveal
     }
 
     @ViewBuilder
-    private func singleRing(used: Double, inset: CGFloat) -> some View {
-        let color = Theme.ringColor(for: provider, usedPercent: used)
+    private func singleRing(used: Double?, inset: CGFloat) -> some View {
+        let color = Theme.ringColor(for: provider, usedPercent: used ?? 0)
         let progress = displayedFraction(used: used, minFloor: 0.005)
         ZStack {
             Circle()
@@ -277,10 +284,10 @@ struct DualRingGauge: View {
 
     @ViewBuilder
     private func splitRing(kind: WindowKind, inset: CGFloat) -> some View {
-        let geminiUsed = lines.first { $0.kind == kind && $0.pool == "gemini" }?.usedPercent ?? 0
-        let thirdPartyUsed = lines.first { $0.kind == kind && $0.pool == "3p" }?.usedPercent ?? 0
-        let c1 = Theme.ringColor(for: .antigravity, usedPercent: geminiUsed, secondaryPool: false)
-        let c2 = Theme.ringColor(for: .antigravity, usedPercent: thirdPartyUsed, secondaryPool: true)
+        let geminiUsed = lines.first { $0.kind == kind && $0.pool == "gemini" }?.usedPercent
+        let thirdPartyUsed = lines.first { $0.kind == kind && $0.pool == "3p" }?.usedPercent
+        let c1 = Theme.ringColor(for: .antigravity, usedPercent: geminiUsed ?? 0, secondaryPool: false)
+        let c2 = Theme.ringColor(for: .antigravity, usedPercent: thirdPartyUsed ?? 0, secondaryPool: true)
 
         ZStack {
             Circle()

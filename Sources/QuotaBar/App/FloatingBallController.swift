@@ -635,7 +635,8 @@ private struct FloatingBallView: View {
                     .overlay {
                         VStack(spacing: 0.5) {
                             ProviderLogoView(provider: id, size: 11, tinted: true)
-                            Text(Theme.formattedPercent(snap.sessionPercent ?? 0, showRemaining: settings.showRemaining))
+                            Text((snap.sessionPercent ?? snap.weeklyPercent)
+                                .map { Theme.formattedPercent($0, showRemaining: settings.showRemaining) } ?? "—")
                                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(.white)

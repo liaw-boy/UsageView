@@ -142,7 +142,8 @@ struct DashboardView: View {
         let secs = max(0, Int(Date().timeIntervalSince(date)))
         if secs < 30 { return "剛剛更新 · \(syncInterval)" }
         if secs < 3600 { return "更新於 \(secs / 60) 分鐘前 · \(syncInterval)" }
-        return "更新於 \(secs / 3600) 小時前 · 點擊右上立即重試"
+        let age = secs < 48 * 3600 ? "\(secs / 3600) 小時" : "\(secs / 86400) 天"
+        return "更新於 \(age)前 · 點擊右上立即重試"
     }
 
     // MARK: - Cards Content (Always shows all enabled panel providers)
@@ -451,13 +452,13 @@ struct ProviderCardView: View {
                         Text(error)
                             .font(.system(size: 11))
                             .foregroundStyle(.orange)
-                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else if provider == .opencode, state.snapshot != nil {
                         Text("本機花費統計 · 未設定額度上限")
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.55))
                     } else {
-                        Text(state.isRefreshing ? "讀取中…" : "No data")
+                        Text(state.isRefreshing ? "讀取中…" : "尚無資料，請按右上角重新整理")
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.55))
                     }
@@ -479,7 +480,6 @@ struct ProviderCardView: View {
                     Text(message)
                         .font(.system(size: 10.5))
                         .foregroundStyle(.orange)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     if state.isRateLimited {
                         Text("手動重新整理可能讓限流更久，請耐心等候")
