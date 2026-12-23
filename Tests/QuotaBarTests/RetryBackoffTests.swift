@@ -330,6 +330,15 @@ final class ClaudeStatusLineLimitsTests: XCTestCase {
         XCTAssertTrue(store.shouldFetch(.claude, state: stale, manual: false, now: Date()))
     }
 
+    /// Correcting a Mac clock that ran ahead leaves "future" times behind; waiting for them would freeze the card.
+    @MainActor
+    func testClockSetBackDoesNotStopAutomaticRefresh() async {
+        let store = makeStore(Attempts(), error: .timeout)
+        var state = ProviderState()
+        state.snapshot = ProviderSnapshot(provider: .claude, lines: [], fetchedAt: Date().addingTimeInterval(86_400))
+        XCTAssertTrue(store.shouldFetch(.claude, state: state, manual: false, now: Date()))
+    }
+
     func testStaleStatusLineWindowsAreIgnored() {
         let now = Date()
         func line(_ used: Double, resetIn: TimeInterval?) -> MetricLine {

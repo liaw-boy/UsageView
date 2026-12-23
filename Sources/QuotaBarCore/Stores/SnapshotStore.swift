@@ -228,7 +228,8 @@ public final class SnapshotStore: ObservableObject {
         if id == .claude, let written = claudeLimitsWrittenAt, now.timeIntervalSince(written) < requiredAge {
             requiredAge = max(requiredAge, Self.claudeAPIIntervalWithStatusLine)
         }
-        return now.timeIntervalSince(lastAPI) >= requiredAge
+        let age = now.timeIntervalSince(lastAPI)
+        return age >= requiredAge || age < -60 // a time in the future: the clock was set back since
     }
 
     /// Refreshes the providers that are due under the rules in `shouldFetch`.
@@ -237,7 +238,7 @@ public final class SnapshotStore: ObservableObject {
         if !manual, !isOnline { return }
         let now = Date()
         if manual {
-            if let last = lastManualRefresh, now.timeIntervalSince(last) < Self.manualThrottle { return }
+            if let last = lastManualRefresh, abs(now.timeIntervalSince(last)) < Self.manualThrottle { return }
             lastManualRefresh = now
         }
 
