@@ -14,11 +14,9 @@ public struct ConversationManagerView: View {
     @State private var selectedProvider: ProviderFilter = .all
     @State private var sortOption: SortOption = .sizeDesc
     @State private var previewSession: ConversationSession? = nil
-    @State private var previewMessages: [ConversationMessage] = []
+    @State private var previewMessages: [ConversationMessage]? // nil while reading
     @State private var previewNewestFirst = true
-    @State private var isCleaningOld = false
-    @State private var alertMessage: String? = nil
-    @State private var showAlert = false
+    @State private var alert: (title: String, body: String)?
     @State private var toast: Toast?
 
     enum ProviderFilter: Hashable {
@@ -73,10 +71,10 @@ public struct ConversationManagerView: View {
         .task {
             await loadData()
         }
-        .alert("空間清理通知", isPresented: $showAlert) {
-            Button("確定", role: .cancel) {}
+        .alert(alert?.title ?? "", isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })) {
+            Button("好", role: .cancel) {}
         } message: {
-            Text(alertMessage ?? "")
+            Text(alert?.body ?? "")
         }
         .toast($toast)
     }
@@ -121,18 +119,25 @@ public struct ConversationManagerView: View {
 
     private var refreshButton: some View {
         Button {
-            isLoading = true
             Task { await loadData() }
         } label: {
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(Theme.ink.opacity(0.85))
-                .frame(width: 25, height: 25)
-                .background(Theme.cardBackground, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.cardBorder, lineWidth: 1))
+            ZStack {
+                if isLoading {
+                    ProgressView().controlSize(.small).scaleEffect(0.8)
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(Theme.ink.opacity(0.85))
+                }
+            }
+            .frame(width: 25, height: 25)
+            .background(Theme.cardBackground, in: Circle())
+            .overlay(Circle().strokeBorder(Theme.cardBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .disabled(isLoading)
         .help("重新掃描對話紀錄與磁碟空間")
+        .accessibilityLabel(isLoading ? "掃描中" : "重新掃描對話")
     }
 
     // MARK: - Storage Overview Card
@@ -203,7 +208,7 @@ public struct ConversationManagerView: View {
             Divider().overlay(Theme.ink.opacity(0.08))
 
             HStack {
-                Text("刪除的對話移至 macOS 垃圾桶，可復原。")
+                Text("刪除的對話會移至垃圾桶，清空後才釋放空間。")
                     .font(.system(size: 9.5))
                     .foregroundStyle(Theme.ink.opacity(0.6))
                     .lineLimit(1)
@@ -214,7 +219,7 @@ public struct ConversationManagerView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "trash")
                             .font(.system(size: 10))
-                        Text("釋放空間")
+                        Text("清理舊對話…")
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(Theme.positive)
@@ -224,7 +229,7 @@ public struct ConversationManagerView: View {
                     .overlay(Capsule().strokeBorder(Theme.positive.opacity(0.35), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
-                .help("將超過 \(settings.cleanupMinAgeDays) 天且大於 \(settings.cleanupMinSizeMB)MB 的舊對話移至垃圾桶釋放空間")
+                .help("將超過 \(settings.cleanupMinAgeDays) 天且大於 \(settings.cleanupMinSizeMB) MB 的對話移至垃圾桶")
 
                 Menu {
                     Picker("超過天數", selection: $settings.cleanupMinAgeDays) {
@@ -241,7 +246,8 @@ public struct ConversationManagerView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .help("調整一鍵清理的條件")
+                .help("調整清理條件")
+                .accessibilityLabel("調整清理條件")
             }
         }
         .padding(.horizontal, 11)
@@ -272,6 +278,8 @@ public struct ConversationManagerView: View {
                                 .foregroundStyle(Theme.ink.opacity(0.6))
                         }
                         .buttonStyle(.plain)
+                        .help("清除搜尋")
+                        .accessibilityLabel("清除搜尋")
                     }
                 }
                 .padding(.horizontal, 8)
@@ -310,6 +318,7 @@ public struct ConversationManagerView: View {
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
+                .accessibilityLabel("排序：\(sortOption.rawValue)")
             }
 
             HStack(spacing: 4) {
@@ -334,6 +343,7 @@ public struct ConversationManagerView: View {
                 .background(selectedProvider == filter ? Theme.ink.opacity(0.14) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selectedProvider == filter ? .isSelected : [])
     }
 
     // MARK: - Conversation List
@@ -371,9 +381,14 @@ public struct ConversationManagerView: View {
         return list
     }
 
+    private var emptyText: String {
+        let kind = selectedProvider == .all ? "" : " \(selectedProvider.title) "
+        return searchText.isEmpty ? "目前沒有\(kind)對話紀錄" : "找不到符合「\(searchText)」的\(kind)對話"
+    }
+
     private var conversationList: some View {
         ScrollView(.vertical, showsIndicators: true) {
-            if isLoading {
+            if isLoading && sessions.isEmpty {
                 VStack(spacing: 8) {
                     ProgressView()
                         .scaleEffect(0.85)
@@ -388,7 +403,7 @@ public struct ConversationManagerView: View {
                     Image(systemName: "tray")
                         .font(.system(size: 20))
                         .foregroundStyle(Theme.ink.opacity(0.6))
-                    Text(searchText.isEmpty ? "目前無對話紀錄" : "找不到符合「\(searchText)」的對話")
+                    Text(emptyText)
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.ink.opacity(0.65))
                 }
@@ -415,7 +430,7 @@ public struct ConversationManagerView: View {
         }
     }
 
-    /// Single-line row for the wide main window: actions are icon-only and appear on hover.
+    /// Single-line row for the wide main window: actions are icon-only, quiet until the pointer is on the row.
     private func embeddedRow(_ session: ConversationSession, hovering: Bool) -> some View {
         let brand = Theme.accent(session.provider)
         return HStack(spacing: 12) {
@@ -443,14 +458,13 @@ public struct ConversationManagerView: View {
             Spacer(minLength: 8)
 
             HStack(spacing: 4) {
-                iconAction("eye.fill", help: "預覽對話內容") { openPreview(session) }
-                iconAction("folder.fill", help: "在 Finder 中顯示") { revealInFinder(session) }
-                iconAction("square.and.arrow.up", help: "匯出為 Markdown") { exportMarkdown(session) }
-                iconAction("trash.fill", help: "移至垃圾桶，可安全復原", tint: Theme.critical) {
+                iconAction("eye.fill", hovering, help: "預覽對話內容") { openPreview(session) }
+                iconAction("folder.fill", hovering, help: "在 Finder 中顯示") { revealInFinder(session) }
+                iconAction("square.and.arrow.up", hovering, help: "匯出為 Markdown") { exportMarkdown(session) }
+                iconAction("trash.fill", hovering, help: "移至垃圾桶，可以復原", tint: Theme.critical) {
                     trashSession(session)
                 }
             }
-            .opacity(hovering ? 1 : 0)
 
             sizeBadge(session.totalSizeBytes, label: session.formattedSize)
                 .frame(minWidth: 64, alignment: .trailing)
@@ -468,16 +482,18 @@ public struct ConversationManagerView: View {
         .animation(Motion.allow(.easeInOut(duration: 0.2)), value: hovering)
     }
 
-    private func iconAction(_ symbol: String, help: String, tint: Color = Theme.ink, action: @escaping () -> Void) -> some View {
+    private func iconAction(_ symbol: String, _ hovering: Bool, help: String, tint: Color = Theme.ink, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(tint)
+                .foregroundStyle(hovering ? tint : Theme.ink.opacity(0.6))
                 .frame(width: 26, height: 26)
-                .background(tint.opacity(0.10), in: Circle())
+                .background(tint.opacity(hovering ? 0.10 : 0), in: Circle())
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .help(help)
+        .accessibilityLabel(help)
     }
 
     private func popoverRow(_ session: ConversationSession) -> some View {
@@ -581,7 +597,7 @@ public struct ConversationManagerView: View {
                     .overlay(Capsule().strokeBorder(Theme.critical.opacity(0.35), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
-                .help("移至 macOS 垃圾桶，可安全復原")
+                .help("移至垃圾桶，可以復原")
             }
         }
         .padding(.horizontal, 10.5)
@@ -609,6 +625,7 @@ public struct ConversationManagerView: View {
 
     /// Leaves the current list up while scanning: this also runs each time the window is opened again.
     private func loadData() async {
+        isLoading = true
         let (s, st) = await ConversationManager.shared.scanAll()
         await MainActor.run {
             self.sessions = s
@@ -619,13 +636,12 @@ public struct ConversationManagerView: View {
 
     private func openPreview(_ session: ConversationSession) {
         previewSession = session
-        previewMessages = []
+        previewMessages = nil
         previewNewestFirst = true
         Task {
-            let msgs = await ConversationManager.shared.loadPreviewMessages(session: session, limit: 40)
-            await MainActor.run {
-                self.previewMessages = msgs
-            }
+            let messages = await ConversationManager.shared.loadPreviewMessages(session: session, limit: 40)
+            // The user may have moved on to another conversation by now.
+            if previewSession?.id == session.id { previewMessages = messages }
         }
     }
 
@@ -646,8 +662,7 @@ public struct ConversationManagerView: View {
                     try await ConversationManager.shared.exportToMarkdown(session: session, targetURL: url)
                     toast = Toast(text: "已匯出至 \(url.lastPathComponent)")
                 } catch {
-                    alertMessage = "匯出失敗：\(error.localizedDescription)"
-                    showAlert = true
+                    alert = ("無法匯出", error.localizedDescription)
                 }
             }
         }
@@ -675,8 +690,7 @@ public struct ConversationManagerView: View {
                 stats.totalBytes = stats.claudeBytes + stats.antigravityBytes + stats.codexBytes
                 offerUndo(result, "已移至垃圾桶")
             } catch {
-                alertMessage = "移至垃圾桶失敗：\(error.localizedDescription)"
-                showAlert = true
+                alert = ("無法移至垃圾桶", error.localizedDescription)
             }
         }
     }
@@ -689,8 +703,7 @@ public struct ConversationManagerView: View {
                 if failures == 0 {
                     toast = Toast(text: "已放回原處")
                 } else {
-                    alertMessage = "有 \(failures) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。"
-                    showAlert = true
+                    alert = ("無法全部復原", "有 \(failures) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。")
                 }
             }
         }
@@ -703,27 +716,25 @@ public struct ConversationManagerView: View {
         let totalCandBytes = candidates.reduce(0) { $0 + $1.totalSizeBytes }
 
         guard !candidates.isEmpty else {
-            alertMessage = "目前沒有超過 \(days) 天且大於 \(mb)MB 的舊對話，空間狀態健康！"
-            showAlert = true
+            alert = ("沒有需要清理的對話", "目前沒有超過 \(days) 天且大於 \(mb) MB 的對話。可以用旁邊的按鈕調整條件。")
             return
         }
 
         let candStr = formatBytesBrief(totalCandBytes)
-        let alert = NSAlert()
-        alert.messageText = "確定執行一鍵清理並釋放空間？"
-        alert.informativeText = "將把 \(candidates.count) 筆超過 \(days) 天且大於 \(mb)MB 的舊對話移至垃圾桶。\n\n預計可釋放 \(candStr) 空間！\n（檔案均移至 macOS 垃圾桶，不會直接抹除，需要時可放回原處）"
-        alert.addButton(withTitle: "移至垃圾桶釋放 \(candStr)")
-        alert.addButton(withTitle: "取消")
-        alert.alertStyle = .warning
+        let confirm = NSAlert()
+        confirm.messageText = "將 \(candidates.count) 筆舊對話移至垃圾桶？"
+        confirm.informativeText = "這些對話超過 \(days) 天且大於 \(mb) MB，共 \(candStr)。清空垃圾桶後才會真正釋放空間，在那之前都可以放回原處。"
+        confirm.addButton(withTitle: "移至垃圾桶")
+        confirm.addButton(withTitle: "取消")
+        confirm.alertStyle = .warning
 
-        if alert.runModal() == .alertFirstButtonReturn {
+        if confirm.runModal() == .alertFirstButtonReturn {
             Task {
                 let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
                 await loadData()
                 if result.count > 0 { offerUndo(result, "已將 \(result.count) 筆對話移至垃圾桶") }
                 if result.count < candidates.count {
-                    alertMessage = "另有 \(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。"
-                    showAlert = true
+                    alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。")
                 }
             }
         }
@@ -743,7 +754,8 @@ public struct ConversationManagerView: View {
     // MARK: - In-Place Full Preview View (Matching exact background height & width)
 
     private func previewFullView(_ session: ConversationSession) -> some View {
-        let displayedMessages: [ConversationMessage] = previewNewestFirst ? Array(previewMessages.reversed()) : previewMessages
+        let messages = previewMessages ?? []
+        let displayedMessages: [ConversationMessage] = previewNewestFirst ? messages.reversed() : messages
 
         return VStack(spacing: 7) {
             // Header bar
@@ -766,6 +778,8 @@ public struct ConversationManagerView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .help("返回列表（Esc）")
 
                 Spacer()
 
@@ -789,13 +803,15 @@ public struct ConversationManagerView: View {
                         .foregroundStyle(Theme.ink.opacity(0.65))
                 }
                 .buttonStyle(.plain)
+                .help("關閉預覽")
+                .accessibilityLabel("關閉預覽")
             }
 
             // Sub-header toolbar: ID & Relative time + sorting toggle
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
-                        Text(previewMessages.isEmpty ? "讀取中…" : "最近 \(previewMessages.count) 則對話")
+                        Text(previewMessages.map { "最近 \($0.count) 則訊息" } ?? "讀取中…")
                             .font(.system(size: 10.5, weight: .medium, design: .rounded))
                             .foregroundStyle(Theme.ink.opacity(0.65))
                         Text("•")
@@ -819,7 +835,7 @@ public struct ConversationManagerView: View {
                     HStack(spacing: 3) {
                         Image(systemName: previewNewestFirst ? "arrow.down.to.line" : "arrow.up.to.line")
                             .font(.system(size: 9, weight: .bold))
-                        Text(previewNewestFirst ? "最新在最前 (預設)" : "依時間順序 (舊到新)")
+                        Text(previewNewestFirst ? "最新在前" : "最舊在前")
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     }
                     .foregroundStyle(Theme.info)
@@ -836,7 +852,14 @@ public struct ConversationManagerView: View {
 
             // Scrollable messages list filling all remaining middle space
             ScrollView(.vertical) {
-                if previewMessages.isEmpty {
+                if previewMessages?.isEmpty == true {
+                    Text("這個對話沒有可以顯示的文字訊息。\n可以在 Finder 中打開原始檔案查看。")
+                        .font(.system(size: 11.5))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Theme.ink.opacity(0.65))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 80)
+                } else if previewMessages == nil {
                     VStack(spacing: 8) {
                         ProgressView()
                             .scaleEffect(0.85)
