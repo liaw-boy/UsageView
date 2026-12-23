@@ -140,7 +140,7 @@ public final class UpdateService: ObservableObject {
 
     // MARK: - Private helpers
 
-    private struct ReleaseInfo: Sendable {
+    struct ReleaseInfo: Sendable {
         let tag: String
         let name: String
         let assetName: String?
@@ -161,13 +161,14 @@ public final class UpdateService: ObservableObject {
         return ReleaseInfo(tag: tag, name: name, assetName: zipAsset)
     }
 
-    private func fetchLatestReleaseViaAPI() async throws -> ReleaseInfo? {
+    func fetchLatestReleaseViaAPI() async throws -> ReleaseInfo? {
         var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest")!)
         req.httpMethod = "GET"
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let r = try await http.send(req)
         if r.status == 404 { return nil } // No release published yet
-        guard r.status == 200, let tag = r.json["tag_name"] as? String else { return nil }
+        try ProviderError.check(r, unauthorizedHint: "GitHub 暫時拒絕查詢，請稍後再試")
+        guard let tag = r.json["tag_name"] as? String else { throw ProviderError.parse }
         let name = (r.json["name"] as? String) ?? tag
         let assets = r.json["assets"] as? [[String: Any]] ?? []
         let zipAsset = assets.compactMap { $0["name"] as? String }.first { $0.hasSuffix(".zip") }

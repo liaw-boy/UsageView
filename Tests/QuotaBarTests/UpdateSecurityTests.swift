@@ -172,4 +172,33 @@ final class UpdateHardeningTests: XCTestCase {
         let sig = try key.signature(for: payload)
         XCTAssertFalse(UpdateVerifier.verify(payload, signature: sig, publicKey: Data()))
     }
+
+    // MARK: - Reading the latest release
+
+    private struct Answer: HTTPTransport {
+        let status: Int, body: String
+        func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    @MainActor
+    private func latestTag(_ status: Int, _ body: String) async throws -> String? {
+        try await UpdateService(http: HTTPClient(transport: Answer(status: status, body: body)), defaults: MemoryDefaults())
+            .fetchLatestReleaseViaAPI()?.tag
+    }
+
+    @MainActor
+    func testFailedReleaseLookupIsAnErrorNotUpToDate() async throws {
+        for (status, body) in [(403, #"{"message":"API rate limit exceeded"}"#), (500, ""), (200, "<html>")] {
+            do {
+                let tag = try await latestTag(status, body)
+                XCTFail("HTTP \(status) was read as \(tag ?? "no newer release")")
+            } catch {}
+        }
+        let none = try await latestTag(404, "{}")
+        XCTAssertNil(none, "no release published yet")
+        let tag = try await latestTag(200, #"{"tag_name":"v9.9.9"}"#)
+        XCTAssertEqual(tag, "v9.9.9")
+    }
 }
