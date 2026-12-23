@@ -133,7 +133,7 @@ struct MainWindowView: View {
             ForEach(MainPage.allCases) { page in
                 let selected = model.page == page
                 Button {
-                    withAnimation(Motion.allow(.spring(response: 0.32, dampingFraction: 0.86))) { model.page = page }
+                    withAnimation(Motion.value) { model.page = page }
                 } label: {
                     HStack(spacing: 9) {
                         Image(systemName: page.icon).frame(width: 18)

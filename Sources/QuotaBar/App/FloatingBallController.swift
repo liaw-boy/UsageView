@@ -568,7 +568,7 @@ private struct FloatingBallView: View {
             }
         }
         .onHover { hovering in
-            withAnimation(Motion.allow(.easeOut(duration: 0.16))) {
+            withAnimation(Motion.quick) {
                 isHovered = hovering
             }
         }

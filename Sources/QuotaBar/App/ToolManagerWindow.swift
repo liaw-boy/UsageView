@@ -25,8 +25,10 @@ struct ToolManagerView: View {
             }
             toolPicker
             kindTabs
-            content
+            ZStack { content.id("\(tool)-\(kind)").transition(.opacity) } // stacked, so lists cross-fade in place
         }
+        .animation(Motion.quick, value: tool)
+        .animation(Motion.quick, value: kind)
         .pageFrame(scrolls: false)
         .background(Theme.panelBackground)
         .task { await reload() }

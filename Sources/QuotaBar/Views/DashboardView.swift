@@ -19,7 +19,7 @@ struct DashboardView: View {
                     ConversationManagerView(
                         settings: settings,
                         onBack: {
-                            withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
+                            withAnimation(Motion.quick) {
                                 controller.showingConversations = false
                             }
                         }
@@ -29,7 +29,7 @@ struct DashboardView: View {
                         store: store,
                         initialProvider: controller.statsProvider,
                         onBack: {
-                            withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
+                            withAnimation(Motion.quick) {
                                 controller.showingStats = false
                             }
                         }
@@ -112,11 +112,18 @@ struct DashboardView: View {
             .help("點擊切換「已用 %」與「剩餘 %」")
 
             Button {
-                Task { await store.refresh(manual: true) }
+                Task {
+                    await store.refresh(manual: true)
+                    guard !store.isRefreshing, store.panelProviders.allSatisfy({ store.states[$0]?.error == nil }) else { return }
+                    withAnimation(Motion.quick) { justRefreshed = true }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    withAnimation(Motion.quick) { justRefreshed = false }
+                }
             } label: {
-                Image(systemName: "arrow.clockwise")
+                Image(systemName: justRefreshed ? "checkmark" : "arrow.clockwise")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Theme.ink.opacity(0.90))
+                    .foregroundStyle(justRefreshed ? Theme.positive : Theme.ink.opacity(0.90))
+                    .contentTransition(.opacity)
                     // Scoped animation: only the rotation repeats; layout moves (popover resize) must not.
                     .animation(Motion.allow(store.isRefreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default)) {
                         $0.rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
@@ -128,7 +135,7 @@ struct DashboardView: View {
             }
             .buttonStyle(PressableButtonStyle())
             .help("立即重新整理（⌘R）")
-            .accessibilityLabel(store.isRefreshing ? "重新整理中" : "立即重新整理")
+            .accessibilityLabel(store.isRefreshing ? "重新整理中" : justRefreshed ? "已更新" : "立即重新整理")
             .keyboardShortcut("r")
         }
     }
@@ -195,6 +202,7 @@ struct DashboardView: View {
     // MARK: - Compact Footer
 
     @State private var sharedDashboardToast = false
+    @State private var justRefreshed = false
 
     private var footer: some View {
         HStack(spacing: 5) {
@@ -281,10 +289,10 @@ struct DashboardView: View {
 
                 Button {
                     ShareExporter.shareAllCards(store: store, showRemaining: settings.showRemaining)
-                    withAnimation(Motion.allow(.easeInOut(duration: 0.15))) { sharedDashboardToast = true }
+                    withAnimation(Motion.quick) { sharedDashboardToast = true }
                     Task { @MainActor in
                         try? await Task.sleep(for: .seconds(2))
-                        withAnimation(Motion.allow(.easeInOut(duration: 0.2))) { sharedDashboardToast = false }
+                        withAnimation(Motion.quick) { sharedDashboardToast = false }
                     }
                 } label: {
                     HStack(spacing: 3) {
@@ -512,7 +520,7 @@ struct ProviderCardView: View {
                 )
         )
         .onHover { hovering in
-            withAnimation(Motion.allow(.easeOut(duration: 0.15))) { isHovered = hovering }
+            withAnimation(Motion.quick) { isHovered = hovering }
         }
         .contextMenu {
             Button {
@@ -542,10 +550,10 @@ struct ProviderCardView: View {
             showRemaining: showRemaining,
             openPicker: openPicker
         )
-        withAnimation(Motion.allow(.easeInOut(duration: 0.15))) { copiedToast = true }
+        withAnimation(Motion.quick) { copiedToast = true }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(Motion.allow(.easeInOut(duration: 0.2))) { copiedToast = false }
+            withAnimation(Motion.quick) { copiedToast = false }
         }
     }
 }
@@ -994,6 +1002,15 @@ struct SettingsView: View {
             scheduleAndAlertsCard
             updateCard
         }
+        .animation(Motion.quick, value: animatedChoices)
+    }
+
+    /// Choices that move a selection or show and hide rows.
+    private var animatedChoices: [AnyHashable] {
+        [settings.isTracked(.opencode), settings.opencodeQuotaMode, settings.notificationsEnabled,
+         settings.menuBarDisplayMode, settings.menuBarMetricMode, settings.menuBarIconStyle,
+         settings.floatingBallEnabled, settings.floatingBallEdgeHide, settings.floatingBallStyle,
+         settings.floatingBallDisplayMode, settings.floatingBallMetricMode, settings.floatingBallIconStyle]
     }
 
     private var providerMatrixCard: some View {
@@ -1628,7 +1645,7 @@ private struct SettingsToggleRow: View {
             }
             Spacer()
             Button {
-                withAnimation(Motion.allow(.easeInOut(duration: 0.15))) {
+                withAnimation(Motion.quick) {
                     isOn.toggle()
                 }
             } label: {

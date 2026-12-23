@@ -46,7 +46,7 @@ private struct ToastHost: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(Motion.allow(.easeInOut(duration: 0.2)), value: item?.id)
+        .animation(Motion.quick, value: item?.id)
         // Restarted by a newer toast, so an old timer never cuts it short.
         .task(id: item?.id) {
             guard let toast = item else { return }

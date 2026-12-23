@@ -10,7 +10,9 @@ enum Motion {
     static func allow(_ animation: Animation) -> Animation? { isReduced ? nil : animation }
     static func duration(_ seconds: TimeInterval) -> TimeInterval { isReduced ? 0 : seconds }
 
-    static var value: Animation? { allow(.spring(response: 0.55, dampingFraction: 0.82)) }
+    /// The app's two timings: `quick` for an answer to a click or hover, `value` for something moving to a new place.
+    static var quick: Animation? { allow(.easeInOut(duration: 0.16)) }
+    static var value: Animation? { allow(.spring(response: 0.35, dampingFraction: 0.85)) }
 }
 
 /// How much of every ring and bar is drawn, 0...1. The default is full so that images rendered off screen
@@ -41,6 +43,6 @@ struct PressableButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed && !Motion.isReduced ? 0.95 : 1)
             .opacity(configuration.isPressed ? 0.75 : isEnabled ? 1 : 0.5)
-            .animation(Motion.allow(.easeOut(duration: 0.12)), value: configuration.isPressed)
+            .animation(Motion.quick, value: configuration.isPressed)
     }
 }

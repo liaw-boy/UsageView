@@ -228,7 +228,7 @@ struct UsageInsightsSections: View {
                 }
             }
             if projects.count > 8 {
-                Button(showAllProjects ? "收合" : "顯示全部 \(projects.count) 個專案") { showAllProjects.toggle() }
+                Button(showAllProjects ? "收合" : "顯示全部 \(projects.count) 個專案") { withAnimation(Motion.quick) { showAllProjects.toggle() } }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.6))

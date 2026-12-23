@@ -166,6 +166,9 @@ public struct UsageStatisticsView: View {
             footerNote
         }
         .frame(maxWidth: .infinity)
+        // Only in the window: the popover would resize along.
+        .animation(embedded ? Motion.quick : nil, value: selectedFilter)
+        .animation(embedded ? Motion.quick : nil, value: modelPeriod)
     }
 
     // MARK: - Header
@@ -639,10 +642,10 @@ public struct UsageStatisticsView: View {
         pb.clearContents()
         pb.setString(md, forType: .string)
 
-        withAnimation(Motion.allow(.easeInOut(duration: 0.15))) { copiedToast = true }
+        withAnimation(Motion.quick) { copiedToast = true }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            withAnimation(Motion.allow(.easeInOut(duration: 0.2))) { copiedToast = false }
+            withAnimation(Motion.quick) { copiedToast = false }
         }
     }
 }

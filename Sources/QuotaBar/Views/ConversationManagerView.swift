@@ -180,6 +180,7 @@ public struct ConversationManagerView: View {
                 }
             }
             .frame(height: 7)
+            .animation(Motion.value, value: stats.totalBytes)
             .background(Theme.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 3.5))
 
             HStack {
@@ -328,6 +329,7 @@ public struct ConversationManagerView: View {
                 filterTab(title: "Antigravity (\(stats.antigravityCount))", filter: .antigravity)
                 Spacer()
             }
+            .animation(Motion.quick, value: selectedProvider)
         }
     }
 
@@ -479,7 +481,7 @@ public struct ConversationManagerView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 0.8))
-        .animation(Motion.allow(.easeInOut(duration: 0.2)), value: hovering)
+        .animation(Motion.quick, value: hovering)
     }
 
     private func iconAction(_ symbol: String, _ hovering: Bool, help: String, tint: Color = Theme.ink, action: @escaping () -> Void) -> some View {
@@ -635,9 +637,9 @@ public struct ConversationManagerView: View {
     }
 
     private func openPreview(_ session: ConversationSession) {
-        previewSession = session
         previewMessages = nil
         previewNewestFirst = true
+        withAnimation(Motion.quick) { previewSession = session }
         Task {
             let messages = await ConversationManager.shared.loadPreviewMessages(session: session, limit: 40)
             // The user may have moved on to another conversation by now.
@@ -673,7 +675,7 @@ public struct ConversationManagerView: View {
             do {
                 let result = try await ConversationManager.shared.moveToTrash(session: session)
                 let freed = result.freedBytes
-                sessions.removeAll { $0.id == session.id }
+                withAnimation(Motion.quick) { sessions.removeAll { $0.id == session.id } }
                 switch session.provider {
                 case .claude:
                     stats.claudeBytes = max(0, stats.claudeBytes - freed)
@@ -761,7 +763,7 @@ public struct ConversationManagerView: View {
             // Header bar
             HStack(spacing: 6) {
                 Button {
-                    withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
+                    withAnimation(Motion.quick) {
                         previewSession = nil
                     }
                 } label: {
@@ -794,7 +796,7 @@ public struct ConversationManagerView: View {
                 Spacer()
 
                 Button {
-                    withAnimation(Motion.allow(.easeInOut(duration: 0.16))) {
+                    withAnimation(Motion.quick) {
                         previewSession = nil
                     }
                 } label: {
@@ -828,7 +830,7 @@ public struct ConversationManagerView: View {
                 Spacer()
 
                 Button {
-                    withAnimation(Motion.allow(.easeInOut(duration: 0.15))) {
+                    withAnimation(Motion.quick) {
                         previewNewestFirst.toggle()
                     }
                 } label: {
