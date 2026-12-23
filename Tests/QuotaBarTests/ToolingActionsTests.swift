@@ -69,6 +69,13 @@ final class ToolingActionsTests: XCTestCase {
         XCTAssertEqual(try ToolingActions.splitCommand(" npx  -y pkg "), ["npx", "-y", "pkg"])
     }
 
+    func testRemovesOpenCodeMCPWhoseNameContainsADot() async throws {
+        let file = try write(".config/opencode/opencode.json", #"{"mcp":{"servers":{"demo.v2":{"type":"local"},"keep":{}}}}"#)
+        let found = try XCTUnwrap(ToolingScanner.scan(home: home, env: [:]).items(for: .opencode, kind: .mcp).first { $0.name == "demo.v2" })
+        _ = try await actions.remove(found)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), #"{"mcp":{"servers":{"keep":{}}}}"#)
+    }
+
     // MARK: - Removal policy
 
     func testOnlyItemsInsideKnownFoldersCanBeTrashed() {

@@ -77,4 +77,11 @@ final class JSONCTextTests: XCTestCase {
         XCTAssertThrowsError(try JSONCText.removingKey(path: ["mcp", "servers", "nope"], in: #"{"mcp":{"servers":{}}}"#))
         XCTAssertThrowsError(try JSONCText.removingKey(path: ["mcp"], in: "{ not json"))
     }
+
+    func testLineCommentsInWindowsLineEndingFiles() throws {
+        let text = "{\r\n  // servers\r\n  \"mcp\": {\r\n    \"demo\": { \"type\": \"local\" },\r\n    \"other\": {}\r\n  }\r\n}\r\n"
+        XCTAssertNotNil(JSONCText.object(text)?["mcp"])
+        XCTAssertEqual(try JSONCText.removingKey(path: ["mcp", "demo"], in: text),
+                       "{\r\n  // servers\r\n  \"mcp\": {\r\n    \"other\": {}\r\n  }\r\n}\r\n")
+    }
 }

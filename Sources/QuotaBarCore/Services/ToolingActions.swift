@@ -222,7 +222,9 @@ public struct ToolingActions: Sendable {
             return "已移到垃圾桶，可從垃圾桶復原。"
         case .editOpenCodeConfig:
             let file = try fileURL(item)
-            try removeConfigKey(path: item.spec?.split(separator: ".").map(String.init) ?? ["mcp", "servers", item.name], in: file)
+            // `spec` is the parent path plus the name, and the name may contain dots itself.
+            let parent = item.spec?.dropLast(item.name.count + 1).split(separator: ".").map(String.init) ?? ["mcp", "servers"]
+            try removeConfigKey(path: parent + [item.name], in: file)
             return "已從 \(file.lastPathComponent) 移除 \(item.name)（已備份原檔，註解與排版保留）。"
         case .cli:
             switch (item.tool, item.kind) {

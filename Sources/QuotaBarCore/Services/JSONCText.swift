@@ -22,6 +22,9 @@ public enum JSONCText {
 
     // MARK: - Masking (comments become spaces, so offsets stay identical to the original text)
 
+    /// Swift reads a Windows line ending as one character that is not equal to "\n".
+    private static func isNewline(_ c: Character) -> Bool { c == "\n" || c == "\r\n" || c == "\r" }
+
     static func masked(_ chars: [Character]) -> [Character] {
         var out = chars
         var i = 0
@@ -32,15 +35,15 @@ public enum JSONCText {
                 continue
             }
             if c == "/", i + 1 < out.count, out[i + 1] == "/" {
-                while i < out.count, out[i] != "\n" { out[i] = " "; i += 1 }
+                while i < out.count, !isNewline(out[i]) { out[i] = " "; i += 1 }
                 continue
             }
             if c == "/", i + 1 < out.count, out[i + 1] == "*" {
                 while i < out.count {
                     let end = out[i] == "*" && i + 1 < out.count && out[i + 1] == "/"
-                    if out[i] != "\n" { out[i] = " " }
+                    if !isNewline(out[i]) { out[i] = " " }
                     i += 1
-                    if end { if i < out.count, out[i] != "\n" { out[i] = " " }; i += 1; break }
+                    if end { if i < out.count, !isNewline(out[i]) { out[i] = " " }; i += 1; break }
                 }
                 continue
             }
@@ -179,10 +182,10 @@ public enum JSONCText {
         // Swallow the now-empty line so the file keeps its shape.
         var lineStart = start - 1
         while lineStart >= 0, scan[lineStart] == " " || scan[lineStart] == "\t" { lineStart -= 1 }
-        if lineStart >= 0, scan[lineStart] == "\n" {
+        if lineStart >= 0, isNewline(scan[lineStart]) {
             var tail = end
             while tail < scan.count, scan[tail] == " " || scan[tail] == "\t" { tail += 1 }
-            if tail < scan.count, scan[tail] == "\n" {
+            if tail < scan.count, isNewline(scan[tail]) {
                 start = lineStart
                 end = tail
             }
