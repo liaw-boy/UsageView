@@ -24,7 +24,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
+        app.mainMenu = makeMainMenu()
         app.run()
+    }
+
+    /// Never drawn for an accessory app, but AppKit finds the shortcuts for editing text and closing windows here.
+    static func makeMainMenu() -> NSMenu {
+        func submenu(_ title: String, _ items: [(String, Selector, String)]) -> NSMenuItem {
+            let menu = NSMenu(title: title)
+            for (name, action, key) in items { menu.addItem(withTitle: name, action: action, keyEquivalent: key) }
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = menu
+            return item
+        }
+        let main = NSMenu()
+        main.items = [
+            submenu("UsageView", [
+                ("設定…", #selector(openSettings), ","),
+                ("隱藏 UsageView", #selector(NSApplication.hide(_:)), "h"),
+                ("結束 UsageView", #selector(NSApplication.terminate(_:)), "q")
+            ]),
+            submenu("編輯", [
+                ("還原", Selector(("undo:")), "z"),
+                ("重做", Selector(("redo:")), "Z"),
+                ("剪下", #selector(NSText.cut(_:)), "x"),
+                ("拷貝", #selector(NSText.copy(_:)), "c"),
+                ("貼上", #selector(NSText.paste(_:)), "v"),
+                ("全選", #selector(NSText.selectAll(_:)), "a")
+            ]),
+            submenu("視窗", [
+                ("關閉", #selector(NSWindow.performClose(_:)), "w"),
+                ("縮到最小", #selector(NSWindow.performMiniaturize(_:)), "m")
+            ])
+        ]
+        return main
+    }
+
+    @objc private func openSettings() {
+        MainWindowController.shared.show(page: .settings)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
