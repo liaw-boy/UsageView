@@ -138,6 +138,7 @@ public struct ConversationManagerView: View {
 
     private var refreshButton: some View {
         Button {
+            isLoading = true
             Task { await loadData() }
         } label: {
             Image(systemName: "arrow.clockwise")
@@ -623,8 +624,8 @@ public struct ConversationManagerView: View {
 
     // MARK: - Actions
 
+    /// Leaves the current list up while scanning: this also runs each time the window is opened again.
     private func loadData() async {
-        isLoading = true
         let (s, st) = await ConversationManager.shared.scanAll()
         await MainActor.run {
             self.sessions = s
