@@ -117,6 +117,13 @@ final class UsageStatisticsTests: XCTestCase {
         }
     }
 
+    func testClaudeUsageWithManyIterationsIsCounted() {
+        let iteration = #"{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"type":"message"}"#
+        let list = Array(repeating: iteration, count: 40).joined(separator: ",")
+        let line = #"{"type":"assistant","timestamp":"2030-06-12T10:00:00Z","message":{"model":"claude-sonnet-4-6","usage":{"input_tokens":10,"output_tokens":5,"iterations":["# + list + "]}}}\n"
+        XCTAssertEqual(LocalUsageScanner.parseClaudeJSONL(Data(line.utf8)).map(\.tokens), [15])
+    }
+
     func testSummaryKeepsDaysAndModelsApartWhenInterleaved() throws {
         let other = LocalUsageScanner.Record(timestamp: now.addingTimeInterval(-86_400), tokens: 7, costUSD: 1, model: "claude-haiku-4-5")
         let midnight = LocalUsageScanner.Record(timestamp: cal.startOfDay(for: now), tokens: 3, costUSD: 1, model: "claude-haiku-4-5")

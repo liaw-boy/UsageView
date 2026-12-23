@@ -436,7 +436,7 @@ public actor LocalUsageScanner {
         var inString = false
         var escaped = false
         var idx = braceStart
-        let maxEnd = min(slice.endIndex, braceStart + 2048)
+        let maxEnd = min(slice.endIndex, braceStart + 65_536) // server tools add one `iterations` entry per step
         while idx < maxEnd {
             let b = slice[idx]
             if inString {
