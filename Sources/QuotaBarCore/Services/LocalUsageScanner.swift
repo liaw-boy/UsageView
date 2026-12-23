@@ -68,17 +68,22 @@ public actor LocalUsageScanner {
 
     private var fileCache: [String: CachedFile] = [:]
     private var loadedDiskCache = false
-    private let diskCacheURL: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("QuotaBar/local-spend-cache-v6.json")
+    private let diskCacheURL: URL
+    /// The files and day each summary was made from: the 30-second check reuses it until one of them changes.
+    private var lastScan: [ProviderID: (stamp: Int, summary: LocalSpendSummary?)] = [:]
 
-    public init() {}
+    /// `cacheURL` is for tests.
+    public init(cacheURL: URL? = nil) {
+        diskCacheURL = cacheURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("QuotaBar/local-spend-cache-v7.json")
+    }
 
     private func ensureDiskCacheLoaded() {
         guard !loadedDiskCache else { return }
         loadedDiskCache = true
-        // Our own superseded caches (records hold their cost, so a price change needs a new cache).
+        // Our own superseded caches (records hold their cost and tokens, so a price or parser change needs a new cache).
         let cacheDir = diskCacheURL.deletingLastPathComponent()
-        for v in 1...5 {
+        for v in 1...6 {
             try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent("local-spend-cache-v\(v).json"))
         }
         if let data = try? Data(contentsOf: diskCacheURL),
@@ -97,17 +102,29 @@ public actor LocalUsageScanner {
         guard let since = Calendar.current.date(byAdding: .day, value: -29, to: Calendar.current.startOfDay(for: now))
         else { return nil }
 
+        let files = switch provider {
+        case .claude: claudeFiles(since: since)
+        case .codex: codexFiles(since: since)
+        case .antigravity: antigravityFiles(since: since)
+        case .opencode: [URL(fileURLWithPath: OpenCodeDatabase.defaultPath())]
+        }
+        let stamp = Self.stamp(files, since: since)
+        if let last = lastScan[provider], last.stamp == stamp { return last.summary }
+
         let beforeCount = fileCache.count
         let records: [Record]
         switch provider {
         case .claude:
-            records = scanClaude(since: since)
+            records = scanClaude(files)
         case .codex:
-            records = scanCodex(since: since)
+            records = files.flatMap { cachedRecords(for: $0) { data, _, _ in (Self.parseCodexJSONL(data), nil) } }
         case .antigravity:
-            records = scanAntigravity(since: since)
+            records = files.flatMap(cachedAntigravityRecords)
         case .opencode:
-            records = (OpenCodeDatabase.records(since: since) ?? []).map {
+            let rows = OpenCodeDatabase.records(since: since)
+            // Busy right now: keep the last numbers and try again on the next check.
+            if rows == nil, OpenCodeDatabase.exists() { return lastScan[provider]?.summary }
+            records = (rows ?? []).map {
                 Record(timestamp: $0.timestamp, tokens: $0.tokens, costUSD: $0.costUSD, model: $0.modelID,
                        vendor: $0.providerID.isEmpty ? nil : $0.providerID, project: Self.projectName($0.directory))
             }
@@ -116,7 +133,22 @@ public actor LocalUsageScanner {
             fileCache = fileCache.filter { $0.value.mtime >= since } // older files are never looked up again
             saveDiskCache()
         }
-        return Self.summarize(records, provider: provider, now: now)
+        let summary = Self.summarize(records, provider: provider, now: now)
+        lastScan[provider] = (stamp, summary)
+        return summary
+    }
+
+    /// Changes when a file is added, removed or written (SQLite may write only its `-wal` file), or when the day changes.
+    private static func stamp(_ files: [URL], since: Date) -> Int {
+        var hasher = Hasher()
+        hasher.combine(since)
+        for path in files.flatMap({ $0.pathExtension == "db" ? [$0.path, $0.path + "-wal"] : [$0.path] }) {
+            let attrs = try? FileManager.default.attributesOfItem(atPath: path)
+            hasher.combine(path)
+            hasher.combine(attrs?[.modificationDate] as? Date)
+            hasher.combine((attrs?[.size] as? NSNumber)?.int64Value)
+        }
+        return hasher.finalize()
     }
 
     /// Pure aggregation of raw records into the Today / 7D / 30D summary (plus heatmap, sub-agent share and projects).
@@ -297,7 +329,7 @@ public actor LocalUsageScanner {
 
     // MARK: - 1. Claude (`~/.claude/projects/**/*.jsonl`)
 
-    private func scanClaude(since: Date) -> [Record] {
+    private func claudeFiles(since: Date) -> [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         var roots: [URL] = []
         if let envDir = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"], !envDir.isEmpty {
@@ -307,9 +339,10 @@ public actor LocalUsageScanner {
             roots.append(home.appendingPathComponent(".config/claude/projects"))
         }
 
-        let files = discoverFiles(under: roots, ext: "jsonl", modifiedSince: since)
-        guard !files.isEmpty else { return [] }
+        return discoverFiles(under: roots, ext: "jsonl", modifiedSince: since)
+    }
 
+    private func scanClaude(_ files: [URL]) -> [Record] {
         var raw: [Record] = []
         for file in files {
             raw.append(contentsOf: cachedRecords(for: file, parser: Self.resumeClaudeJSONL))
@@ -486,21 +519,14 @@ public actor LocalUsageScanner {
 
     // MARK: - 2. Codex (`~/.codex/sessions/**/*.jsonl`)
 
-    private func scanCodex(since: Date) -> [Record] {
+    private func codexFiles(since: Date) -> [URL] {
         let homePath = ProcessInfo.processInfo.environment["CODEX_HOME"] ?? "~/.codex"
         let base = URL(fileURLWithPath: (homePath as NSString).expandingTildeInPath)
         let roots = [
             base.appendingPathComponent("sessions"),
             base.appendingPathComponent("archived_sessions"),
         ]
-        let files = discoverFiles(under: roots, ext: "jsonl", modifiedSince: since)
-        guard !files.isEmpty else { return [] }
-
-        var out: [Record] = []
-        for file in files {
-            out.append(contentsOf: cachedRecords(for: file) { data, _, _ in (Self.parseCodexJSONL(data), nil) })
-        }
-        return out
+        return discoverFiles(under: roots, ext: "jsonl", modifiedSince: since)
     }
 
     static func parseCodexJSONL(_ data: Data) -> [Record] {
@@ -598,7 +624,7 @@ public actor LocalUsageScanner {
 
     // MARK: - 3. Antigravity (`~/.gemini/antigravity*/conversations/*.db`)
 
-    private func scanAntigravity(since: Date) -> [Record] {
+    private func antigravityFiles(since: Date) -> [URL] {
         let geminiDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini")
         guard let entries = try? FileManager.default.contentsOfDirectory(atPath: geminiDir.path) else { return [] }
         let convDirs = entries
@@ -616,13 +642,7 @@ public actor LocalUsageScanner {
                 }
             }
         }
-        guard !dbFiles.isEmpty else { return [] }
-
-        var out: [Record] = []
-        for db in dbFiles {
-            out.append(contentsOf: cachedAntigravityRecords(for: db))
-        }
-        return out
+        return dbFiles
     }
 
     private func cachedAntigravityRecords(for dbURL: URL) -> [Record] {

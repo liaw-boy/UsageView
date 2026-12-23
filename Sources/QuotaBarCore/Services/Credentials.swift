@@ -58,12 +58,12 @@ enum Parse {
         return n.flatMap { abs($0) < 1e15 ? $0 : nil }
     }
 
+    private static let isoFractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let isoWhole = Date.ISO8601FormatStyle()
+
     static func date(_ v: Any?) -> Date? {
         guard let s = v as? String else { return nil }
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: s)
+        // Runs once per log line; creating an ISO8601DateFormatter here took most of the scan time.
+        return (try? isoFractional.parse(s)) ?? (try? isoWhole.parse(s))
     }
 }
