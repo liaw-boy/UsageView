@@ -44,6 +44,19 @@ final class UsageStatisticsTests: XCTestCase {
         XCTAssertFalse(s.projects.contains { $0.name == "too-old" })
     }
 
+    func testWeekAndMonthTotalsCoverSevenAndThirtyCalendarDays() throws {
+        func total(daysAgo: Int) throws -> (week: Int, month: Int) {
+            let s = try XCTUnwrap(LocalUsageScanner.summarize([record(0, tokens: 1), record(24 * Double(daysAgo), tokens: 100)],
+                                                              provider: .claude, now: now, calendar: cal))
+            XCTAssertEqual(s.weekTokens, s.hourlyTokens.reduce(0, +), "the 7D total and the 7-day heatmap show the same days")
+            return (s.weekTokens, s.monthTokens)
+        }
+        XCTAssertEqual(try total(daysAgo: 6).week, 101)
+        XCTAssertEqual(try total(daysAgo: 7).week, 1, "today plus the 6 days before it are 7 days")
+        XCTAssertEqual(try total(daysAgo: 29).month, 101)
+        XCTAssertEqual(try total(daysAgo: 30).month, 1, "today plus the 29 days before it are 30 days")
+    }
+
     func testHourlyGridsRebaseToTodayAfterMidnight() throws {
         let s = try XCTUnwrap(LocalUsageScanner.summarize([record(0)], provider: .claude, now: now, calendar: cal))
         XCTAssertEqual(s.hourlyGrids(asOf: now, calendar: cal).tokens[6 * 24 + 15], 100)

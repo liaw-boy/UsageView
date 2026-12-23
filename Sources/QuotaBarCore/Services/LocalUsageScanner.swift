@@ -94,7 +94,7 @@ public actor LocalUsageScanner {
 
     public func scan(provider: ProviderID, now: Date = Date()) -> LocalSpendSummary? {
         ensureDiskCacheLoaded()
-        guard let since = Calendar.current.date(byAdding: .day, value: -30, to: Calendar.current.startOfDay(for: now))
+        guard let since = Calendar.current.date(byAdding: .day, value: -29, to: Calendar.current.startOfDay(for: now))
         else { return nil }
 
         let beforeCount = fileCache.count
@@ -123,8 +123,8 @@ public actor LocalUsageScanner {
     public static func summarize(_ records: [Record], provider: ProviderID, now: Date = Date(),
                                  calendar cal: Calendar = .current) -> LocalSpendSummary? {
         let startOfToday = cal.startOfDay(for: now)
-        guard let startOfWeek = cal.date(byAdding: .day, value: -7, to: startOfToday),
-              let since = cal.date(byAdding: .day, value: -30, to: startOfToday) else { return nil }
+        guard let startOfWeek = cal.date(byAdding: .day, value: -6, to: startOfToday),
+              let since = cal.date(byAdding: .day, value: -29, to: startOfToday) else { return nil }
         guard !records.isEmpty else { return nil }
 
         var todayCost = 0.0
