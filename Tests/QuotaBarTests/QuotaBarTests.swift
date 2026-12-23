@@ -400,6 +400,20 @@ final class QuotaBarTests: XCTestCase {
         XCTAssertEqual(ordered.map(\.id), ["id-5", "id-0", "id-1", "id-2"])
         XCTAssertTrue(AntigravityRuntime.refreshCandidates(cached: nil, clients: []).isEmpty)
     }
+
+    func testSummarySaysWhatTheMenuBarShows() {
+        let both = ProviderSnapshot(provider: .claude, lines: [
+            MetricLine(id: "s", label: "5 小時", kind: .session, usedPercent: 28, resetsAt: nil),
+            MetricLine(id: "w", label: "每週", kind: .weekly, usedPercent: 14, resetsAt: nil),
+        ])
+        XCTAssertEqual(both.summary(showRemaining: true), "Claude：5 小時剩餘 72%，每週剩餘 86%")
+        XCTAssertEqual(both.summary(showRemaining: false), "Claude：5 小時已用 28%，每週已用 14%")
+
+        // A missing window is left out, never read as 0% or 100%.
+        let weekly = ProviderSnapshot(provider: .codex, lines: [MetricLine(id: "w", label: "每週", kind: .weekly, usedPercent: 14, resetsAt: nil)])
+        XCTAssertEqual(weekly.summary(showRemaining: true), "Codex：每週剩餘 86%")
+        XCTAssertEqual(ProviderSnapshot(provider: .codex, lines: []).summary(showRemaining: true), "Codex：尚無資料")
+    }
 }
 
 private final class LockedBox: @unchecked Sendable {

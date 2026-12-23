@@ -16,6 +16,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     private let updater: UpdateService
     private var cancellables = Set<AnyCancellable>()
     private var eventMonitor: Any?
+    private var appearanceObservation: NSKeyValueObservation?
     @Published var showingSettings = false
     @Published var showingStats = false
     @Published var showingConversations = false
@@ -42,6 +43,11 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.setAccessibilityLabel("UsageView")
+            // The menu bar turns light or dark with the wallpaper, not only with the system setting.
+            appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.updateStrip() }
+            }
         }
 
         store.objectWillChange
@@ -94,7 +100,12 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
 
     private func updateStrip() {
         guard settings.menuBarIconEnabled, let button = statusItem.button else { return }
-        let view = MenuBarStripView(store: store, settings: settings).environment(\.colorScheme, .dark)
+        let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let view = MenuBarStripView(store: store, settings: settings).environment(\.colorScheme, dark ? .dark : .light)
+        let items = MenuBarStripView.items(store: store, settings: settings, target: .menuBar)
+        let summary = items.isEmpty ? "尚無資料" : items.map { $0.1.summary(showRemaining: settings.showRemaining) }.joined(separator: "\n")
+        button.setAccessibilityValue(summary)
+        button.toolTip = summary
         let renderer = ImageRenderer(content: view)
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
         if let image = renderer.nsImage {

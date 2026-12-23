@@ -333,6 +333,18 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
         return lines.filter { $0.kind == kind }.max { $0.usedPercent < $1.usedPercent }
     }
 
+    /// What the menu bar item says in words, for its tooltip and VoiceOver: "Claude：5 小時剩餘 72%，每週剩餘 86%".
+    public func summary(showRemaining: Bool) -> String {
+        var parts: [String] = []
+        for (name, used) in [("5 小時", sessionPercent), ("每週", weeklyPercent)] {
+            guard let used else { continue }
+            let shown = showRemaining ? max(0, 100 - used) : used
+            parts.append("\(name)\(showRemaining ? "剩餘" : "已用") \(Int(shown.rounded()))%")
+        }
+        if parts.isEmpty, let today = localSpend?.todayCostUSD { parts = [String(format: "今日花費 $%.2f", today)] }
+        return "\(provider.displayName)：\(parts.isEmpty ? "尚無資料" : parts.joined(separator: "，"))"
+    }
+
     /// True when the primary window of `kind` has less than or equal to 1 hour (3600s) remaining before reset.
     public func isResettingWithinOneHour(kind: WindowKind, now: Date = Date()) -> Bool {
         let targetLines: [MetricLine]
