@@ -163,11 +163,12 @@ struct MainWindowView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Spacer()
             quotaSummary
             HStack {
-                Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                Text("v\(UpdateService.currentVersion)")
                 Spacer()
                 Text(updateLabel)
             }
@@ -234,6 +235,8 @@ struct MainWindowView: View {
                             .frame(width: 34, alignment: .trailing)
                     }
                     .help("\(id.displayName) 5 小時窗口\(settings.showRemaining ? "剩餘" : "已用")")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(id.displayName) 5 小時\(settings.showRemaining ? "剩餘" : "已用") \(Theme.formattedPercent(used, showRemaining: settings.showRemaining))")
                 }
             }
             .padding(10)

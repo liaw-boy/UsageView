@@ -1059,6 +1059,8 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(id.displayName)
                 }
             }
         }
@@ -1088,6 +1090,7 @@ struct SettingsView: View {
                                     .background(Capsule().fill(selected ? Theme.ink.opacity(0.18) : Color.clear))
                             }
                             .buttonStyle(PressableButtonStyle())
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
                     .padding(2)
@@ -1200,6 +1203,7 @@ struct SettingsView: View {
                                     )
                                 }
                                 .buttonStyle(PressableButtonStyle())
+                                .accessibilityAddTraits(sel ? .isSelected : [])
                             }
                         }
                         .fixedSize(horizontal: true, vertical: false)
@@ -1231,6 +1235,7 @@ struct SettingsView: View {
                                     )
                             }
                             .buttonStyle(PressableButtonStyle())
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
                     .padding(2)
@@ -1264,6 +1269,7 @@ struct SettingsView: View {
                                         )
                                 }
                                 .buttonStyle(PressableButtonStyle())
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                         .padding(2)
@@ -1319,6 +1325,7 @@ struct SettingsView: View {
                                             )
                                     }
                                     .buttonStyle(PressableButtonStyle())
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
                                 }
                             }
                             .padding(2)
@@ -1349,6 +1356,7 @@ struct SettingsView: View {
                                             )
                                     }
                                     .buttonStyle(PressableButtonStyle())
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
                                 }
                             }
                             .padding(2)
@@ -1386,6 +1394,7 @@ struct SettingsView: View {
                                     )
                             }
                             .buttonStyle(PressableButtonStyle())
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
                 }
@@ -1535,6 +1544,7 @@ private struct ModeSegmentedPicker: View {
                     )
                 }
                 .buttonStyle(PressableButtonStyle())
+                .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
         .padding(2)
@@ -1603,6 +1613,7 @@ private struct PillToggleButton: View {
             )
         }
         .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -1638,6 +1649,12 @@ private struct SettingsToggleRow: View {
                 }
             }
             .buttonStyle(PressableButtonStyle())
+        }
+        .accessibilityRepresentation {
+            Toggle(isOn: $isOn) {
+                Text(title)
+                Text(subtitle)
+            }
         }
     }
 }
