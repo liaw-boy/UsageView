@@ -33,6 +33,15 @@ final class RetryBackoffTests: XCTestCase {
         )
     }
 
+    /// Correcting a Mac clock that ran ahead leaves "future" times behind; waiting for them would freeze the card.
+    @MainActor
+    func testClockSetBackDoesNotStopAutomaticRefresh() async {
+        let store = makeStore(Attempts(), error: .timeout)
+        var state = ProviderState()
+        state.snapshot = ProviderSnapshot(provider: .claude, lines: [], fetchedAt: Date().addingTimeInterval(86_400))
+        XCTAssertTrue(store.shouldFetch(.claude, state: state, manual: false, now: Date()))
+    }
+
     @MainActor
     func testManualRefreshIsThrottledEvenWhenAProviderHasAnError() async {
         let attempts = Attempts()
@@ -328,15 +337,6 @@ final class ClaudeStatusLineLimitsTests: XCTestCase {
         var stale = try XCTUnwrap(store.states[.claude])
         stale.snapshot?.apiFetchedAt = Date().addingTimeInterval(-60 * 60)
         XCTAssertTrue(store.shouldFetch(.claude, state: stale, manual: false, now: Date()))
-    }
-
-    /// Correcting a Mac clock that ran ahead leaves "future" times behind; waiting for them would freeze the card.
-    @MainActor
-    func testClockSetBackDoesNotStopAutomaticRefresh() async {
-        let store = makeStore(Attempts(), error: .timeout)
-        var state = ProviderState()
-        state.snapshot = ProviderSnapshot(provider: .claude, lines: [], fetchedAt: Date().addingTimeInterval(86_400))
-        XCTAssertTrue(store.shouldFetch(.claude, state: state, manual: false, now: Date()))
     }
 
     func testStaleStatusLineWindowsAreIgnored() {
