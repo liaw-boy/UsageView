@@ -13,6 +13,7 @@ struct ToolManagerView: View {
     @State private var busy: String?
     @State private var pendingRemoval: ToolingItem?
     @State private var message: (title: String, body: String)?
+    @State private var toast: Toast?
     @State private var showingAdd = false
 
     private let actions = ToolingActions()
@@ -30,6 +31,7 @@ struct ToolManagerView: View {
         .background(Theme.panelBackground)
         .task { await reload() }
         .overlay { if let busy { busyOverlay(busy) } }
+        .toast($toast)
         .confirmationDialog(
             pendingRemoval.map { "確定要移除「\($0.name)」？" } ?? "",
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
@@ -70,7 +72,12 @@ struct ToolManagerView: View {
             let output = try await work()
             pendingRemoval = nil
             await reload()
-            message = ("完成", output.isEmpty ? "已完成。" : output)
+            // Only what needs reading (a CLI's own output) stops the user; the rest is a passing note.
+            if output.count <= 60, !output.contains("\n") {
+                toast = Toast(text: output.isEmpty ? "已完成" : output)
+            } else {
+                message = ("完成", output)
+            }
         } catch {
             pendingRemoval = nil
             await reload() // a failed command may still have changed something
@@ -125,6 +132,7 @@ struct ToolManagerView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Spacer()
         }
@@ -156,6 +164,7 @@ struct ToolManagerView: View {
                     .background(selected ? Theme.accent(.claude).opacity(0.22) : Theme.ink.opacity(0.05), in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Spacer()
         }
@@ -317,10 +326,12 @@ struct ToolManagerView: View {
             Image(systemName: systemName)
                 .font(.system(size: 12))
                 .foregroundStyle(tint)
-                .frame(width: 22, height: 20)
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .help(help)
+        .accessibilityLabel(help)
     }
 
     @ViewBuilder
@@ -439,7 +450,7 @@ private struct AddSheet: View {
             Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.75))
             if multiline {
                 TextEditor(text: text)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(.system(size: 11.5))
                     .frame(height: 54)
                     .scrollContentBackground(.hidden)
                     .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
