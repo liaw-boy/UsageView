@@ -70,13 +70,17 @@ public actor LocalUsageScanner {
     private var loadedDiskCache = false
     private let diskCacheURL: URL
     /// The files and day each summary was made from: the 30-second check reuses it until one of them changes.
-    private var lastScan: [ProviderID: (stamp: Int, summary: LocalSpendSummary?)] = [:]
+    /// No stamp: a file could not be read, so the next check tries again.
+    private var lastScan: [ProviderID: (stamp: Int?, summary: LocalSpendSummary?)] = [:]
     private var lastCost: [ProviderID: (at: Date, seconds: TimeInterval)] = [:]
     private var lastSave: Date?
     private var needsSave = false
+    private var readFailed = false
+    private let geminiRoot: URL
 
-    /// `cacheURL` is for tests.
-    public init(cacheURL: URL? = nil) {
+    /// `cacheURL` and `geminiRoot` are for tests.
+    public init(cacheURL: URL? = nil, geminiRoot: URL? = nil) {
+        self.geminiRoot = geminiRoot ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini")
         diskCacheURL = cacheURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("QuotaBar/local-spend-cache-v7.json")
     }
@@ -137,6 +141,7 @@ public actor LocalUsageScanner {
         let stamp = Self.stamp(files, since: since)
         if let last = lastScan[provider], last.stamp == stamp { return last.summary }
 
+        readFailed = false
         let records: [Record]
         switch provider {
         case .claude:
@@ -155,7 +160,7 @@ public actor LocalUsageScanner {
             }
         }
         let summary = Self.summarize(records, provider: provider, now: now)
-        lastScan[provider] = (stamp, summary)
+        lastScan[provider] = (readFailed ? nil : stamp, summary)
         return summary
     }
 
@@ -637,12 +642,11 @@ public actor LocalUsageScanner {
     // MARK: - 3. Antigravity (`~/.gemini/antigravity*/conversations/*.db`)
 
     private func antigravityFiles(since: Date) -> [URL] {
-        let geminiDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini")
-        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: geminiDir.path) else { return [] }
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: geminiRoot.path) else { return [] }
         let convDirs = entries
             .filter { $0.hasPrefix("antigravity") && !$0.lowercased().contains("backup") }
             .sorted()
-            .map { geminiDir.appendingPathComponent($0).appendingPathComponent("conversations") }
+            .map { geminiRoot.appendingPathComponent($0).appendingPathComponent("conversations") }
 
         var dbFiles: [URL] = []
         var seenCanonical = Set<String>()
@@ -670,23 +674,31 @@ public actor LocalUsageScanner {
         if let cached = fileCache[path], cached.mtime == mtime, cached.size == size {
             return cached.records
         }
-        let parsed = Self.parseAntigravityDB(path: path)
+        guard let parsed = Self.parseAntigravityDB(path: path) else {
+            readFailed = true
+            return fileCache[path]?.records ?? []
+        }
         fileCache[path] = CachedFile(mtime: mtime, size: size, records: parsed)
         needsSave = true
         return parsed
     }
 
-    private static func parseAntigravityDB(path: String) -> [Record] {
+    /// nil when the database can't be read; empty when it holds no usage.
+    private static func parseAntigravityDB(path: String) -> [Record]? {
         return autoreleasepool {
-            let hasSteps = runSQLite(path: path, sql: "SELECT 1 FROM pragma_table_info('steps') WHERE name = 'metadata'") != nil
-            let stepCol = hasSteps
+            guard let columns = runSQLite(path: path, sql: """
+                SELECT (SELECT count(*) FROM pragma_table_info('gen_metadata') WHERE name IN ('idx', 'data')),
+                       (SELECT count(*) FROM pragma_table_info('steps') WHERE name IN ('idx', 'metadata'));
+                """)?.split(separator: "|"), columns.count == 2 else { return nil }
+            guard columns[0] == "2" else { return [] } // a new or different database, not a failure
+            let stepCol = columns[1] == "2"
                 ? " || '|' || COALESCE((SELECT CASE WHEN length(metadata) <= 32768 THEN hex(metadata) ELSE '' END FROM steps WHERE idx = g.idx), '')"
                 : ""
             let sql = """
             SELECT CASE WHEN length(g.data) <= 65536 THEN hex(g.data) ELSE '' END\(stepCol)
             FROM gen_metadata g WHERE g.data IS NOT NULL ORDER BY g.idx;
             """
-            guard let rawText = runSQLite(path: path, sql: sql) else { return [] }
+            guard let rawText = runSQLite(path: path, sql: sql) else { return nil }
 
             var out: [Record] = []
             for line in rawText.split(whereSeparator: \.isNewline) {
@@ -720,6 +732,7 @@ public actor LocalUsageScanner {
         }
     }
 
+    /// nil when the query failed; an empty answer is "".
     private static func runSQLite(path: String, sql: String) -> String? {
         // A WAL-mode DB with no -shm file cannot be opened with plain -readonly (idle CLI sessions),
         // so fall back to a read-only immutable snapshot, which needs no side files.
@@ -739,8 +752,7 @@ public actor LocalUsageScanner {
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else { return nil }
-        let s = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return s.isEmpty ? nil : s
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: - File Discovery & Cache
@@ -756,9 +768,13 @@ public actor LocalUsageScanner {
             return cached.records
         }
         guard size > 0, size <= 1_000_000_000 else { return [] }
-        let result: (records: [Record], parsedBytes: Int?) = autoreleasepool {
-            guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return ([], nil) }
+        let parsed: (records: [Record], parsedBytes: Int?)? = autoreleasepool {
+            guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
             return parser(data, cached?.records ?? [], cached?.parsedBytes)
+        }
+        guard let result = parsed else {
+            readFailed = true
+            return cached?.records ?? []
         }
         fileCache[path] = CachedFile(mtime: mtime, size: size, records: result.records, parsedBytes: result.parsedBytes)
         needsSave = true

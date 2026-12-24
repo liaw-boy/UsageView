@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 import XCTest
 @testable import QuotaBarCore
 
@@ -154,6 +155,61 @@ final class LocalScanTests: XCTestCase {
 
         try await scan(lines: 2, at: now.addingTimeInterval(32 * 60))
         XCTAssertGreaterThan(try Data(contentsOf: cache).count, first.count, "a log that grew is saved too, not only a new one")
+    }
+
+    /// Permissions change neither size nor modification time, so a remembered failure would hide the usage for good.
+    func testUnreadableFilesKeepTheirLastRecordsAndAreTriedAgain() async throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("agy-\(UUID().uuidString)")
+        let folder = home.appendingPathComponent("antigravity/conversations"), project = home.appendingPathComponent("projects/-demo")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.createDirectory(at: project, withIntermediateDirectories: true)
+        let old = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
+        setenv("CLAUDE_CONFIG_DIR", home.path, 1)
+        defer {
+            if let old { setenv("CLAUDE_CONFIG_DIR", old, 1) } else { unsetenv("CLAUDE_CONFIG_DIR") }
+            try? fm.removeItem(at: home)
+        }
+        let now = Date()
+        func varint(_ value: UInt64) -> [UInt8] { value < 128 ? [UInt8(value)] : [UInt8(value & 127) | 128] + varint(value >> 7) }
+        func field(_ number: UInt64, _ bytes: [UInt8]) -> [UInt8] { varint(number << 3 | 2) + varint(UInt64(bytes.count)) + bytes }
+        let time = field(9, field(4, varint(1 << 3) + varint(UInt64(now.timeIntervalSince1970))))
+        let reply = field(1, field(4, varint(2 << 3) + varint(10) + varint(3 << 3) + varint(5)) + time)
+        let hex = reply.map { String(format: "%02x", $0) }.joined()
+        func run(_ sql: String, in file: URL) {
+            var db: OpaquePointer?
+            sqlite3_open(file.path, &db)
+            XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+            sqlite3_close(db)
+        }
+        let used = folder.appendingPathComponent("used.db"), empty = folder.appendingPathComponent("empty.db")
+        run("CREATE TABLE gen_metadata (idx integer, data blob); INSERT INTO gen_metadata VALUES (1, x'\(hex)');", in: used)
+        run("CREATE TABLE other (x integer);", in: empty)
+        let log = project.appendingPathComponent("a.jsonl")
+        let line = #"{"type":"assistant","timestamp":"\#(now.formatted(.iso8601))","message":{"model":"claude-sonnet-4-6","usage":{"input_tokens":10,"output_tokens":5}}}"# + "\n"
+        try Data(line.utf8).write(to: log)
+
+        let scanner = LocalUsageScanner(cacheURL: home.appendingPathComponent("cache.json"), geminiRoot: home)
+        for (provider, file) in [(ProviderID.antigravity, used), (.claude, log)] {
+            func tokens() async -> Int? { await scanner.scan(provider: provider, now: now)?.monthTokens }
+            func readable(_ yes: Bool) throws { try fm.setAttributes([.posixPermissions: yes ? 0o600 : 0], ofItemAtPath: file.path) }
+            try readable(false)
+            var seen = await tokens()
+            XCTAssertNil(seen)
+            try readable(true)
+            seen = await tokens()
+            XCTAssertEqual(seen, 15, "\(provider): tried again")
+
+            if provider == .claude { try Data((line + line).utf8).write(to: log) } else { run("INSERT INTO gen_metadata VALUES (2, x'\(hex)');", in: used) }
+            try readable(false)
+            seen = await tokens()
+            XCTAssertEqual(seen, 15, "\(provider): the older records stay")
+            try readable(true)
+            seen = await tokens()
+            XCTAssertEqual(seen, 30, "\(provider)")
+        }
+        let cached = String(decoding: try Data(contentsOf: home.appendingPathComponent("cache.json")), as: UTF8.self)
+        XCTAssertTrue(cached.contains("empty.db"), "no usage is an answer, not a failure to repeat")
     }
 
     func testAutomaticScansStayWithinTheirBudget() {
