@@ -112,6 +112,8 @@ public enum OpenCodeDatabase {
         defer { sqlite3_close(db) }
         sqlite3_busy_timeout(db, 1500)
         sqlite3_exec(db, "PRAGMA query_only = 1", nil, nil, nil)
+        // Wait for a busy database once, here, not again in each of the statements below.
+        guard sqlite3_exec(db, "SELECT 1 FROM sqlite_master LIMIT 1", nil, nil, nil) == SQLITE_OK else { return nil }
 
         // Older databases have no `session_v2`; the directory column is then just NULL. The project join is optional:
         // if its columns ever change, fall back to the plain query so spend keeps working.
