@@ -73,6 +73,21 @@ final class JSONCTextTests: XCTestCase {
         XCTAssertTrue(out.contains(#"\"drop\": here"#))
     }
 
+    func testRemovingTheLastKeyKeepsOtherComments() throws {
+        func removing(_ text: String) throws -> String {
+            let out = try JSONCText.removingKey(path: ["drop"], in: text)
+            XCTAssertNotNil(JSONCText.object(out), out)
+            return out
+        }
+        XCTAssertEqual(try removing("{\n  \"a\": 1, // about a\n  \"drop\": 2 // about drop\n}"), "{\n  \"a\": 1 // about a\n}")
+        XCTAssertEqual(try removing("{\n  \"a\": 1,\n  // heading\n  \"drop\": 2\n}"), "{\n  \"a\": 1\n  // heading\n}")
+        XCTAssertEqual(try removing("{\n  \"a\": 1,\n  \"drop\": 2\n}"), "{\n  \"a\": 1\n}")
+        XCTAssertEqual(try removing("{\"a\": 1, \"drop\": 2}"), "{\"a\": 1}")
+        // Block comments over several lines, ending or starting on the entry's own line.
+        XCTAssertTrue(try removing("{\n  \"a\": 1,\n  /* two\n  lines */ \"drop\": 2\n}").contains("/* two\n  lines */"))
+        XCTAssertTrue(try removing("{\n  \"drop\": 2, /* two\n  lines */\n  \"a\": 1\n}").contains("/* two\n  lines */"))
+    }
+
     func testMissingKeyThrowsAndMalformedThrows() {
         XCTAssertThrowsError(try JSONCText.removingKey(path: ["mcp", "servers", "nope"], in: #"{"mcp":{"servers":{}}}"#))
         XCTAssertThrowsError(try JSONCText.removingKey(path: ["mcp"], in: "{ not json"))

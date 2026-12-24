@@ -167,6 +167,7 @@ public enum JSONCText {
 
         var start = target.keyStart
         var end = target.valueEnd
+        var loneComma: Int?
 
         // Take the following comma when there is one, otherwise the preceding comma (the entry was last).
         var after = skipWS(scan, end)
@@ -176,16 +177,20 @@ public enum JSONCText {
         } else {
             var before = start - 1
             while before >= 0, scan[before].isWhitespace { before -= 1 }
-            if before >= 0, scan[before] == "," { start = before }
+            if before >= 0, scan[before] == "," {
+                // A comment in between belongs to the previous entry and stays.
+                if original[before..<start].dropFirst().allSatisfy(\.isWhitespace) { start = before } else { loneComma = before }
+            }
         }
 
         // Swallow the now-empty line so the file keeps its shape.
         var lineStart = start - 1
-        while lineStart >= 0, scan[lineStart] == " " || scan[lineStart] == "\t" { lineStart -= 1 }
-        if lineStart >= 0, isNewline(scan[lineStart]) {
+        while lineStart >= 0, original[lineStart] == " " || original[lineStart] == "\t" { lineStart -= 1 }
+        if lineStart >= 0, isNewline(original[lineStart]) {
             var tail = end
             while tail < scan.count, scan[tail] == " " || scan[tail] == "\t" { tail += 1 }
-            if tail < scan.count, isNewline(scan[tail]) {
+            let comment = String(original[end..<tail]) // on the same line; one that goes on below must not be cut in half
+            if tail < scan.count, isNewline(scan[tail]), !comment.contains("/*") || comment.contains("*/") {
                 start = lineStart
                 end = tail
             }
@@ -193,6 +198,7 @@ public enum JSONCText {
 
         var result = original
         result.removeSubrange(start..<end)
+        if let loneComma { result.remove(at: loneComma) }
         return String(result)
     }
 }
