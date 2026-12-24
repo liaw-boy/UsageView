@@ -215,7 +215,7 @@ public actor LocalUsageScanner {
         var dayStr = ""
         var modelNames: [String?: String] = [:]
 
-        for r in records where r.timestamp >= since {
+        for r in records where r.timestamp >= since && (0..<Parse.maxTokens).contains(r.tokens) && r.costUSD.isFinite {
             if r.timestamp < day.start || r.timestamp >= day.end {
                 day = cal.dateInterval(of: .day, for: r.timestamp) ?? DateInterval(start: r.timestamp, duration: 0)
                 dayStr = dateFormatter.string(from: r.timestamp)
@@ -434,15 +434,16 @@ public actor LocalUsageScanner {
             let objStart = data.index(usageRange.lowerBound, offsetBy: 8) // points to `{`
             guard let usageSlice = extractBalancedJSONObject(in: data[objStart..<lineEnd], from: objStart),
                   let usage = (try? JSONSerialization.jsonObject(with: Data(usageSlice))) as? [String: Any],
-                  let inTok = (usage["input_tokens"] as? NSNumber)?.intValue,
-                  let outTok = (usage["output_tokens"] as? NSNumber)?.intValue
+                  let input = usage["input_tokens"] as? NSNumber, let inTok = Parse.tokens(input),
+                  let output = usage["output_tokens"] as? NSNumber, let outTok = Parse.tokens(output)
             else { continue }
 
             let cacheCreateObj = usage["cache_creation"] as? [String: Any]
-            let cacheWrite5m = (cacheCreateObj?["ephemeral_5m_input_tokens"] as? NSNumber)?.intValue
-                ?? (usage["cache_creation_input_tokens"] as? NSNumber)?.intValue ?? 0
-            let cacheWrite1h = (cacheCreateObj?["ephemeral_1h_input_tokens"] as? NSNumber)?.intValue ?? 0
-            let cacheRead = (usage["cache_read_input_tokens"] as? NSNumber)?.intValue ?? 0
+            guard let cacheWrite5m = Parse.tokens(cacheCreateObj?["ephemeral_5m_input_tokens"] as? NSNumber
+                      ?? usage["cache_creation_input_tokens"]),
+                  let cacheWrite1h = Parse.tokens(cacheCreateObj?["ephemeral_1h_input_tokens"]),
+                  let cacheRead = Parse.tokens(usage["cache_read_input_tokens"])
+            else { continue }
             let totalTokens = inTok + cacheWrite5m + cacheWrite1h + cacheRead + outTok
             guard totalTokens > 0 else { continue }
 
@@ -554,8 +555,14 @@ public actor LocalUsageScanner {
         var out: [Record] = []
         var currentModel = "gpt-5.3-codex"
         var currentProject: String?
-        var prevIn = 0, prevCached = 0, prevOut = 0, prevReason = 0
+        var previous = [0, 0, 0, 0]
         var hasPrevTotal = false
+        /// Input, cached input, output and reasoning output; nil when one of them can't be real.
+        func counts(_ usage: [String: Any], missing: [Int] = [0, 0, 0, 0]) -> [Int]? {
+            let keys = ["input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens"]
+            let all = zip(keys, missing).compactMap { Parse.tokens(usage[$0], missing: $1) }
+            return all.count == keys.count ? all : nil
+        }
 
         let sessionMetaMarker = Data(#""session_meta""#.utf8)
         let turnContextMarker = Data(#""turn_context""#.utf8)
@@ -587,48 +594,32 @@ public actor LocalUsageScanner {
             else { continue }
 
             let info = payload?["info"] as? [String: Any]
-            let inTok: Int
-            let cachedTok: Int
-            let outTok: Int
-            let reasonTok: Int
-
+            let used: [Int]
+            let total = info?["total_token_usage"] as? [String: Any]
             if let last = info?["last_token_usage"] as? [String: Any] {
-                if let tot = info?["total_token_usage"] as? [String: Any] {
-                    let tIn = (tot["input_tokens"] as? NSNumber)?.intValue ?? prevIn
-                    let tCached = (tot["cached_input_tokens"] as? NSNumber)?.intValue ?? prevCached
-                    let tOut = (tot["output_tokens"] as? NSNumber)?.intValue ?? prevOut
-                    let tReason = (tot["reasoning_output_tokens"] as? NSNumber)?.intValue ?? prevReason
+                if let total {
+                    guard let sum = counts(total, missing: previous) else { continue }
                     // Codex emits duplicate token_count events with identical cumulative totals; skip repeats.
-                    if hasPrevTotal && tIn == prevIn && tCached == prevCached && tOut == prevOut && tReason == prevReason {
-                        continue
-                    }
-                    prevIn = tIn; prevCached = tCached; prevOut = tOut; prevReason = tReason
+                    if hasPrevTotal && sum == previous { continue }
+                    previous = sum
                     hasPrevTotal = true
                 }
-                inTok = (last["input_tokens"] as? NSNumber)?.intValue ?? 0
-                cachedTok = (last["cached_input_tokens"] as? NSNumber)?.intValue ?? 0
-                outTok = (last["output_tokens"] as? NSNumber)?.intValue ?? 0
-                reasonTok = (last["reasoning_output_tokens"] as? NSNumber)?.intValue ?? 0
-            } else if let tot = info?["total_token_usage"] as? [String: Any] {
-                let tIn = (tot["input_tokens"] as? NSNumber)?.intValue ?? 0
-                let tCached = (tot["cached_input_tokens"] as? NSNumber)?.intValue ?? 0
-                let tOut = (tot["output_tokens"] as? NSNumber)?.intValue ?? 0
-                let tReason = (tot["reasoning_output_tokens"] as? NSNumber)?.intValue ?? 0
-                inTok = max(0, tIn - prevIn)
-                cachedTok = max(0, tCached - prevCached)
-                outTok = max(0, tOut - prevOut)
-                reasonTok = max(0, tReason - prevReason)
-                prevIn = tIn; prevCached = tCached; prevOut = tOut; prevReason = tReason
+                guard let counted = counts(last) else { continue }
+                used = counted
+            } else if let total, let sum = counts(total) {
+                used = zip(sum, previous).map { max(0, $0 - $1) }
+                previous = sum
                 hasPrevTotal = true
             } else {
                 continue
             }
+            let inTok = used[0], cachedTok = used[1], outTok = used[2], reasonTok = used[3]
 
             // In OpenAI / Codex responses, `output_tokens` already includes `reasoning_output_tokens`
             // (`input_tokens + output_tokens == total_tokens`); only fall back to `reasonTok` if `outTok` is 0.
             let effectiveOut = outTok > 0 ? outTok : reasonTok
-            let total = inTok + effectiveOut
-            guard total > 0 else { continue }
+            let tokens = inTok + effectiveOut
+            guard tokens > 0 else { continue }
             let model = (payload?["model"] as? String) ?? (info?["model"] as? String) ?? currentModel
             let cost = ModelRateTable.estimateCodexCost(
                 model: model,
@@ -637,7 +628,7 @@ public actor LocalUsageScanner {
                 output: effectiveOut
             )
             let uncached = ModelRateTable.estimateCodexCost(model: model, input: inTok, cached: 0, output: effectiveOut)
-            out.append(Record(timestamp: ts, tokens: total, costUSD: cost, dedupKey: nil, isSidechain: false, model: model,
+            out.append(Record(timestamp: ts, tokens: tokens, costUSD: cost, dedupKey: nil, isSidechain: false, model: model,
                               project: currentProject, cacheSavedUSD: uncached - cost))
         }
         return out
@@ -958,7 +949,7 @@ enum ProtoDecode {
               let usage = bytesField(4, in: wrapped)
         else { return nil }
         let counts = [1, 2, 3, 5].map { varintField($0, in: usage) ?? 0 }
-        guard counts.allSatisfy({ $0 < 1 << 40 }) else { return nil } // damaged record
+        guard counts.allSatisfy({ $0 < Parse.maxTokens }) else { return nil } // damaged record
         let sysPrompt = Int(counts[0]), inTok = Int(counts[1]), outTok = Int(counts[2]), cacheTok = Int(counts[3])
         guard inTok > 0 || outTok > 0 || cacheTok > 0 else { return nil }
 

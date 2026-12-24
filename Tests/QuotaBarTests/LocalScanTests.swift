@@ -12,6 +12,34 @@ final class LocalScanTests: XCTestCase {
         for bad in ["", "2030-06-12", "2030-13-40T10:00:00Z", "soon"] { XCTAssertNil(Parse.date(bad), bad) }
     }
 
+    func testAbsurdTokenCountsAreSkippedInsteadOfCrashing() throws {
+        let huge = "9000000000000000000"
+        func claude(_ usage: String) -> String {
+            #"{"type":"assistant","timestamp":"2030-06-12T10:00:00Z","message":{"model":"claude-sonnet-4-6","usage":{\#(usage)}}}"#
+        }
+        let claudeLog = [
+            claude(#""input_tokens":\#(huge),"output_tokens":\#(huge)"#), claude(#""input_tokens":1e300,"output_tokens":5"#),
+            claude(#""input_tokens":-5,"output_tokens":50"#), claude(#""input_tokens":1,"output_tokens":1,"cache_read_input_tokens":\#(huge)"#),
+            claude(#""input_tokens":10,"output_tokens":5,"cache_creation":{"ephemeral_5m_input_tokens":null},"cache_creation_input_tokens":2"#),
+        ].joined(separator: "\n")
+        XCTAssertEqual(LocalUsageScanner.parseClaudeJSONL(Data(claudeLog.utf8)).map(\.tokens), [17])
+
+        func codex(_ info: String) -> String {
+            #"{"type":"event_msg","timestamp":"2030-06-12T10:00:00Z","payload":{"type":"token_count","info":{\#(info)}}}"#
+        }
+        let codexLog = [
+            codex(#""total_token_usage":{"input_tokens":10,"output_tokens":5}"#),
+            codex(#""total_token_usage":{"input_tokens":\#(huge),"output_tokens":\#(huge)}"#),
+            codex(#""last_token_usage":{"input_tokens":\#(huge),"output_tokens":\#(huge)}"#),
+            codex(#""total_token_usage":{"input_tokens":20,"output_tokens":10}"#), // still counted from the last believable total
+        ].joined(separator: "\n")
+        XCTAssertEqual(LocalUsageScanner.parseCodexJSONL(Data(codexLog.utf8)).map(\.tokens), [15, 15])
+
+        let now = Date()
+        let records = [Int.max, Int.max, -1, 7].map { LocalUsageScanner.Record(timestamp: now, tokens: $0, costUSD: 1) }
+        XCTAssertEqual(LocalUsageScanner.summarize(records, provider: .claude, now: now)?.monthTokens, 7)
+    }
+
     /// The scan runs every 30 seconds: unchanged logs reuse the last summary, but every kind of change must be seen.
     func testRepeatedScanSeesNewLinesNewFilesDeletedFilesAndANewDay() async throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("scan-\(UUID().uuidString)")

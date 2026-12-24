@@ -148,12 +148,18 @@ public enum OpenCodeDatabase {
             func text(_ i: Int32) -> String {
                 sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? ""
             }
+            let cost = sqlite3_column_double(stmt, 3)
+            // Read as Double: an absurd sum doesn't fit SQLite's integers. Such rows would overflow or bury the real numbers.
+            guard let tokens = Parse.tokens(sqlite3_column_double(stmt, 4)), cost >= 0, cost < 1e6 else {
+                status = sqlite3_step(stmt)
+                continue
+            }
             out.append(OpenCodeUsageRecord(
                 timestamp: Date(timeIntervalSince1970: ms / 1000),
                 providerID: text(1),
                 modelID: text(2),
-                costUSD: sqlite3_column_double(stmt, 3),
-                tokens: Int(sqlite3_column_int64(stmt, 4)),
+                costUSD: cost,
+                tokens: tokens,
                 directory: sqlite3_column_text(stmt, 5).map { String(cString: $0) }
             ))
             status = sqlite3_step(stmt)

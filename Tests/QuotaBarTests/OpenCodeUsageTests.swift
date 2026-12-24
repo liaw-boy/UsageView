@@ -74,6 +74,22 @@ final class OpenCodeUsageTests: XCTestCase {
         XCTAssertEqual(records[0].tokens, 36)
     }
 
+    func testRowsWithAbsurdNumbersAreSkipped() throws {
+        let path = try makeDatabase()
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var db: OpaquePointer?
+        sqlite3_open(path, &db)
+        for (i, numbers) in [
+            #""cost":1,"tokens":{"input":9000000000000000000}"#,
+            #""cost":1,"tokens":{"input":9000000000000000000,"output":9000000000000000000}"#,
+            #""cost":1e300,"tokens":{"input":1}"#, #""cost":9e999,"tokens":{"input":1}"#, #""cost":-1e300,"tokens":{"input":1}"#,
+        ].enumerated() {
+            XCTAssertEqual(sqlite3_exec(db, "INSERT INTO session_message VALUES ('x\(i)','s','assistant',9,9999999999999,0,'{\(numbers)}')", nil, nil, nil), SQLITE_OK)
+        }
+        sqlite3_close(db)
+        XCTAssertEqual(OpenCodeDatabase.records(at: path, since: .distantPast)?.map(\.tokens), [36])
+    }
+
     func testReadsSessionDirectoryWhenSessionTableExists() throws {
         let path = try makeDatabase()
         defer { try? FileManager.default.removeItem(atPath: path) }

@@ -58,6 +58,15 @@ enum Parse {
         return n.flatMap { abs($0) < 1e15 ? $0 : nil }
     }
 
+    static let maxTokens = 1 << 40
+
+    /// A token count from a local log: `missing` when there is none, nil when no single reply can have used that many.
+    /// Adding such numbers up would overflow and crash, so callers skip the whole entry.
+    static func tokens(_ v: Any?, missing: Int = 0) -> Int? {
+        guard let n = v as? NSNumber else { return missing }
+        return n.doubleValue >= 0 && n.doubleValue < Double(maxTokens) ? n.intValue : nil
+    }
+
     private static let isoFractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
     private static let isoWhole = Date.ISO8601FormatStyle()
 
