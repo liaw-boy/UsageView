@@ -681,7 +681,9 @@ public struct ConversationManagerView: View {
     }
 
     private func trashSession(_ session: ConversationSession) {
-        guard trashing.insert(session.mainFilePath).inserted else { return }
+        // A row that is fading out still takes clicks; its conversation is already gone from the list.
+        guard sessions.contains(where: { $0.mainFilePath == session.mainFilePath }),
+              trashing.insert(session.mainFilePath).inserted else { return }
         Task {
             defer { trashing.remove(session.mainFilePath) }
             do {
