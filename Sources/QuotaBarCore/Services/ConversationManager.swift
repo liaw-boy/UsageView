@@ -293,8 +293,9 @@ public actor ConversationManager {
                 let projPath = hInfo?.project ?? decodedProject
                 let createdAt = hInfo?.createdAt ?? mainMtime
                 // Times written by Claude Code itself, never corrupted by Finder opening. history.jsonl only has prompts
-                // typed in the terminal, so the log's own last time decides whether the session is really old.
-                let updatedAt = [hInfo?.updatedAt, lastClaudeTimestamp(in: file)].compactMap { $0 }.max() ?? latestFileMtime
+                // typed in the terminal, so the log's own last time decides whether the session is really old. Without one (a huge last line), the file's
+                // own time does: too new is harmless, too old would offer a conversation in use for cleanup.
+                let updatedAt = max(hInfo?.updatedAt ?? .distantPast, lastClaudeTimestamp(in: file) ?? latestFileMtime)
 
                 // If prompt is empty, read the first user prompt from the file
                 if prompt.isEmpty {

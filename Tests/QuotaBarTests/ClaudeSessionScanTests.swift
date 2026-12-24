@@ -31,6 +31,18 @@ final class ClaudeSessionScanTests: XCTestCase {
         XCTAssertTrue(ConversationManager.cleanupCandidates(from: sessions, minAgeDays: 30, minSizeMB: 0, now: now).isEmpty)
     }
 
+    func testSessionEndingInAHugeLineIsNotJudgedByItsOldPrompt() async throws {
+        let old = Date().addingTimeInterval(-40 * 86_400)
+        try write("history.jsonl", [["sessionId": "s4", "display": "start", "project": "/demo", "timestamp": old.timeIntervalSince1970 * 1000]])
+        try write("projects/-demo/s4.jsonl", [
+            ["type": "user", "timestamp": old.formatted(.iso8601), "message": ["content": "start"]],
+            ["type": "user", "timestamp": Date().formatted(.iso8601), "message": ["content": String(repeating: "x", count: 5 * 1024 * 1024)]],
+        ])
+        let sessions = await ConversationManager(claudeHome: home).scanClaudeSessions()
+        XCTAssertEqual(sessions.count, 1)
+        XCTAssertTrue(ConversationManager.cleanupCandidates(from: sessions, minAgeDays: 30, minSizeMB: 0).isEmpty)
+    }
+
     func testOldSessionWhoseFileWasOnlyTouchedStaysACandidate() async throws {
         let old = Date().addingTimeInterval(-40 * 86_400)
         try write("projects/-demo/s2.jsonl", [["type": "user", "timestamp": old.formatted(.iso8601), "message": ["content": "start"]]])
