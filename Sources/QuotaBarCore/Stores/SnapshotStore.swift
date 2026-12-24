@@ -482,7 +482,7 @@ public final class SnapshotStore: ObservableObject {
             ],
             fetchedAt: now,
             planName: "Max 5x",
-            localSpend: LocalSpendSummary(todayCostUSD: 18.40, todayTokens: 2_450_000, monthCostUSD: 342.80, monthTokens: 48_900_000)
+            localSpend: LocalSpendSummary(todayCostUSD: 18.40, todayTokens: 2_450_000, weekCostUSD: 96.20, weekTokens: 13_700_000, monthCostUSD: 342.80, monthTokens: 48_900_000)
         )
         states[.codex]?.snapshot = ProviderSnapshot(
             provider: .codex,
@@ -493,7 +493,7 @@ public final class SnapshotStore: ObservableObject {
             fetchedAt: now,
             planName: "Plus",
             extraUsageText: "點數餘額 $12.80 · 320 點",
-            localSpend: LocalSpendSummary(todayCostUSD: 6.20, todayTokens: 1_120_000, monthCostUSD: 118.50, monthTokens: 21_400_000)
+            localSpend: LocalSpendSummary(todayCostUSD: 6.20, todayTokens: 1_120_000, weekCostUSD: 31.40, weekTokens: 5_900_000, monthCostUSD: 118.50, monthTokens: 21_400_000)
         )
         states[.opencode]?.snapshot = ProviderSnapshot(
             provider: .opencode,
@@ -513,7 +513,7 @@ public final class SnapshotStore: ObservableObject {
             ],
             fetchedAt: now,
             planName: "Pro",
-            localSpend: LocalSpendSummary(todayCostUSD: 24.60, todayTokens: 4_850_000, monthCostUSD: 412.90, monthTokens: 82_300_000)
+            localSpend: LocalSpendSummary(todayCostUSD: 24.60, todayTokens: 4_850_000, weekCostUSD: 118.60, weekTokens: 23_100_000, monthCostUSD: 412.90, monthTokens: 82_300_000)
         )
     }
 }
