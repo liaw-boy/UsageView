@@ -122,11 +122,14 @@ public actor LocalUsageScanner {
     }
 
     /// `automatic`: a timer asked, so the previous summary will do if another scan would cost too much.
-    public func scan(provider: ProviderID, now: Date = Date(), automatic: Bool = false) -> LocalSpendSummary? {
+    /// `saved`: what is on screen, kept when nothing can be read; nil as an answer means there is no usage.
+    public func scan(provider: ProviderID, now: Date = Date(), automatic: Bool = false, saved: LocalSpendSummary? = nil) -> LocalSpendSummary? {
         if automatic, let last = lastCost[provider], let summary = lastScan[provider]?.summary,
-           Calendar.current.isDate(last.at, inSameDayAs: now), Self.isTooSoon(lastAt: last.at, seconds: last.seconds, now: now) { return summary }
+           Calendar.current.isDate(last.at, inSameDayAs: now), Self.isTooSoon(lastAt: last.at, seconds: last.seconds, now: now) { return summary.carriedOver(to: now) }
         let start = ContinuousClock.now
-        defer { lastCost[provider] = (now, (ContinuousClock.now - start) / .seconds(1)) }
+        var databaseFailed = false
+        // Mostly time spent waiting for a busy database: that must not postpone the next try.
+        defer { if !databaseFailed { lastCost[provider] = (now, (ContinuousClock.now - start) / .seconds(1)) } }
         ensureDiskCacheLoaded(now: now)
         defer { saveDiskCacheIfDue(now: now) }
         guard let since = Calendar.current.date(byAdding: .day, value: -29, to: Calendar.current.startOfDay(for: now))
@@ -152,14 +155,18 @@ public actor LocalUsageScanner {
             records = files.flatMap(cachedAntigravityRecords)
         case .opencode:
             let rows = OpenCodeDatabase.records(since: since)
-            // Busy right now: keep the last numbers and try again on the next check.
-            if rows == nil, OpenCodeDatabase.exists() { return lastScan[provider]?.summary }
+            // Busy or damaged: keep the last numbers and try again on the next check.
+            if rows == nil, OpenCodeDatabase.exists() {
+                databaseFailed = true
+                return (lastScan[provider]?.summary ?? saved)?.carriedOver(to: now)
+            }
             records = (rows ?? []).map {
                 Record(timestamp: $0.timestamp, tokens: $0.tokens, costUSD: $0.costUSD, model: $0.modelID,
                        vendor: $0.providerID.isEmpty ? nil : $0.providerID, project: Self.projectName($0.directory))
             }
         }
-        let summary = Self.summarize(records, provider: provider, now: now)
+        var summary = Self.summarize(records, provider: provider, now: now)
+        if readFailed, summary == nil { summary = (lastScan[provider]?.summary ?? saved)?.carriedOver(to: now) }
         lastScan[provider] = (readFailed ? nil : stamp, summary)
         return summary
     }

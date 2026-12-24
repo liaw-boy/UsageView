@@ -351,7 +351,7 @@ public final class SnapshotStore: ObservableObject {
     public func refreshLocalMetadata(automatic: Bool = false) async {
         var anyChanged = false
         for id in trackedProviders where states[id]?.snapshot != nil {
-            let spend = await LocalUsageScanner.shared.scan(provider: id, automatic: automatic)
+            let spend = await LocalUsageScanner.shared.scan(provider: id, automatic: automatic, saved: states[id]?.snapshot?.localSpend)
             // Read after the scan: a fetch may have replaced the snapshot meanwhile and must not be overwritten.
             guard var snap = states[id]?.snapshot else { continue }
             var changed = false

@@ -212,6 +212,50 @@ final class LocalScanTests: XCTestCase {
         XCTAssertTrue(cached.contains("empty.db"), "no usage is an answer, not a failure to repeat")
     }
 
+    func testBusyOrDamagedOpenCodeDatabaseKeepsTheLastCostButNotAsTodays() async throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("xdg-\(UUID().uuidString)")
+        let file = home.appendingPathComponent("opencode/opencode.db"), cache = home.appendingPathComponent("cache.json")
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let old = ProcessInfo.processInfo.environment["XDG_DATA_HOME"]
+        setenv("XDG_DATA_HOME", home.path, 1)
+        defer {
+            if let old { setenv("XDG_DATA_HOME", old, 1) } else { unsetenv("XDG_DATA_HOME") }
+            try? fm.removeItem(at: home)
+        }
+        let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!, tomorrow = now.addingTimeInterval(86_400)
+        let row = #"{"model":{"id":"fake-model","providerID":"demo"},"cost":0.5,"tokens":{"input":10}}"#
+        var db: OpaquePointer?
+        sqlite3_open(file.path, &db)
+        defer { sqlite3_close(db) }
+        func run(_ sql: String) { XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK) }
+        run("CREATE TABLE session_message (id text PRIMARY KEY, session_id text, type text, time_created integer, data text);")
+        func add(_ id: Int) { run("INSERT INTO session_message VALUES ('\(id)','s','assistant',\(Int64(now.timeIntervalSince1970 * 1000)),'\(row)');") }
+        add(1)
+        let scanner = LocalUsageScanner(cacheURL: cache)
+        let good = await scanner.scan(provider: .opencode, now: now)
+        XCTAssertEqual(good?.todayCostUSD, 0.5)
+
+        // Busy on the first scan after a launch, and on a later one.
+        run("BEGIN EXCLUSIVE;")
+        let relaunched = LocalUsageScanner(cacheURL: cache)
+        let kept = await relaunched.scan(provider: .opencode, now: now, saved: good)
+        XCTAssertEqual(kept, good)
+        let nextDay = await scanner.scan(provider: .opencode, now: tomorrow, automatic: true)
+        XCTAssertEqual(nextDay?.monthCostUSD, 0.5)
+        XCTAssertEqual(nextDay?.todayCostUSD, 0, "yesterday's cost is not today's")
+        XCTAssertEqual(nextDay?.models.map(\.todayTokens), [0])
+        run("COMMIT;")
+        add(2)
+        let retried = await scanner.scan(provider: .opencode, now: tomorrow.addingTimeInterval(30), automatic: true)
+        XCTAssertEqual(retried?.monthCostUSD, 1, "the wait for the busy database does not postpone the next check")
+
+        try Data("not a database".utf8).write(to: file)
+        let damaged = await LocalUsageScanner(cacheURL: cache).scan(provider: .opencode, now: tomorrow, saved: good)
+        XCTAssertEqual(damaged?.monthCostUSD, 0.5)
+        XCTAssertEqual(damaged?.todayTokens, 0)
+    }
+
     func testAutomaticScansStayWithinTheirBudget() {
         let now = Date(timeIntervalSince1970: 1_900_000_000)
         func tooSoon(_ seconds: Double, after elapsed: Double) -> Bool {

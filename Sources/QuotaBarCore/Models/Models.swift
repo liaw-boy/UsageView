@@ -223,6 +223,25 @@ public struct LocalSpendSummary: Codable, Sendable, Equatable {
         self.cacheSavedUSD = cacheSavedUSD
     }
 
+    /// For showing an older summary while the source can't be read: what was today's usage then isn't any more.
+    /// shortcut: 7D / 30D keep covering the older days until the next successful read.
+    func carriedOver(to now: Date) -> LocalSpendSummary {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard hourlyAnchorDay != f.string(from: now) else { return self }
+        return LocalSpendSummary(
+            todayCostUSD: 0, todayTokens: 0, weekCostUSD: weekCostUSD, weekTokens: weekTokens,
+            monthCostUSD: monthCostUSD, monthTokens: monthTokens,
+            models: models.map {
+                ModelSpendBreakdown(model: $0.model, vendor: $0.vendor, weekCostUSD: $0.weekCostUSD, weekTokens: $0.weekTokens,
+                                    monthCostUSD: $0.monthCostUSD, monthTokens: $0.monthTokens)
+            },
+            dailyHistory: dailyHistory, hourlyTokens: hourlyTokens, hourlyRequests: hourlyRequests, hourlyAnchorDay: hourlyAnchorDay,
+            sidechainTokens: sidechainTokens, projects: projects, cacheSavedUSD: cacheSavedUSD
+        )
+    }
+
     public enum CodingKeys: String, CodingKey {
         case todayCostUSD, todayTokens, weekCostUSD, weekTokens, monthCostUSD, monthTokens, models, dailyHistory
         case hourlyTokens, hourlyRequests, hourlyAnchorDay, sidechainTokens, projects, cacheSavedUSD
