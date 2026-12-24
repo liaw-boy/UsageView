@@ -61,6 +61,11 @@ public struct MetricLine: Codable, Sendable, Identifiable, Equatable {
         return resetsAt == nil || pool != nil
     }
 
+    /// The window has ended and the numbers of the next one are not here yet.
+    public func isWaitingForNewWindow(now: Date = Date()) -> Bool {
+        !isNotStarted && (resetsAt.map { $0 <= now } ?? false)
+    }
+
     public var pace: Pace? { Pace.evaluate(usedPercent: usedPercent, resetsAt: resetsAt, periodSeconds: periodSeconds) }
 
     /// Fraction (0...1) of the current window's time period that has already elapsed.
@@ -353,10 +358,13 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
     }
 
     /// What the menu bar item says in words, for its tooltip and VoiceOver: "Claude：5 小時剩餘 72%，每週剩餘 86%".
-    public func summary(showRemaining: Bool) -> String {
+    public func summary(showRemaining: Bool, now: Date = Date()) -> String {
         var parts: [String] = []
-        for (name, used) in [("5 小時", sessionPercent), ("每週", weeklyPercent)] {
-            guard let used else { continue }
+        for (name, kind) in [("5 小時", WindowKind.session), ("每週", .weekly)] {
+            guard let line = primaryLine(kind) else { continue }
+            // OpenCode's "reset" only means its oldest record expired: the rest of the usage still counts.
+            if provider != .opencode, line.isWaitingForNewWindow(now: now) { parts.append("\(name)已重置、待更新"); continue }
+            let used = line.usedPercent
             let shown = showRemaining ? max(0, 100 - used) : used
             parts.append("\(name)\(showRemaining ? "剩餘" : "已用") \(Int(shown.rounded()))%")
         }

@@ -895,7 +895,7 @@ private struct MetricBarRow: View {
 
     /// The window already rolled over, so the cached percentage describes a window that no longer exists.
     private var isWaitingForNewWindow: Bool {
-        !line.isNotStarted && (line.resetsAt.map { $0 <= Date() } ?? false)
+        line.isWaitingForNewWindow()
     }
 
     /// What follows the percentage.

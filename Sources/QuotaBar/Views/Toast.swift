@@ -29,12 +29,13 @@ private struct ToastHost: View {
                         .foregroundStyle(Theme.ink)
                     if let undo = toast.undo {
                         Button("復原") {
+                            guard item?.id == toast.id else { return } // a toast that is fading out still takes clicks
                             item = nil
                             undo()
                         }
                         .buttonStyle(PressableButtonStyle())
                         .foregroundStyle(Theme.info)
-                        .help("放回原處（⌘Z）")
+                        .help(undoShortcut ? "放回原處（⌘Z）" : "放回原處")
                         .keyboardShortcut(undoShortcut ? KeyboardShortcut("z") : nil)
                     }
                 }

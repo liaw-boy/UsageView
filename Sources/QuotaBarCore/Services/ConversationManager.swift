@@ -588,7 +588,7 @@ public actor ConversationManager {
     public struct RollbackFailed: LocalizedError {
         let files: Int
         public var errorDescription: String? {
-            "只移動了一部分，且有 \(files) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。"
+            "只移動了一部分，且有 \(files) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」；原處已有同名檔案時，請先不要放回。"
         }
     }
 

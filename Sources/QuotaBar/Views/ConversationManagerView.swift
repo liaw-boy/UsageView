@@ -20,6 +20,7 @@ public struct ConversationManagerView: View {
     @State private var toast: Toast?
     @State private var trashing: Set<String> = [] // files being moved, so a second click does nothing
     @State private var lastTrash: ConversationManager.TrashResult? // what the undo on screen would put back
+    @State private var cleanupRequested: Date? // when the cleanup button was pressed
     @FocusState private var searchFocused: Bool
 
     enum ProviderFilter: Hashable {
@@ -73,6 +74,16 @@ public struct ConversationManagerView: View {
         .panelSized(embedded: embedded)
         .task {
             await loadData()
+        }
+        // Cancelled when the page goes away, so the question never appears over something else.
+        .task(id: cleanupRequested) {
+            guard let scannedAt = cleanupRequested else { return }
+            await loadData() // the list may be hours old
+            // Also when cancelled: a reopened window keeps its state and would ask by itself.
+            if cleanupRequested == scannedAt { cleanupRequested = nil }
+            guard !Task.isCancelled else { return }
+            // A modal dialog opened inside a task would hold up everything else on the main thread.
+            RunLoop.main.perform { MainActor.assumeIsolated { cleanOldSessionsPrompt(scannedAt: scannedAt) } }
         }
         .alert(alert?.title ?? "", isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })) {
             Button("好", role: .cancel) {}
@@ -218,13 +229,7 @@ public struct ConversationManagerView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button {
-                    guard !isLoading else { return }
-                    let scannedAt = Date()
-                    Task {
-                        await loadData() // the list may be hours old
-                        // A modal dialog opened inside a task would hold up everything else on the main thread.
-                        RunLoop.main.perform { MainActor.assumeIsolated { cleanOldSessionsPrompt(scannedAt: scannedAt) } }
-                    }
+                    cleanupRequested = Date()
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "trash")
@@ -239,6 +244,7 @@ public struct ConversationManagerView: View {
                     .overlay(Capsule().strokeBorder(Theme.positive.opacity(0.35), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
+                .disabled(isLoading)
                 .help("將超過 \(settings.cleanupMinAgeDays) 天且大於 \(settings.cleanupMinSizeMB) MB 的對話移至垃圾桶")
 
                 Menu {
@@ -707,7 +713,7 @@ public struct ConversationManagerView: View {
                 offerUndo(result)
             } catch CocoaError.fileNoSuchFile {
                 await loadData()
-                alert = ("這筆對話已經不在了", "檔案可能已被移走或由 CLI 清除，清單已重新整理。")
+                alert = ("這筆對話沒有移動", "檔案剛剛有變動，可能已被移走或由 CLI 清除。清單已重新整理。")
             } catch {
                 if error is ConversationManager.RollbackFailed { await loadData() }
                 alert = ("無法移至垃圾桶", error.localizedDescription)
@@ -731,9 +737,9 @@ public struct ConversationManagerView: View {
                 let failures = await ConversationManager.shared.restore(moves)
                 await loadData()
                 if failures == 0 {
-                    toast = Toast(text: "已放回原處")
+                    if toast?.undo == nil { toast = Toast(text: "已放回原處") }
                 } else {
-                    alert = ("無法全部復原", "有 \(failures) 個檔案留在「垃圾桶」：原處已有同名的新檔案，或無法寫入。手動放回可能會弄壞新的對話，請先確認不再需要它。")
+                    alert = ("無法全部復原", "有 \(failures) 個檔案沒有放回：原處已有同名檔案、無法寫入，或已不在「垃圾桶」。垃圾桶裡的可能是另一個版本，清空前請先確認；原處已有同名檔案時，請不要手動放回。")
                 }
             }
         }
@@ -763,10 +769,11 @@ public struct ConversationManagerView: View {
                 let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates, scannedAt: scannedAt)
                 await loadData()
                 if result.count > 0 { offerUndo(result) }
+                let unmoved = candidates.count - result.count
                 if result.stranded > 0 {
-                    alert = ("有些對話只移動了一部分", "有 \(result.stranded) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。")
-                } else if result.count < candidates.count {
-                    alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆剛剛又有新內容，或無法移至垃圾桶，仍保留在清單中。")
+                    alert = ("有些對話只移動了一部分", "\(unmoved) 筆對話沒有完整移動，其中有 \(result.stranded) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」；原處已有同名檔案時，請先不要放回。")
+                } else if unmoved > 0 {
+                    alert = ("有些對話沒有移動", "\(unmoved) 筆沒有移動：剛剛又有新內容、已經不在，或無法移至垃圾桶。")
                 }
             }
         }

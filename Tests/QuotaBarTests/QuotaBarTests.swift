@@ -409,6 +409,16 @@ final class QuotaBarTests: XCTestCase {
         XCTAssertEqual(both.summary(showRemaining: true), "Claude：5 小時剩餘 72%，每週剩餘 86%")
         XCTAssertEqual(both.summary(showRemaining: false), "Claude：5 小時已用 28%，每週已用 14%")
 
+        // A window that has ended is not read with its old percentage.
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let ended = ProviderSnapshot(provider: .claude, lines: [
+            MetricLine(id: "s", label: "5 小時", kind: .session, usedPercent: 96, resetsAt: now),
+            MetricLine(id: "w", label: "每週", kind: .weekly, usedPercent: 14, resetsAt: now.addingTimeInterval(60)),
+        ])
+        XCTAssertEqual(ended.summary(showRemaining: true, now: now), "Claude：5 小時已重置、待更新，每週剩餘 86%")
+        let rolling = ProviderSnapshot(provider: .opencode, lines: ended.lines)
+        XCTAssertTrue(rolling.summary(showRemaining: true, now: now).hasSuffix("5 小時剩餘 4%，每週剩餘 86%"))
+
         // A missing window is left out, never read as 0% or 100%.
         let weekly = ProviderSnapshot(provider: .codex, lines: [MetricLine(id: "w", label: "每週", kind: .weekly, usedPercent: 14, resetsAt: nil)])
         XCTAssertEqual(weekly.summary(showRemaining: true), "Codex：每週剩餘 86%")
