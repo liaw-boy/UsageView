@@ -90,6 +90,29 @@ final class OpenCodeUsageTests: XCTestCase {
         XCTAssertEqual(OpenCodeDatabase.records(at: path, since: .distantPast)?.map(\.tokens), [36])
     }
 
+    func testReadsADatabaseWhoseProgramHasQuit() throws {
+        let path = try makeDatabase()
+        defer { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + end) } }
+        var db: OpaquePointer?
+        sqlite3_open(path, &db)
+        XCTAssertEqual(sqlite3_exec(db, "PRAGMA journal_mode = WAL; PRAGMA user_version = 1; PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        for end in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + end) }
+        XCTAssertEqual(OpenCodeDatabase.records(at: path, since: .distantPast)?.count, 1)
+        try Data([1]).write(to: URL(fileURLWithPath: path + "-wal"))
+        XCTAssertNil(OpenCodeDatabase.immutableURI(path), "what is only in the log would be left out")
+    }
+
+    func testABrokenRowDoesNotHideTheOthers() throws {
+        let path = try makeDatabase()
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var db: OpaquePointer?
+        sqlite3_open(path, &db)
+        XCTAssertEqual(sqlite3_exec(db, "INSERT INTO session_message VALUES ('broken','s','assistant',9,9999999999999,0,'{\"cost\":1')", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        XCTAssertEqual(OpenCodeDatabase.records(at: path, since: .distantPast)?.map(\.tokens), [36])
+    }
+
     func testReadsSessionDirectoryWhenSessionTableExists() throws {
         let path = try makeDatabase()
         defer { try? FileManager.default.removeItem(atPath: path) }

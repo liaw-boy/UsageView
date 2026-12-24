@@ -199,6 +199,7 @@ public enum JSONCText {
         var result = original
         result.removeSubrange(start..<end)
         if let loneComma { result.remove(at: loneComma) }
+        guard object(String(result)) != nil else { throw EditError.malformed } // never hand back a file the CLI can't read
         return String(result)
     }
 }

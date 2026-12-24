@@ -208,6 +208,18 @@ final class LocalScanTests: XCTestCase {
             seen = await tokens()
             XCTAssertEqual(seen, 30, "\(provider)")
         }
+
+        // Locked by its program while new usage is only in the log: not a lower number.
+        var db: OpaquePointer?
+        sqlite3_open(used.path, &db)
+        let write = "PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; DELETE FROM gen_metadata; PRAGMA wal_checkpoint(TRUNCATE);"
+        XCTAssertEqual(sqlite3_exec(db, write + "INSERT INTO gen_metadata VALUES (3, x'\(hex)');", nil, nil, nil), SQLITE_OK)
+        let locked = await scanner.scan(provider: .antigravity, now: now)?.monthTokens
+        XCTAssertEqual(locked, 30, "the older records stay")
+        sqlite3_close(db)
+        let freed = await scanner.scan(provider: .antigravity, now: now)?.monthTokens
+        XCTAssertEqual(freed, 15)
+
         let cached = String(decoding: try Data(contentsOf: home.appendingPathComponent("cache.json")), as: UTF8.self)
         XCTAssertTrue(cached.contains("empty.db"), "no usage is an answer, not a failure to repeat")
     }

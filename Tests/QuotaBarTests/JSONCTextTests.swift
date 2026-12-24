@@ -85,6 +85,7 @@ final class JSONCTextTests: XCTestCase {
         XCTAssertEqual(try removing("{\"a\": 1, \"drop\": 2}"), "{\"a\": 1}")
         // Block comments over several lines, ending or starting on the entry's own line.
         XCTAssertTrue(try removing("{\n  \"a\": 1,\n  /* two\n  lines */ \"drop\": 2\n}").contains("/* two\n  lines */"))
+        XCTAssertThrowsError(try removing("{\n  \"a\": 1,\n  \"drop\": 2, /* x */ /* two\n  lines */\n  \"b\": 3\n}"), "refused rather than broken")
         XCTAssertTrue(try removing("{\n  \"drop\": 2, /* two\n  lines */\n  \"a\": 1\n}").contains("/* two\n  lines */"))
     }
 

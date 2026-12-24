@@ -127,9 +127,9 @@ public actor LocalUsageScanner {
         if automatic, let last = lastCost[provider], let summary = lastScan[provider]?.summary,
            Calendar.current.isDate(last.at, inSameDayAs: now), Self.isTooSoon(lastAt: last.at, seconds: last.seconds, now: now) { return summary.carriedOver(to: now) }
         let start = ContinuousClock.now
-        var databaseFailed = false
-        // Mostly time spent waiting for a busy database: that must not postpone the next try.
-        defer { if !databaseFailed { lastCost[provider] = (now, (ContinuousClock.now - start) / .seconds(1)) } }
+        var databaseBusy = false
+        // That time went by waiting, not working: it must not postpone the next try.
+        defer { lastCost[provider] = (now, databaseBusy ? 0 : (ContinuousClock.now - start) / .seconds(1)) }
         ensureDiskCacheLoaded(now: now)
         defer { saveDiskCacheIfDue(now: now) }
         guard let since = Calendar.current.date(byAdding: .day, value: -29, to: Calendar.current.startOfDay(for: now))
@@ -154,13 +154,19 @@ public actor LocalUsageScanner {
         case .antigravity:
             records = files.flatMap(cachedAntigravityRecords)
         case .opencode:
-            let rows = OpenCodeDatabase.records(since: since)
-            // Busy or damaged: keep the last numbers and try again on the next check.
-            if rows == nil, OpenCodeDatabase.exists() {
-                databaseFailed = true
-                return (lastScan[provider]?.summary ?? saved)?.carriedOver(to: now)
+            var rows: [OpenCodeUsageRecord] = []
+            do {
+                rows = try OpenCodeDatabase.read(since: since)
+            } catch {
+                // Busy or damaged: keep the last numbers and try again on a later check. No database at all: no usage.
+                if OpenCodeDatabase.exists() {
+                    databaseBusy = error == .busy
+                    let kept = (lastScan[provider]?.summary ?? saved)?.carriedOver(to: now)
+                    lastScan[provider] = (nil, kept)
+                    return kept
+                }
             }
-            records = (rows ?? []).map {
+            records = rows.map {
                 Record(timestamp: $0.timestamp, tokens: $0.tokens, costUSD: $0.costUSD, model: $0.modelID,
                        vendor: $0.providerID.isEmpty ? nil : $0.providerID, project: Self.projectName($0.directory))
             }
@@ -744,8 +750,7 @@ public actor LocalUsageScanner {
         // A WAL-mode DB with no -shm file cannot be opened with plain -readonly (idle CLI sessions),
         // so fall back to a read-only immutable snapshot, which needs no side files.
         if let out = execSQLite(target: path, sql: sql) { return out }
-        guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
-        return execSQLite(target: "file:\(encoded)?immutable=1", sql: sql)
+        return OpenCodeDatabase.immutableURI(path).flatMap { execSQLite(target: $0, sql: sql) }
     }
 
     private static func execSQLite(target: String, sql: String) -> String? {

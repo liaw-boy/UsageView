@@ -101,19 +101,42 @@ public enum OpenCodeDatabase {
         return sqlite3_step(stmt) == SQLITE_ROW
     }
 
+    /// The address for reading a WAL database whose side files are gone, as after its program quit: a plain read-only
+    /// connection can't create them. nil while there is a log, because `immutable` would leave out everything in it.
+    static func immutableURI(_ path: String) -> String? {
+        let log = try? FileManager.default.attributesOfItem(atPath: path + "-wal")
+        guard ((log?[.size] as? NSNumber)?.int64Value ?? 0) == 0 else { return nil }
+        return path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed).map { "file:\($0)?immutable=1" }
+    }
+
+    private static func open(_ target: String) -> (db: OpaquePointer?, status: Int32) {
+        var db: OpaquePointer?
+        var status = sqlite3_open_v2(target, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_URI, nil)
+        if status == SQLITE_OK {
+            sqlite3_busy_timeout(db, 1500)
+            sqlite3_exec(db, "PRAGMA query_only = 1", nil, nil, nil)
+            // Wait for a busy database once, here, not again in each of the statements that follow.
+            status = sqlite3_exec(db, "SELECT 1 FROM sqlite_master LIMIT 1", nil, nil, nil)
+        }
+        if status == SQLITE_OK { return (db, status) }
+        sqlite3_close(db)
+        return (nil, status)
+    }
+
     /// Returns nil when the database is missing or its schema is not the expected one.
     public static func records(at path: String = defaultPath(), since: Date) -> [OpenCodeUsageRecord]? {
-        guard exists(at: path) else { return nil }
-        var db: OpaquePointer?
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK, let db else {
-            sqlite3_close(db)
-            return nil
-        }
+        try? read(at: path, since: since)
+    }
+
+    enum ReadError: Error { case busy, unreadable }
+
+    static func read(at path: String = defaultPath(), since: Date) throws(ReadError) -> [OpenCodeUsageRecord] {
+        guard exists(at: path) else { throw .unreadable }
+        func failure(_ status: Int32) -> ReadError { status & 0xFF == SQLITE_BUSY ? .busy : .unreadable }
+        var opened = open(path)
+        if opened.status == SQLITE_CANTOPEN, let uri = immutableURI(path) { opened = open(uri) }
+        guard let db = opened.db else { throw failure(opened.status) }
         defer { sqlite3_close(db) }
-        sqlite3_busy_timeout(db, 1500)
-        sqlite3_exec(db, "PRAGMA query_only = 1", nil, nil, nil)
-        // Wait for a busy database once, here, not again in each of the statements below.
-        guard sqlite3_exec(db, "SELECT 1 FROM sqlite_master LIMIT 1", nil, nil, nil) == SQLITE_OK else { return nil }
 
         // Older databases have no `session_v2`; the directory column is then just NULL. The project join is optional:
         // if its columns ever change, fall back to the plain query so spend keeps working.
@@ -128,18 +151,18 @@ public enum OpenCodeDatabase {
                  + COALESCE(json_extract(m.data, '$.tokens.cache.read'), 0)
                  + COALESCE(json_extract(m.data, '$.tokens.cache.write'), 0),
                \(hasSessions ? "s.directory" : "NULL")
-        FROM session_message m
+        FROM (SELECT session_id, time_created, CASE WHEN json_valid(data) THEN data END AS data
+              FROM session_message WHERE type = 'assistant' AND time_created >= ?1) m
         \(hasSessions ? "LEFT JOIN session_v2 s ON s.id = m.session_id" : "")
-        WHERE m.type = 'assistant' AND m.time_created >= ?1
-          AND json_extract(m.data, '$.cost') IS NOT NULL
+        WHERE json_extract(m.data, '$.cost') IS NOT NULL
         """ }
         var stmt: OpaquePointer?
         if !(tableExists("session_v2", in: db) && sqlite3_prepare_v2(db, sql(true), -1, &stmt, nil) == SQLITE_OK) {
             sqlite3_finalize(stmt)
             stmt = nil
-            guard sqlite3_prepare_v2(db, sql(false), -1, &stmt, nil) == SQLITE_OK else { return nil }
+            guard sqlite3_prepare_v2(db, sql(false), -1, &stmt, nil) == SQLITE_OK else { throw failure(sqlite3_errcode(db)) }
         }
-        guard let stmt else { return nil }
+        guard let stmt else { throw .unreadable }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_int64(stmt, 1, Int64(since.timeIntervalSince1970 * 1000))
 
@@ -166,7 +189,8 @@ public enum OpenCodeDatabase {
             ))
             status = sqlite3_step(stmt)
         }
-        return status == SQLITE_DONE ? out : nil // busy or damaged: partial spend would read as real spend
+        guard status == SQLITE_DONE else { throw failure(status) } // partial spend would read as real spend
+        return out
     }
 }
 
