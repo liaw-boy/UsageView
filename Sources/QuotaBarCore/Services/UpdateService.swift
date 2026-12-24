@@ -43,6 +43,7 @@ public final class UpdateService: ObservableObject {
         let t = Timer(timeInterval: 30 * 60, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.checkIfDue() }
         }
+        t.tolerance = 60
         RunLoop.main.add(t, forMode: .common)
         periodicTimer = t
     }

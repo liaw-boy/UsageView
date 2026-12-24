@@ -152,6 +152,7 @@ public final class SnapshotStore: ObservableObject {
         let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.refresh(manual: false) }
         }
+        t.tolerance = 5 // lets macOS wake the CPU once for several timers
         RunLoop.main.add(t, forMode: .common)
         refreshTimer = t
     }
@@ -207,6 +208,7 @@ public final class SnapshotStore: ObservableObject {
                 self.carouselTick &+= 1
             }
         }
+        t.tolerance = interval * 0.1
         RunLoop.main.add(t, forMode: .common)
         carouselTimer = t
     }

@@ -130,7 +130,7 @@ final class AppContainer {
                 Self.updateBridge { if !enabled { try $0.uninstall() } else if tracked { try $0.install() } }
             }
         // Claude Code may be run for the first time after UsageView started; pick it up without a relaunch.
-        bridgeRetry = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+        bridgeRetry = Timer.publish(every: 60, tolerance: 10, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in
                 guard let settings = self?.settings, settings.claudeStatusLineBridge, settings.isTracked(.claude) else { return }
                 Self.updateBridge { if $0.needsInstall { try $0.install() } }
@@ -182,6 +182,7 @@ final class QuotaNotifier {
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkElapsedResets() }
         }
+        timer.tolerance = 5
         RunLoop.main.add(timer, forMode: .common)
         resetWatchTimer = timer
     }
