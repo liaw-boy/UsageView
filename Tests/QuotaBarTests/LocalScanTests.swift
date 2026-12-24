@@ -126,6 +126,35 @@ final class LocalScanTests: XCTestCase {
         XCTAssertEqual(tokens, 0, "yesterday's usage is not shown as today's after midnight")
     }
 
+    func testCacheIsSavedForGrownLogsAndAfterAFailedWrite() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("dirty-\(UUID().uuidString)")
+        let project = home.appendingPathComponent("projects/-demo"), folder = home.appendingPathComponent("cache")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        let old = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
+        setenv("CLAUDE_CONFIG_DIR", home.path, 1)
+        defer {
+            if let old { setenv("CLAUDE_CONFIG_DIR", old, 1) } else { unsetenv("CLAUDE_CONFIG_DIR") }
+            try? FileManager.default.removeItem(at: home)
+        }
+        let now = Date(), log = project.appendingPathComponent("a.jsonl"), cache = folder.appendingPathComponent("cache.json")
+        let scanner = LocalUsageScanner(cacheURL: cache)
+        func scan(lines: Int, at date: Date) async throws {
+            let line = #"{"type":"assistant","timestamp":"\#(now.formatted(.iso8601))","message":{"model":"claude-sonnet-4-6","usage":{"input_tokens":10,"output_tokens":5}}}"# + "\n"
+            try String(repeating: line, count: lines).write(to: log, atomically: true, encoding: .utf8)
+            _ = await scanner.scan(provider: .claude, now: date)
+        }
+        try Data().write(to: folder) // a file where the folder should be: the write fails
+        try await scan(lines: 1, at: now)
+        try FileManager.default.removeItem(at: folder)
+        _ = await scanner.scan(provider: .claude, now: now.addingTimeInterval(30)) // nothing new: only the failed write is left to do
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cache.path), "a failed write is not repeated on every check")
+        _ = await scanner.scan(provider: .claude, now: now.addingTimeInterval(16 * 60))
+        let first = try Data(contentsOf: cache)
+
+        try await scan(lines: 2, at: now.addingTimeInterval(32 * 60))
+        XCTAssertGreaterThan(try Data(contentsOf: cache).count, first.count, "a log that grew is saved too, not only a new one")
+    }
+
     func testAutomaticScansStayWithinTheirBudget() {
         let now = Date(timeIntervalSince1970: 1_900_000_000)
         func tooSoon(_ seconds: Double, after elapsed: Double) -> Bool {

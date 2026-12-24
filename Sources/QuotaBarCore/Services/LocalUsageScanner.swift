@@ -100,10 +100,15 @@ public actor LocalUsageScanner {
     private func saveDiskCacheIfDue(now: Date) {
         guard needsSave else { return }
         if let lastSave, abs(now.timeIntervalSince(lastSave)) < 15 * 60 { return }
-        lastSave = now
-        needsSave = false
-        try? FileManager.default.createDirectory(at: diskCacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(fileCache).write(to: diskCacheURL, options: .atomic)
+        lastSave = now // also when the write fails: try again in 15 minutes, not on every check
+        fileCache = fileCache.filter { $0.value.mtime >= now.addingTimeInterval(-31 * 86_400) } // older files are never looked up again
+        do {
+            try FileManager.default.createDirectory(at: diskCacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(fileCache).write(to: diskCacheURL, options: .atomic)
+            needsSave = false
+        } catch {
+            debugLog("usage cache not saved: \(error.localizedDescription)")
+        }
     }
 
     /// While a CLI is working its log changes before every 30-second check, and a month of records takes a while to add up:
@@ -132,7 +137,6 @@ public actor LocalUsageScanner {
         let stamp = Self.stamp(files, since: since)
         if let last = lastScan[provider], last.stamp == stamp { return last.summary }
 
-        let beforeCount = fileCache.count
         let records: [Record]
         switch provider {
         case .claude:
@@ -149,10 +153,6 @@ public actor LocalUsageScanner {
                 Record(timestamp: $0.timestamp, tokens: $0.tokens, costUSD: $0.costUSD, model: $0.modelID,
                        vendor: $0.providerID.isEmpty ? nil : $0.providerID, project: Self.projectName($0.directory))
             }
-        }
-        if fileCache.count != beforeCount {
-            fileCache = fileCache.filter { $0.value.mtime >= since } // older files are never looked up again
-            needsSave = true
         }
         let summary = Self.summarize(records, provider: provider, now: now)
         lastScan[provider] = (stamp, summary)
@@ -672,6 +672,7 @@ public actor LocalUsageScanner {
         }
         let parsed = Self.parseAntigravityDB(path: path)
         fileCache[path] = CachedFile(mtime: mtime, size: size, records: parsed)
+        needsSave = true
         return parsed
     }
 
@@ -760,6 +761,7 @@ public actor LocalUsageScanner {
             return parser(data, cached?.records ?? [], cached?.parsedBytes)
         }
         fileCache[path] = CachedFile(mtime: mtime, size: size, records: result.records, parsedBytes: result.parsedBytes)
+        needsSave = true
         return result.records
     }
 
