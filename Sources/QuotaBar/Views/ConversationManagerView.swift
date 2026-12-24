@@ -724,7 +724,7 @@ public struct ConversationManagerView: View {
                 if failures == 0 {
                     toast = Toast(text: "已放回原處")
                 } else {
-                    alert = ("無法全部復原", "有 \(failures) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。")
+                    alert = ("無法全部復原", "有 \(failures) 個檔案留在「垃圾桶」：原處已有同名的新檔案，或無法寫入。手動放回可能會弄壞新的對話，請先確認不再需要它。")
                 }
             }
         }

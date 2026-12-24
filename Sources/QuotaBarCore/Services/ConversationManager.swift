@@ -610,10 +610,25 @@ public actor ConversationManager {
         return result
     }
 
-    /// Puts trashed files back where they were and returns how many could not be. Never overwrites a newer file.
+    /// Puts trashed files back where they were and returns how many could not be. Never overwrites a newer file, and
+    /// keeps an old `-wal` away from a newer database: SQLite would replay it and lose the new rows.
     @discardableResult
     public func restore(_ moves: [TrashResult.Move]) -> Int {
-        moves.filter { (try? FileManager.default.moveItem(at: $0.trashed, to: $0.original)) == nil }.count
+        var blocked = Set<String>() // by latest outcome: a merged undo can hold the same conversation twice
+        var failures = 0
+        for move in moves {
+            let path = move.original.path
+            let isSideFile = path.hasSuffix("-wal") || path.hasSuffix("-shm")
+            if isSideFile, blocked.contains(String(path.dropLast(4))) {
+                failures += 1
+            } else if (try? FileManager.default.moveItem(at: move.trashed, to: move.original)) != nil {
+                blocked.remove(path)
+            } else {
+                blocked.insert(path)
+                failures += 1
+            }
+        }
+        return failures
     }
 
     /// Bytes of a file, or of everything inside a folder.

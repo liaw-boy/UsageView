@@ -143,8 +143,35 @@ final class ConversationCleanupTests: XCTestCase {
         defer { for move in second.moves { try? fm.removeItem(at: move.trashed) } }
         try Data("new".utf8).write(to: db)
         let blocked = await manager.restore(second.moves)
-        XCTAssertEqual(blocked, 1)
+        XCTAssertEqual(blocked, 2)
         XCTAssertEqual(try String(contentsOf: db, encoding: .utf8), "new")
+        XCTAssertFalse(fm.fileExists(atPath: wal.path), "SQLite would replay the old log into the new database")
+    }
+
+    /// Deleted, written again by the CLI, deleted again: one undo holds both copies.
+    func testUndoOfTheSameConversationTwiceKeepsDatabaseAndLogTogether() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("twice-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let convs = root.appendingPathComponent("antigravity/conversations")
+        try fm.createDirectory(at: convs, withIntermediateDirectories: true)
+        let db = convs.appendingPathComponent("demo-twice.db"), wal = convs.appendingPathComponent("demo-twice.db-wal")
+        let session = ConversationSession(
+            id: "demo-twice", provider: .antigravity, projectName: "demo", projectPath: "", prompt: "p",
+            createdAt: Date(), updatedAt: Date(), totalSizeBytes: 1, mainFilePath: db.path
+        )
+        let manager = ConversationManager(geminiRoot: root)
+        try Data("first".utf8).write(to: db)
+        var moves = try await manager.moveToTrash(session: session).moves
+        try Data("second".utf8).write(to: db)
+        try Data("second log".utf8).write(to: wal)
+        moves += try await manager.moveToTrash(session: session).moves
+        defer { for move in moves { try? fm.removeItem(at: move.trashed) } }
+
+        let failures = await manager.restore(moves)
+        XCTAssertEqual(failures, 2)
+        XCTAssertEqual(try String(contentsOf: db, encoding: .utf8), "first")
+        XCTAssertFalse(fm.fileExists(atPath: wal.path))
     }
 
     /// A second click, or a file the CLI already removed, must not count as another deletion.
