@@ -659,10 +659,22 @@ public actor ConversationManager {
         return roots.contains { resolved.hasPrefix($0) }
     }
 
-    /// Sessions that can't be moved are skipped; `count` says how many were.
-    public func batchMoveToTrash(sessions: [ConversationSession]) -> TrashResult {
+    /// True when the CLI wrote to the conversation after `date`. `-shm` files don't count: reading a database touches them.
+    private func wasWritten(_ session: ConversationSession, after date: Date) -> Bool {
+        let folder = session.subagentDirPath.flatMap {
+            FileManager.default.enumerator(at: URL(fileURLWithPath: $0), includingPropertiesForKeys: [.contentModificationDateKey])
+        }
+        let files = [session.mainFilePath, session.mainFilePath + "-wal"].map { URL(fileURLWithPath: $0) }
+            + (folder?.compactMap { $0 as? URL }.filter { $0.lastPathComponent != ".DS_Store" } ?? [])
+        return files.contains {
+            ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) > date
+        }
+    }
+
+    /// Sessions that can't be moved, or were written to after `scannedAt`, are skipped; `count` says how many were moved.
+    public func batchMoveToTrash(sessions: [ConversationSession], scannedAt: Date = .distantFuture) -> TrashResult {
         var total = TrashResult()
-        for session in sessions {
+        for session in sessions where !wasWritten(session, after: scannedAt) {
             do {
                 let one = try moveToTrash(session: session)
                 total.freedBytes += one.freedBytes

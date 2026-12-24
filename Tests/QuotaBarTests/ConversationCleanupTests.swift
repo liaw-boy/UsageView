@@ -219,6 +219,34 @@ final class ConversationCleanupTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: main.path), "the conversation itself must not disappear when its subfolder stays")
     }
 
+    /// The confirmation can stay open for hours while a CLI goes on with one of the listed conversations.
+    func testCleanupSkipsConversationsWrittenAfterTheScan() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("resumed-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let scannedAt = Date().addingTimeInterval(-600), before = scannedAt.addingTimeInterval(-86_400)
+        func conversation(_ id: String, written: String?) throws -> ConversationSession {
+            let db = root.appendingPathComponent("antigravity/conversations/\(id).db")
+            let folder = root.appendingPathComponent("antigravity/brain/\(id)")
+            try fm.createDirectory(at: db.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            let parts = ["main": db.path, "wal": db.path + "-wal", "shm": db.path + "-shm", "folder": folder.path + "/note.txt"]
+            for (name, path) in parts {
+                try Data("x".utf8).write(to: URL(fileURLWithPath: path))
+                try fm.setAttributes([.modificationDate: name == written ? Date() : before], ofItemAtPath: path)
+            }
+            return ConversationSession(id: id, provider: .antigravity, projectName: "demo", projectPath: "", prompt: "p",
+                                       createdAt: before, updatedAt: before, totalSizeBytes: 4, mainFilePath: db.path, subagentDirPath: folder.path)
+        }
+        let resumed = try ["main", "wal", "folder"].map { (part: String) in try conversation("demo-\(part)", written: part) }
+        let idle = try [conversation("demo-idle", written: nil), conversation("demo-read", written: "shm")]
+        let result = await ConversationManager(geminiRoot: root).batchMoveToTrash(sessions: resumed + idle, scannedAt: scannedAt)
+        defer { for move in result.moves { try? fm.removeItem(at: move.trashed) } }
+        XCTAssertEqual(result.count, 2)
+        XCTAssertTrue(resumed.allSatisfy { fm.fileExists(atPath: $0.mainFilePath) })
+        XCTAssertFalse(idle.contains { fm.fileExists(atPath: $0.mainFilePath) })
+    }
+
     /// The folder lets files out but not back in, so undoing a half-done deletion fails.
     func testFailedRollbackIsReported() async throws {
         let fm = FileManager.default

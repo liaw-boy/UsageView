@@ -218,7 +218,13 @@ public struct ConversationManagerView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button {
-                    cleanOldSessionsPrompt()
+                    guard !isLoading else { return }
+                    let scannedAt = Date()
+                    Task {
+                        await loadData() // the list may be hours old
+                        // A modal dialog opened inside a task would hold up everything else on the main thread.
+                        RunLoop.main.perform { MainActor.assumeIsolated { cleanOldSessionsPrompt(scannedAt: scannedAt) } }
+                    }
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "trash")
@@ -731,7 +737,7 @@ public struct ConversationManagerView: View {
         }
     }
 
-    private func cleanOldSessionsPrompt() {
+    private func cleanOldSessionsPrompt(scannedAt: Date) {
         let days = settings.cleanupMinAgeDays
         let mb = settings.cleanupMinSizeMB
         let candidates = ConversationManager.cleanupCandidates(from: sessions, minAgeDays: days, minSizeMB: mb)
@@ -752,13 +758,13 @@ public struct ConversationManagerView: View {
 
         if confirm.runModal() == .alertFirstButtonReturn {
             Task {
-                let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
+                let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates, scannedAt: scannedAt)
                 await loadData()
                 if result.count > 0 { offerUndo(result) }
                 if result.stranded > 0 {
                     alert = ("有些對話只移動了一部分", "有 \(result.stranded) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。")
                 } else if result.count < candidates.count {
-                    alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。")
+                    alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆剛剛又有新內容，或無法移至垃圾桶，仍保留在清單中。")
                 }
             }
         }
