@@ -698,7 +698,7 @@ public struct ConversationManagerView: View {
     }
 
     private func offerUndo(_ result: ConversationManager.TrashResult, _ text: String) {
-        toast = Toast(text: "\(text)（\(formatBytesBrief(result.freedBytes))）") {
+        toast = Toast(text: "\(text)（\(ConversationSession.formatSize(result.freedBytes))）") {
             Task {
                 let failures = await ConversationManager.shared.restore(result.moves)
                 await loadData()
@@ -722,7 +722,7 @@ public struct ConversationManagerView: View {
             return
         }
 
-        let candStr = formatBytesBrief(totalCandBytes)
+        let candStr = ConversationSession.formatSize(totalCandBytes)
         let confirm = NSAlert()
         confirm.messageText = "將 \(candidates.count) 筆舊對話移至垃圾桶？"
         confirm.informativeText = "這些對話超過 \(days) 天且大於 \(mb) MB，共 \(candStr)。清空垃圾桶後才會真正釋放空間，在那之前都可以放回原處。"
@@ -739,17 +739,6 @@ public struct ConversationManagerView: View {
                     alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。")
                 }
             }
-        }
-    }
-
-    private func formatBytesBrief(_ b: Int64) -> String {
-        let bytes = Double(b)
-        if bytes >= 1024 * 1024 * 1024 {
-            return String(format: "%.2f GB", bytes / (1024 * 1024 * 1024))
-        } else if bytes >= 1024 * 1024 {
-            return String(format: "%.1f MB", bytes / (1024 * 1024))
-        } else {
-            return "\(b / 1024) KB"
         }
     }
 

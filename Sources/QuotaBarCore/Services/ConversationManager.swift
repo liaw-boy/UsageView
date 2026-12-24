@@ -72,8 +72,10 @@ public struct ConversationSession: Identifiable, Sendable {
         self.messageCount = messageCount
     }
 
-    public var formattedSize: String {
-        let bytes = Double(totalSizeBytes)
+    public var formattedSize: String { Self.formatSize(totalSizeBytes) }
+
+    public static func formatSize(_ size: Int64) -> String {
+        let bytes = Double(size)
         if bytes >= 1024 * 1024 * 1024 {
             return String(format: "%.2f GB", bytes / (1024 * 1024 * 1024))
         } else if bytes >= 1024 * 1024 {
@@ -81,7 +83,7 @@ public struct ConversationSession: Identifiable, Sendable {
         } else if bytes >= 1024 {
             return String(format: "%.0f KB", bytes / 1024)
         } else {
-            return "\(totalSizeBytes) B"
+            return "\(size) B"
         }
     }
 
