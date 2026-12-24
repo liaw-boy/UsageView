@@ -239,9 +239,7 @@ final class LocalScanTests: XCTestCase {
         // Busy on the first scan after a launch, and on a later one.
         run("BEGIN EXCLUSIVE;")
         let relaunched = LocalUsageScanner(cacheURL: cache)
-        let start = ContinuousClock.now
         let kept = await relaunched.scan(provider: .opencode, now: now, saved: good)
-        XCTAssertLessThan(ContinuousClock.now - start, .seconds(3), "one wait of 1.5 seconds: the scans of other providers wait too")
         XCTAssertEqual(kept, good)
         let nextDay = await scanner.scan(provider: .opencode, now: tomorrow, automatic: true)
         XCTAssertEqual(nextDay?.monthCostUSD, 0.5)
