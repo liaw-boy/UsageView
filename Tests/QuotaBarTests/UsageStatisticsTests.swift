@@ -237,7 +237,11 @@ final class UsageStatisticsTests: XCTestCase {
         let mixed = dir.appendingPathComponent("mixed.json")
         try Data(#"[{"provider":"future-ai","kind":"session","used":5,"at":1},{"provider":"claude","kind":"session","used":42,"at":2}]"#.utf8)
             .write(to: mixed)
-        XCTAssertEqual(QuotaHistoryStore(url: mixed).samples.map(\.used), [42], "unknown entries are skipped, the rest kept")
+        let original = try Data(contentsOf: mixed)
+        let partly = QuotaHistoryStore(url: mixed)
+        XCTAssertEqual(partly.samples.map(\.used), [42], "unknown entries are skipped, the rest kept")
+        partly.record(snap(10, reset: now), now: now)
+        XCTAssertEqual(try Data(contentsOf: mixed.appendingPathExtension("corrupt")), original, "what a save drops is kept aside")
 
         let broken = dir.appendingPathComponent("broken.json")
         try Data(#"[{"provider":"claude","kind":"sess"#.utf8).write(to: broken)

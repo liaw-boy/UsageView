@@ -52,14 +52,12 @@ public final class QuotaHistoryStore {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        if let items = try? decoder.decode([Lossy].self, from: data) {
-            samples = items.compactMap(\.sample)
-        } else {
-            // Unreadable file: keep it aside instead of letting the next save overwrite the history.
+        let items = try? decoder.decode([Lossy].self, from: data)
+        samples = items?.compactMap(\.sample) ?? []
+        if samples.count != items?.count {
+            // Unreadable, or partly: keep a copy, because the next save writes only what was understood.
             // One fixed name, so repeated corruption never piles up copies.
-            let aside = url.appendingPathExtension("corrupt")
-            try? FileManager.default.removeItem(at: aside)
-            do { try FileManager.default.moveItem(at: url, to: aside) } catch { canSave = false }
+            do { try data.write(to: url.appendingPathExtension("corrupt"), options: .atomic) } catch { canSave = false }
         }
     }
 
