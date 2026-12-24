@@ -68,6 +68,7 @@ public final class SnapshotStore: ObservableObject {
     private var refreshTimer: Timer?
     private var carouselTimer: Timer?
     private var lastCarouselTick = Date()
+    private var lastPlanLookup = Date.distantPast
     private var lastManualRefresh: Date?
     private let network: NetworkMonitoring?
     private let fetchIncident: (@Sendable (ProviderID) async -> ServiceIncident?)?
@@ -354,10 +355,13 @@ public final class SnapshotStore: ObservableObject {
                 snap.localSpend = spend
                 changed = true
             }
-            if id == .claude, snap.planName == nil,
-               let plan = ClaudeAuthStore(credentials: SystemCredentialSource()).credentialsInfo()?.planName {
-                snap.planName = plan
-                changed = true
+            // Starts a keychain helper process: once per hour is enough when the login doesn't say the plan.
+            if id == .claude, snap.planName == nil, !automatic || abs(lastPlanLookup.timeIntervalSinceNow) >= 3600 {
+                lastPlanLookup = Date()
+                if let plan = ClaudeAuthStore(credentials: SystemCredentialSource()).credentialsInfo()?.planName {
+                    snap.planName = plan
+                    changed = true
+                }
             }
             if id == .antigravity, snap.planName == nil, snap.lines.contains(where: { $0.id == "argon-weekly" }) {
                 snap.planName = "Pro"
