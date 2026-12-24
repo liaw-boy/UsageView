@@ -178,6 +178,22 @@ final class ToolingActionsTests: XCTestCase {
         XCTAssertEqual(try mode(file.deletingLastPathComponent().appendingPathComponent(backup ?? "")), 0o600)
     }
 
+    func testConfigEditFollowsALinkAndKeepsItsTargetPrivate() throws {
+        let fm = FileManager.default
+        let target = try write("dotfiles/opencode.json", #"{"mcp":{"servers":{"a":{},"b":{}}}}"#)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
+        let folder = home.appendingPathComponent(".config/opencode"), link = folder.appendingPathComponent("opencode.json")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: link, withDestinationURL: target)
+        try actions.removeConfigKey(path: ["mcp", "servers", "a"], in: link)
+
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), target.path)
+        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), #"{"mcp":{"servers":{"b":{}}}}"#)
+        XCTAssertEqual(try fm.attributesOfItem(atPath: target.path)[.posixPermissions] as? Int, 0o600)
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath: folder.path).contains { $0.contains("usageview-bak") })
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: target.deletingLastPathComponent().path), ["opencode.json"], "no backup in the target's folder")
+    }
+
     func testRemovingAnOpenCodePluginWithADashSpecIsRejected() async {
         let bad = item(.opencode, .plugin, name: "p", spec: "--force")
         do {

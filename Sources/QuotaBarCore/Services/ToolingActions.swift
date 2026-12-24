@@ -283,6 +283,8 @@ public struct ToolingActions: Sendable {
     }
 
     private static func overwrite(_ file: URL, with text: String) throws {
+        // An atomic write would replace a link with a new file that has the link's own mode, readable by everyone.
+        let file = file.resolvingSymlinksInPath()
         let original = (try? FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions]) as? NSNumber
         try Data(text.utf8).write(to: file, options: .atomic)
         // An atomic write replaces the inode; keep the original's (often 0600) permissions.
