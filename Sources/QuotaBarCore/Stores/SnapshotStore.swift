@@ -251,7 +251,7 @@ public final class SnapshotStore: ObservableObject {
         debugLog("refresh manual=\(manual) online=\(isOnline) due=\(due.map { $0.id.rawValue })")
         guard !due.isEmpty else {
             if scanLocalMetadata {
-                Task { await self.refreshLocalMetadata() }
+                Task { await self.refreshLocalMetadata(automatic: !manual) }
             }
             return
         }
@@ -265,7 +265,7 @@ public final class SnapshotStore: ObservableObject {
         }
         saveCache()
         if scanLocalMetadata {
-            Task { await self.refreshLocalMetadata() }
+            Task { await self.refreshLocalMetadata(automatic: !manual) }
         }
     }
 
@@ -343,10 +343,10 @@ public final class SnapshotStore: ObservableObject {
     }
 
     /// Updates offline local token spend and locally readable plan names on cached snapshots without hitting remote APIs.
-    public func refreshLocalMetadata() async {
+    public func refreshLocalMetadata(automatic: Bool = false) async {
         var anyChanged = false
         for id in trackedProviders where states[id]?.snapshot != nil {
-            let spend = await LocalUsageScanner.shared.scan(provider: id)
+            let spend = await LocalUsageScanner.shared.scan(provider: id, automatic: automatic)
             // Read after the scan: a fetch may have replaced the snapshot meanwhile and must not be overwritten.
             guard var snap = states[id]?.snapshot else { continue }
             var changed = false

@@ -71,6 +71,8 @@ public actor LocalUsageScanner {
     private let diskCacheURL: URL
     /// The files and day each summary was made from: the 30-second check reuses it until one of them changes.
     private var lastScan: [ProviderID: (stamp: Int, summary: LocalSpendSummary?)] = [:]
+    private var lastCost: [ProviderID: (at: Date, seconds: TimeInterval)] = [:]
+    private var lastSave: Date?
 
     /// `cacheURL` is for tests.
     public init(cacheURL: URL? = nil) {
@@ -92,12 +94,26 @@ public actor LocalUsageScanner {
         }
     }
 
-    private func saveDiskCache() {
+    /// Writes every record of the last 30 days, so not for each new log. A quit in between only costs re-reading those logs.
+    private func saveDiskCache(now: Date) {
+        if let lastSave, abs(now.timeIntervalSince(lastSave)) < 15 * 60 { return }
+        lastSave = now
         try? FileManager.default.createDirectory(at: diskCacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(fileCache).write(to: diskCacheURL, options: .atomic)
     }
 
-    public func scan(provider: ProviderID, now: Date = Date()) -> LocalSpendSummary? {
+    /// While a CLI is working its log changes before every 30-second check, and a month of records takes a while to add up:
+    /// spend at most about half a percent of the time on that, and never show numbers older than 5 minutes.
+    static func isTooSoon(lastAt: Date, seconds: TimeInterval, now: Date) -> Bool {
+        abs(now.timeIntervalSince(lastAt)) < min(seconds * 200, 5 * 60)
+    }
+
+    /// `automatic`: a timer asked, so the previous summary will do if another scan would cost too much.
+    public func scan(provider: ProviderID, now: Date = Date(), automatic: Bool = false) -> LocalSpendSummary? {
+        if automatic, let last = lastCost[provider], let summary = lastScan[provider]?.summary,
+           Self.isTooSoon(lastAt: last.at, seconds: last.seconds, now: now) { return summary }
+        let start = ContinuousClock.now
+        defer { lastCost[provider] = (now, (ContinuousClock.now - start) / .seconds(1)) }
         ensureDiskCacheLoaded()
         guard let since = Calendar.current.date(byAdding: .day, value: -29, to: Calendar.current.startOfDay(for: now))
         else { return nil }
@@ -131,7 +147,7 @@ public actor LocalUsageScanner {
         }
         if fileCache.count != beforeCount {
             fileCache = fileCache.filter { $0.value.mtime >= since } // older files are never looked up again
-            saveDiskCache()
+            saveDiskCache(now: now)
         }
         let summary = Self.summarize(records, provider: provider, now: now)
         lastScan[provider] = (stamp, summary)

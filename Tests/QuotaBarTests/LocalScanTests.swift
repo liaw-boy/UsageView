@@ -48,4 +48,52 @@ final class LocalScanTests: XCTestCase {
         tokens = await today()
         XCTAssertEqual(tokens, 15)
     }
+
+    /// The cache holds a month of records: rewriting it for every new log kept the CPU busy while a CLI was working.
+    func testNewLogsDoNotRewriteTheWholeCacheEachTime() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("save-\(UUID().uuidString)")
+        let project = home.appendingPathComponent("projects/-demo")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        let old = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
+        setenv("CLAUDE_CONFIG_DIR", home.path, 1)
+        defer {
+            if let old { setenv("CLAUDE_CONFIG_DIR", old, 1) } else { unsetenv("CLAUDE_CONFIG_DIR") }
+            try? FileManager.default.removeItem(at: home)
+        }
+        let now = Date(), cache = home.appendingPathComponent("cache.json")
+        let scanner = LocalUsageScanner(cacheURL: cache)
+        func addLog(_ id: Int, at date: Date) async throws -> Int? {
+            let line = #"{"type":"assistant","timestamp":"\#(now.formatted(.iso8601))","requestId":"r\#(id)","message":{"id":"msg_\#(id)","model":"claude-sonnet-4-6","usage":{"input_tokens":10,"output_tokens":5}}}"# + "\n"
+            try line.write(to: project.appendingPathComponent("\(id).jsonl"), atomically: true, encoding: .utf8)
+            return await scanner.scan(provider: .claude, now: date)?.monthTokens
+        }
+        var tokens = try await addLog(1, at: now)
+        let saved = try Data(contentsOf: cache)
+        tokens = try await addLog(2, at: now.addingTimeInterval(30))
+        XCTAssertEqual(tokens, 30, "the numbers are current even when the cache is not")
+        XCTAssertEqual(try Data(contentsOf: cache), saved)
+        tokens = try await addLog(3, at: now.addingTimeInterval(16 * 60))
+        XCTAssertEqual(tokens, 45)
+        XCTAssertGreaterThan(try Data(contentsOf: cache).count, saved.count)
+
+        let later = now.addingTimeInterval(20 * 60)
+        _ = try await addLog(4, at: later)
+        try FileManager.default.removeItem(at: project.appendingPathComponent("4.jsonl"))
+        tokens = await scanner.scan(provider: .claude, now: later, automatic: true)?.monthTokens
+        XCTAssertEqual(tokens, 60, "a timer right after a scan gets the previous summary")
+        tokens = await scanner.scan(provider: .claude, now: later)?.monthTokens
+        XCTAssertEqual(tokens, 45, "a refresh the user asked for reads the logs")
+    }
+
+    func testAutomaticScansStayWithinTheirBudget() {
+        let now = Date(timeIntervalSince1970: 1_900_000_000)
+        func tooSoon(_ seconds: Double, after elapsed: Double) -> Bool {
+            LocalUsageScanner.isTooSoon(lastAt: now.addingTimeInterval(-elapsed), seconds: seconds, now: now)
+        }
+        XCTAssertFalse(tooSoon(0.05, after: 30), "a cheap scan runs on every check")
+        XCTAssertTrue(tooSoon(0.4, after: 30))
+        XCTAssertFalse(tooSoon(0.4, after: 90))
+        XCTAssertFalse(tooSoon(60, after: 301), "numbers are never older than 5 minutes")
+        XCTAssertFalse(tooSoon(60, after: -900), "nor stuck after the clock was set back")
+    }
 }
