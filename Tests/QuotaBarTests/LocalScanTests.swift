@@ -88,7 +88,8 @@ final class LocalScanTests: XCTestCase {
             if let old { setenv("CLAUDE_CONFIG_DIR", old, 1) } else { unsetenv("CLAUDE_CONFIG_DIR") }
             try? FileManager.default.removeItem(at: home)
         }
-        let now = Date(), cache = home.appendingPathComponent("cache.json")
+        // Midday: the steps below reach 20 minutes ahead and must stay within one day.
+        let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!, cache = home.appendingPathComponent("cache.json")
         let scanner = LocalUsageScanner(cacheURL: cache)
         func line(_ id: Int) -> String {
             #"{"type":"assistant","timestamp":"\#(now.formatted(.iso8601))","requestId":"r\#(id)","message":{"id":"msg_\#(id)","model":"claude-sonnet-4-6","usage":{"input_tokens":10,"output_tokens":5}}}"# + "\n"
