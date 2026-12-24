@@ -235,13 +235,14 @@ public final class SnapshotStore: ObservableObject {
         return age >= requiredAge || age < -60 // a time in the future: the clock was set back since
     }
 
-    /// Refreshes the providers that are due under the rules in `shouldFetch`.
-    public func refresh(manual: Bool = false) async {
+    /// Refreshes the providers that are due under the rules in `shouldFetch`; false when nothing was asked for.
+    @discardableResult
+    public func refresh(manual: Bool = false) async -> Bool {
         applyClaudeStatusLineLimits()
-        if !manual, !isOnline { return }
+        if !manual, !isOnline { return false }
         let now = Date()
         if manual {
-            if let last = lastManualRefresh, abs(now.timeIntervalSince(last)) < Self.manualThrottle { return }
+            if let last = lastManualRefresh, abs(now.timeIntervalSince(last)) < Self.manualThrottle { return false }
             lastManualRefresh = now
         }
 
@@ -256,7 +257,7 @@ public final class SnapshotStore: ObservableObject {
             if scanLocalMetadata {
                 Task { await self.refreshLocalMetadata(automatic: !manual) }
             }
-            return
+            return false
         }
         for r in due { states[r.id]?.isRefreshing = true }
 
@@ -270,6 +271,7 @@ public final class SnapshotStore: ObservableObject {
         if scanLocalMetadata {
             Task { await self.refreshLocalMetadata(automatic: !manual) }
         }
+        return true
     }
 
     /// Re-reads the status pages of tracked providers every `serviceStatusInterval`; an unreadable page clears its incident.

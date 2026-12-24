@@ -8,13 +8,15 @@ struct Toast {
 }
 
 extension View {
-    func toast(_ item: Binding<Toast?>) -> some View {
-        overlay(alignment: .bottom) { ToastHost(item: item) }
+    /// Pass `undoShortcut: false` while a text field has the focus, so ⌘Z keeps undoing typing.
+    func toast(_ item: Binding<Toast?>, undoShortcut: Bool = true) -> some View {
+        overlay(alignment: .bottom) { ToastHost(item: item, undoShortcut: undoShortcut) }
     }
 }
 
 private struct ToastHost: View {
     @Binding var item: Toast?
+    let undoShortcut: Bool
 
     var body: some View {
         ZStack {
@@ -33,7 +35,7 @@ private struct ToastHost: View {
                         .buttonStyle(PressableButtonStyle())
                         .foregroundStyle(Theme.info)
                         .help("放回原處（⌘Z）")
-                        .keyboardShortcut("z")
+                        .keyboardShortcut(undoShortcut ? KeyboardShortcut("z") : nil)
                     }
                 }
                 .font(.system(size: 11.5, weight: .semibold, design: .rounded))

@@ -215,7 +215,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let convItem = NSMenuItem(title: "對話紀錄與空間管理…", action: #selector(menuConversations), keyEquivalent: "m")
+        let convItem = NSMenuItem(title: "對話管理…", action: #selector(menuConversations), keyEquivalent: "m")
         convItem.target = self
         menu.addItem(convItem)
 

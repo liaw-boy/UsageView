@@ -113,8 +113,7 @@ struct DashboardView: View {
 
             Button {
                 Task {
-                    await store.refresh(manual: true)
-                    guard !store.isRefreshing, store.panelProviders.allSatisfy({ store.states[$0]?.error == nil }) else { return }
+                    guard await store.refresh(manual: true), !store.isRefreshing, store.panelProviders.allSatisfy({ store.states[$0]?.error == nil }) else { return }
                     withAnimation(Motion.quick) { justRefreshed = true }
                     try? await Task.sleep(for: .seconds(1.5))
                     withAnimation(Motion.quick) { justRefreshed = false }
@@ -928,6 +927,7 @@ private struct MetricBarRow: View {
     }
 
     private var tooltipText: String {
+        if isWaitingForNewWindow { return "\(displayLabel)：\(trailingText)" }
         let exactRemain = String(format: "%.2f%%", line.remainingPercent)
         let exactUsed = String(format: "%.2f%%", line.usedPercent)
         guard let reset = line.resetsAt, !line.isNotStarted else {

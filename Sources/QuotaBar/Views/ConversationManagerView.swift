@@ -18,6 +18,9 @@ public struct ConversationManagerView: View {
     @State private var previewNewestFirst = true
     @State private var alert: (title: String, body: String)?
     @State private var toast: Toast?
+    @State private var trashing: Set<String> = [] // files being moved, so a second click does nothing
+    @State private var lastTrash: ConversationManager.TrashResult? // what the undo on screen would put back
+    @FocusState private var searchFocused: Bool
 
     enum ProviderFilter: Hashable {
         case all, claude, codex, antigravity
@@ -76,7 +79,7 @@ public struct ConversationManagerView: View {
         } message: {
             Text(alert?.body ?? "")
         }
-        .toast($toast)
+        .toast($toast, undoShortcut: !searchFocused)
     }
 
     // MARK: - Header
@@ -106,7 +109,7 @@ public struct ConversationManagerView: View {
 
                 Spacer()
 
-                Text("對話紀錄與空間管理")
+                Text("對話管理")
                     .font(.system(size: 13.5, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.ink)
 
@@ -212,7 +215,7 @@ public struct ConversationManagerView: View {
                 Text("刪除的對話會移至垃圾桶，清空後才釋放空間。")
                     .font(.system(size: 9.5))
                     .foregroundStyle(Theme.ink.opacity(0.6))
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button {
                     cleanOldSessionsPrompt()
@@ -268,6 +271,7 @@ public struct ConversationManagerView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.ink.opacity(0.6))
                     TextField("搜尋提示詞、專案名稱或 ID…", text: $searchText)
+                        .focused($searchFocused)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11.5))
                     if !searchText.isEmpty {
@@ -589,7 +593,7 @@ public struct ConversationManagerView: View {
                         Image(systemName: "trash")
                             .font(.system(size: 9.5, weight: .semibold))
                             .offset(y: -0.2)
-                        Text("丟入垃圾桶")
+                        Text("移至垃圾桶")
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(Theme.critical)
@@ -662,7 +666,7 @@ public struct ConversationManagerView: View {
             Task {
                 do {
                     try await ConversationManager.shared.exportToMarkdown(session: session, targetURL: url)
-                    toast = Toast(text: "已匯出至 \(url.lastPathComponent)")
+                    if toast?.undo == nil { toast = Toast(text: "已匯出至 \(url.lastPathComponent)") }
                 } catch {
                     alert = ("無法匯出", error.localizedDescription)
                 }
@@ -671,11 +675,13 @@ public struct ConversationManagerView: View {
     }
 
     private func trashSession(_ session: ConversationSession) {
+        guard trashing.insert(session.mainFilePath).inserted else { return }
         Task {
+            defer { trashing.remove(session.mainFilePath) }
             do {
                 let result = try await ConversationManager.shared.moveToTrash(session: session)
                 let freed = result.freedBytes
-                withAnimation(Motion.quick) { sessions.removeAll { $0.id == session.id } }
+                withAnimation(Motion.quick) { sessions.removeAll { $0.mainFilePath == session.mainFilePath } }
                 switch session.provider {
                 case .claude:
                     stats.claudeBytes = max(0, stats.claudeBytes - freed)
@@ -690,17 +696,30 @@ public struct ConversationManagerView: View {
                     break // OpenCode sessions live in its database; the cleaner never lists them.
                 }
                 stats.totalBytes = stats.claudeBytes + stats.antigravityBytes + stats.codexBytes
-                offerUndo(result, "已移至垃圾桶")
+                offerUndo(result)
+            } catch CocoaError.fileNoSuchFile {
+                await loadData()
+                alert = ("這筆對話已經不在了", "檔案可能已被移走或由 CLI 清除，清單已重新整理。")
             } catch {
                 alert = ("無法移至垃圾桶", error.localizedDescription)
             }
         }
     }
 
-    private func offerUndo(_ result: ConversationManager.TrashResult, _ text: String) {
+    /// Deleting again while an undo is still on screen adds to it, so the earlier conversation can come back too.
+    private func offerUndo(_ new: ConversationManager.TrashResult) {
+        var result = new
+        if toast?.undo != nil, let lastTrash {
+            result.moves = lastTrash.moves + new.moves
+            result.freedBytes += lastTrash.freedBytes
+            result.count += lastTrash.count
+        }
+        lastTrash = result
+        let moves = result.moves
+        let text = result.count == 1 ? "已移至垃圾桶" : "已將 \(result.count) 筆對話移至垃圾桶"
         toast = Toast(text: "\(text)（\(ConversationSession.formatSize(result.freedBytes))）") {
             Task {
-                let failures = await ConversationManager.shared.restore(result.moves)
+                let failures = await ConversationManager.shared.restore(moves)
                 await loadData()
                 if failures == 0 {
                     toast = Toast(text: "已放回原處")
@@ -734,7 +753,7 @@ public struct ConversationManagerView: View {
             Task {
                 let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
                 await loadData()
-                if result.count > 0 { offerUndo(result, "已將 \(result.count) 筆對話移至垃圾桶") }
+                if result.count > 0 { offerUndo(result) }
                 if result.count < candidates.count {
                     alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。")
                 }

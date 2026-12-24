@@ -100,19 +100,21 @@ struct UsageInsightsSections: View {
                     }
                 }
             }
-            Chart(points) { pt in
-                BarMark(x: .value("日期", pt.date, unit: .day), y: .value("花費", pt.cost))
-                    .foregroundStyle(by: .value("AI", pt.provider.displayName))
+            if !points.isEmpty { // an empty chart would only leave a blank block
+                Chart(points) { pt in
+                    BarMark(x: .value("日期", pt.date, unit: .day), y: .value("花費", pt.cost))
+                        .foregroundStyle(by: .value("AI", pt.provider.displayName))
+                }
+                .chartForegroundStyleScale(domain: perProvider.map(\.id.displayName),
+                                           range: perProvider.map { Theme.accent($0.id) })
+                .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(Theme.ink.opacity(0.08))
+                    AxisValueLabel { if let d = v.as(Double.self) { Text(money(d)) } } } }
+                .chartXAxis { AxisMarks(values: .stride(by: .day, count: 5)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day()) } }
+                .chartXScale(range: .plotDimension(endPadding: 14))
+                .chartLegend(position: .top, alignment: .leading)
+                .frame(height: 150)
             }
-            .chartForegroundStyleScale(domain: perProvider.map(\.id.displayName),
-                                       range: perProvider.map { Theme.accent($0.id) })
-            .chartYAxis { AxisMarks { v in AxisGridLine().foregroundStyle(Theme.ink.opacity(0.08))
-                AxisValueLabel { if let d = v.as(Double.self) { Text(money(d)) } } } }
-            .chartXAxis { AxisMarks(values: .stride(by: .day, count: 5)) { _ in
-                AxisValueLabel(format: .dateTime.month(.defaultDigits).day()) } }
-            .chartXScale(range: .plotDimension(endPadding: 14))
-            .chartLegend(position: .top, alignment: .leading)
-            .frame(height: 150)
         }
         .padding(12)
         .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))

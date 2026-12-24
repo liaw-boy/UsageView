@@ -147,6 +147,28 @@ final class ConversationCleanupTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: db, encoding: .utf8), "new")
     }
 
+    /// A second click, or a file the CLI already removed, must not count as another deletion.
+    func testTrashingAConversationThatIsGoneFails() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("gone-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let main = root.appendingPathComponent("sessions/a.jsonl")
+        try FileManager.default.createDirectory(at: main.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("data".utf8).write(to: main)
+        let session = ConversationSession(
+            id: "a", provider: .codex, projectName: "demo", projectPath: "", prompt: "p",
+            createdAt: Date(), updatedAt: Date(), totalSizeBytes: 4, mainFilePath: main.path
+        )
+        let manager = ConversationManager(codexHome: root)
+        let first = try await manager.moveToTrash(session: session)
+        defer { for move in first.moves { try? FileManager.default.removeItem(at: move.trashed) } }
+        do {
+            _ = try await manager.moveToTrash(session: session)
+            XCTFail("nothing was left to move")
+        } catch CocoaError.fileNoSuchFile {}
+        let again = await manager.batchMoveToTrash(sessions: [session])
+        XCTAssertEqual(again.count, 0)
+    }
+
     func testConversationStaysWholeWhenOnePartCannotBeTrashed() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("partial-" + UUID().uuidString)

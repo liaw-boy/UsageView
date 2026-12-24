@@ -589,6 +589,8 @@ public actor ConversationManager {
         for path in paths where !isTrashable(path) {
             throw CocoaError(.fileWriteNoPermission)
         }
+        // Already gone (trashed a moment ago, or cleaned up by the CLI): success here would offer an undo that restores nothing.
+        guard FileManager.default.fileExists(atPath: session.mainFilePath) else { throw CocoaError(.fileNoSuchFile) }
         if session.provider == .antigravity { paths += ["-wal", "-shm"].map { session.mainFilePath + $0 } }
 
         var result = TrashResult(count: 1)

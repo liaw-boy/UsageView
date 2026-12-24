@@ -47,11 +47,12 @@ final class RetryBackoffTests: XCTestCase {
         let attempts = Attempts()
         let store = makeStore(attempts, error: .timeout)
 
-        await store.refresh(manual: true)
-        await store.refresh(manual: true)
-        await store.refresh(manual: true)
+        let first = await store.refresh(manual: true)
+        let second = await store.refresh(manual: true)
 
         XCTAssertEqual(attempts.count, 1)
+        XCTAssertTrue(first)
+        XCTAssertFalse(second, "a skipped refresh must not be shown as done")
     }
 
     @MainActor
