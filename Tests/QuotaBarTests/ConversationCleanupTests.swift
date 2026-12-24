@@ -219,6 +219,38 @@ final class ConversationCleanupTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: main.path), "the conversation itself must not disappear when its subfolder stays")
     }
 
+    /// The folder lets files out but not back in, so undoing a half-done deletion fails.
+    func testFailedRollbackIsReported() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("rollback-" + UUID().uuidString)
+        let main = root.appendingPathComponent("sessions/\(UUID().uuidString).jsonl"), locked = root.appendingPathComponent("locked")
+        let sub = locked.appendingPathComponent("sub")
+        try fm.createDirectory(at: main.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: sub, withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        func chmod(_ arguments: String...) throws {
+            let p = try Process.run(URL(fileURLWithPath: "/bin/chmod"), arguments: arguments)
+            p.waitUntilExit()
+            XCTAssertEqual(p.terminationStatus, 0)
+        }
+        try Data("data".utf8).write(to: main)
+        try chmod("+a", "everyone deny add_file", main.deletingLastPathComponent().path)
+        defer {
+            try? chmod("-N", main.deletingLastPathComponent().path)
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? fm.removeItem(at: root)
+            let trash = try? fm.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+            if let trash { try? fm.removeItem(at: trash.appendingPathComponent(main.lastPathComponent)) }
+        }
+        let session = ConversationSession(
+            id: "a", provider: .codex, projectName: "demo", projectPath: "", prompt: "p",
+            createdAt: Date(), updatedAt: Date(), totalSizeBytes: 4, mainFilePath: main.path, subagentDirPath: sub.path
+        )
+        let result = await ConversationManager(codexHome: root).batchMoveToTrash(sessions: [session])
+        XCTAssertEqual(result.count, 0)
+        XCTAssertEqual(result.stranded, 1)
+    }
+
     func testAntigravityScannerFindsStandardSessionsAndSkipsBackups() async throws {
         let fm = FileManager.default
         let geminiRoot = fm.temporaryDirectory.appendingPathComponent("gemini-" + UUID().uuidString)

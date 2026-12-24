@@ -580,6 +580,15 @@ public actor ConversationManager {
         public var freedBytes: Int64 = 0
         public var count = 0
         public var moves: [Move] = []
+        /// Files of conversations that could be neither moved completely nor put back.
+        public var stranded = 0
+    }
+
+    public struct RollbackFailed: LocalizedError {
+        let files: Int
+        public var errorDescription: String? {
+            "只移動了一部分，且有 \(files) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。"
+        }
     }
 
     /// Moves every file of the session to the macOS Trash, or none of them: when one can't be moved, the others go back.
@@ -604,8 +613,8 @@ public actor ConversationManager {
                 result.freedBytes += size
             }
         } catch {
-            restore(result.moves)
-            throw error
+            let stuck = restore(result.moves)
+            throw stuck > 0 ? RollbackFailed(files: stuck) : error
         }
         return result
     }
@@ -654,10 +663,14 @@ public actor ConversationManager {
     public func batchMoveToTrash(sessions: [ConversationSession]) -> TrashResult {
         var total = TrashResult()
         for session in sessions {
-            guard let one = try? moveToTrash(session: session) else { continue }
-            total.freedBytes += one.freedBytes
-            total.count += 1
-            total.moves += one.moves
+            do {
+                let one = try moveToTrash(session: session)
+                total.freedBytes += one.freedBytes
+                total.count += 1
+                total.moves += one.moves
+            } catch let error as RollbackFailed {
+                total.stranded += error.files
+            } catch {}
         }
         return total
     }

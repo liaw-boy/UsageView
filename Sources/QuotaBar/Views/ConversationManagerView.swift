@@ -701,6 +701,7 @@ public struct ConversationManagerView: View {
                 await loadData()
                 alert = ("這筆對話已經不在了", "檔案可能已被移走或由 CLI 清除，清單已重新整理。")
             } catch {
+                if error is ConversationManager.RollbackFailed { await loadData() }
                 alert = ("無法移至垃圾桶", error.localizedDescription)
             }
         }
@@ -754,7 +755,9 @@ public struct ConversationManagerView: View {
                 let result = await ConversationManager.shared.batchMoveToTrash(sessions: candidates)
                 await loadData()
                 if result.count > 0 { offerUndo(result) }
-                if result.count < candidates.count {
+                if result.stranded > 0 {
+                    alert = ("有些對話只移動了一部分", "有 \(result.stranded) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」。")
+                } else if result.count < candidates.count {
                     alert = ("有些對話沒有移動", "\(candidates.count - result.count) 筆無法移至垃圾桶，仍保留在清單中。")
                 }
             }
