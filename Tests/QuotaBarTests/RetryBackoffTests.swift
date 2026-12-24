@@ -43,6 +43,17 @@ final class RetryBackoffTests: XCTestCase {
     }
 
     @MainActor
+    func testClockSetBackEndsAPause() async throws {
+        for error in [ProviderError.timeout, .rateLimited(retryAfter: nil)] {
+            let store = makeStore(Attempts(), error: error)
+            await store.refresh(manual: false)
+            let state = try XCTUnwrap(store.states[.claude])
+            XCTAssertFalse(store.shouldFetch(.claude, state: state, manual: false, now: Date()))
+            XCTAssertTrue(store.shouldFetch(.claude, state: state, manual: false, now: Date().addingTimeInterval(-3600)), "\(error)")
+        }
+    }
+
+    @MainActor
     func testManualRefreshIsThrottledEvenWhenAProviderHasAnError() async {
         let attempts = Attempts()
         let store = makeStore(attempts, error: .timeout)

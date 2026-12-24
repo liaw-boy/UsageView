@@ -11,6 +11,8 @@ public struct ProviderState: Sendable {
     var backoffIsRateLimit = false
     /// Short pause after any other failure so a flaky connection isn't hammered; manual refresh may override it.
     var retryAfter: Date?
+    /// When either pause began. A time in the future means the clock was set back since, so the pause no longer counts.
+    var pausedAt: Date?
 
     public init() {}
     public var isStale: Bool { error != nil && snapshot != nil }
@@ -224,8 +226,10 @@ public final class SnapshotStore: ObservableObject {
         if manual {
             return true
         }
-        guard (s.backoffUntil ?? .distantPast) <= now else { return false }
-        guard (s.retryAfter ?? .distantPast) <= now else { return false }
+        if (s.pausedAt ?? .distantPast) <= now.addingTimeInterval(60) {
+            guard (s.backoffUntil ?? .distantPast) <= now else { return false }
+            guard (s.retryAfter ?? .distantPast) <= now else { return false }
+        }
         guard let lastAPI = s.snapshot?.lastAPIFetch else { return true } // Never fetched before
         var requiredAge = TimeInterval(settings.refreshMinutes * 60)
         if id == .claude, let written = claudeLimitsWrittenAt, now.timeIntervalSince(written) < requiredAge {
@@ -280,7 +284,7 @@ public final class SnapshotStore: ObservableObject {
         var found: [ProviderID: ServiceIncident] = [:]
         if settings.serviceStatusEnabled {
             guard isOnline else { return }
-            if let last = lastServiceCheck, now.timeIntervalSince(last) < Self.serviceStatusInterval { return }
+            if let last = lastServiceCheck, abs(now.timeIntervalSince(last)) < Self.serviceStatusInterval { return }
             lastServiceCheck = now
             for id in trackedProviders where settings.isTracked(id) { found[id] = await fetchIncident(id) }
             // Went offline, was switched off or was asked again while waiting: this answer no longer counts.
@@ -398,6 +402,7 @@ public final class SnapshotStore: ObservableObject {
             s.retryAfter = nil
         case .failure(let error):
             s.error = error.localizedDescription // keep last good snapshot
+            s.pausedAt = Date()
             if var existing = s.snapshot, let localSpend {
                 existing.localSpend = localSpend
                 s.snapshot = existing

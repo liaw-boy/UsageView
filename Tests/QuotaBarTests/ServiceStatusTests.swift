@@ -77,6 +77,10 @@ final class ServiceStatusTests: XCTestCase {
         await store.refreshServiceStatus(now: start.addingTimeInterval(60))
         var asked = await pages.asked
         XCTAssertEqual(asked, [.claude], "tracked providers only, once per interval")
+        await store.refreshServiceStatus(now: start.addingTimeInterval(-3600))
+        asked = await pages.asked
+        XCTAssertEqual(asked.count, 2, "the clock was set back")
+        await store.refreshServiceStatus(now: start)
 
         await pages.set(nil)
         await store.refreshServiceStatus(now: start.addingTimeInterval(301))
@@ -88,7 +92,7 @@ final class ServiceStatusTests: XCTestCase {
         XCTAssertEqual(store.serviceIncidents, [:], "offline")
         await store.refreshServiceStatus(now: start.addingTimeInterval(1400))
         asked = await pages.asked
-        XCTAssertEqual(asked.count, 3, "no request while offline")
+        XCTAssertEqual(asked.count, 5, "no request while offline")
     }
 
     @MainActor
