@@ -161,7 +161,7 @@ public final class SnapshotStore: ObservableObject {
 
     /// Tracks connectivity. Going offline pauses automatic fetches; coming back online re-checks for due providers
     /// after a short debounce (Wi-Fi often reports "satisfied" a moment before requests actually succeed).
-    /// Never fetches more than `refresh()` already would: providers whose cache is still fresh are skipped.
+    /// Never fetches more than `refresh()` already would: providers whose cache is still fresh are skipped unless their last try failed.
     func networkChanged(online: Bool) {
         isOnline = online
         debugLog("network online=\(online)")
@@ -218,7 +218,7 @@ public final class SnapshotStore: ObservableObject {
     /// The refresh rules, in one place:
     /// - Automatic: never while offline; a provider is due once its last success is older than
     ///   the user interval (Claude: 30 min while its status line file is current, since that file already supplies
-    ///   5H/7D); skipped during a 429 pause or the short pause after any other failure.
+    ///   5H/7D) or its last try failed; skipped during a 429 pause or the short pause after any other failure.
     /// - Manual: overrides cache age and both pauses; at most one manual refresh per `manualThrottle`.
     /// - Connectivity restored / wake: one automatic pass after clearing the short failure pause (429 pauses stay).
     func shouldFetch(_ id: ProviderID, state s: ProviderState, manual: Bool, now: Date) -> Bool {
@@ -230,6 +230,7 @@ public final class SnapshotStore: ObservableObject {
             guard (s.backoffUntil ?? .distantPast) <= now else { return false }
             guard (s.retryAfter ?? .distantPast) <= now else { return false }
         }
+        if s.error != nil { return true } // The last try failed and its pause is over: a fresh cache must not delay the retry
         guard let lastAPI = s.snapshot?.lastAPIFetch else { return true } // Never fetched before
         var requiredAge = TimeInterval(settings.refreshMinutes * 60)
         if id == .claude, let written = claudeLimitsWrittenAt, now.timeIntervalSince(written) < requiredAge {

@@ -50,7 +50,7 @@ struct ClaudeAuthStore: Sendable {
         credentialsInfo()?.accessToken
     }
 
-    func credentialsInfo() -> (accessToken: String, planName: String?, scopes: [String]?)? {
+    func credentialsInfo() -> (accessToken: String, planName: String?, scopes: [String]?, expiresAt: Date?)? {
         let base = credentials.env("CLAUDE_CONFIG_DIR") ?? "~/.claude"
         let raw = Parse.object(credentials.keychain(service: "Claude Code-credentials", account: nil))
             ?? Parse.object(credentials.file(base + "/.credentials.json"))
@@ -60,7 +60,9 @@ struct ClaudeAuthStore: Sendable {
         let subType = oauth["subscriptionType"] as? String
         let tier = oauth["rateLimitTier"] as? String
         let plan = ClaudeMapper.formatPlan(subscriptionType: subType, rateLimitTier: tier)
-        return (token, plan, oauth["scopes"] as? [String])
+        // Epoch milliseconds; 0 or a value in seconds is not a usable expiry, so the server decides.
+        let expiresAt = Parse.number(oauth["expiresAt"]).flatMap { $0 > 1e12 ? Date(timeIntervalSince1970: $0 / 1000) : nil }
+        return (token, plan, oauth["scopes"] as? [String], expiresAt)
     }
 }
 
@@ -107,6 +109,7 @@ enum ClaudeMapper {
 
     static let noSubscriptionMessage = "此帳號沒有訂閱額度（Pro / Max 才有 5H / 7D 限制）"
     static let missingScopeMessage = "此登入無法讀取額度，請重新執行 claude 登入（setup-token 產生的 token 不行）"
+    static let expiredTokenMessage = "Token 已過期，執行一次 claude 即可自動更新"
     static let usageScope = "user:profile"
 
     /// Older credentials have no `scopes`; only a listed set that lacks the usage scope is a known dead end.
@@ -177,6 +180,10 @@ struct ClaudeRuntime: ProviderRuntime {
         guard ClaudeMapper.canReadUsage(scopes: info.scopes) else {
             throw ProviderError.notAvailable(ClaudeMapper.missingScopeMessage)
         }
+        // Only Claude Code renews this token; until then a request can't succeed.
+        if let expiresAt = info.expiresAt, expiresAt <= Date() {
+            throw ProviderError.unauthorized(ClaudeMapper.expiredTokenMessage)
+        }
         var req = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
         req.httpMethod = "GET"
         req.setValue("Bearer \(info.accessToken.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
@@ -188,7 +195,7 @@ struct ClaudeRuntime: ProviderRuntime {
         if r.status == 403, String(decoding: r.data, as: UTF8.self).contains(ClaudeMapper.usageScope) {
             throw ProviderError.notAvailable(ClaudeMapper.missingScopeMessage)
         }
-        try ProviderError.check(r, unauthorizedHint: "Token 已過期，執行一次 claude 即可自動更新")
+        try ProviderError.check(r, unauthorizedHint: ClaudeMapper.expiredTokenMessage)
         let lines = try ClaudeMapper.map(r.json)
         let extra = ClaudeMapper.formatExtraUsage(r.json)
         return ProviderFetchResult(lines: lines, planName: info.planName, extraUsageText: extra)
