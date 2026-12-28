@@ -20,7 +20,7 @@ struct UsageInsightsSections: View {
     @State private var historyKind: WindowKind = .session
     @State private var showAllProjects = false
 
-    private static let costColor = Theme.positive
+    private static let costColor = Theme.cost
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

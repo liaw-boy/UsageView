@@ -116,6 +116,7 @@ struct MainWindowView: View {
                     .interpolation(.high)
                     .antialiased(true)
                     .frame(width: 34, height: 34)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("UsageView")
                         .font(.system(size: 15, weight: .bold, design: .rounded))

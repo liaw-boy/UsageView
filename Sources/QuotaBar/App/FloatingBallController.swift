@@ -574,19 +574,19 @@ private struct FloatingBallView: View {
         }
     }
 
-    /// Flat tab growing out of the right screen edge (square, borderless on that side); hovering it slides
+    /// Light grey tab growing out of the right screen edge (square, borderless on that side); hovering it slides
     /// the dashboard out.
     private var edgeHandle: some View {
         let tab = UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8, style: .continuous)
         return tab
-            .fill(Theme.cardBackground)
-            .overlay(tab.strokeBorder(Theme.cardHoverBorder, lineWidth: 1))
+            .fill(LinearGradient(colors: [Color(white: 0.92), Color(white: 0.78)], startPoint: .top, endPoint: .bottom))
             .overlay(
                 Image(systemName: "chevron.compact.left")
                     .font(.system(size: 11, weight: .heavy))
-                    .foregroundStyle(Theme.ink.opacity(0.7))
+                    .foregroundStyle(Color(white: 0.25))
                     .padding(.leading, 1)
             )
+            .shadow(color: .black.opacity(0.35), radius: 3, x: -1)
             .frame(width: 13, height: 64)
             .padding(.vertical, 5)
             .padding(.leading, 5)
@@ -608,7 +608,7 @@ private struct FloatingBallView: View {
     private func orb(_ item: (ProviderID, ProviderSnapshot)?) -> some View {
         ZStack {
             Circle()
-                .fill(Theme.panelBackground.opacity(0.94))
+                .fill(Theme.adaptive(0xF1F1EF, 0x202227).opacity(0.94))
                 .overlay(
                     Circle().strokeBorder(Theme.ink.opacity(isHovered ? 0.28 : 0.14), lineWidth: 1)
                 )
@@ -641,11 +641,12 @@ private struct FloatingBallView: View {
                                 .foregroundStyle(Theme.ink)
                         }
                         .padding(.top, 1)
-                        .background(Circle().fill(Theme.panelBackground).frame(width: 28, height: 28))
+                        .background(Circle().fill(Theme.adaptive(0xF1F1EF, 0x202227)).frame(width: 28, height: 28))
                     }
                 }
             } else {
-                AppMark(size: 17)
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.ink.opacity(0.85))
             }
         }
@@ -659,7 +660,7 @@ private struct FloatingBallView: View {
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(Theme.panelBackground.opacity(0.94))
+                    .fill(Theme.adaptive(0xF1F1EF, 0x202227).opacity(0.94))
             )
             .overlay(
                 Capsule()
@@ -685,7 +686,7 @@ private final class DashGripView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let pill = NSRect(x: bounds.midX - 18, y: bounds.midY - 2, width: 36, height: 4)
-        NSColor.tertiaryLabelColor.setFill()
+        NSColor(white: 0.75, alpha: 0.8).setFill()
         NSBezierPath(roundedRect: pill, xRadius: 2, yRadius: 2).fill()
     }
 

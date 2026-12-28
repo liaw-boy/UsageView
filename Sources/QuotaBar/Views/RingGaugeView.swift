@@ -5,7 +5,7 @@ import SwiftUI
 
 enum Theme {
     /// A flat color with a light and a dark value; it follows the appearance of the view that draws it.
-    private static func adaptive(_ light: Int, _ dark: Int) -> Color {
+    static func adaptive(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
@@ -18,17 +18,22 @@ enum Theme {
     static let sidebarBackground = adaptive(0xE7E7E4, 0x1D1E22)
     /// Text and neutral fills. Text needs an opacity of at least 0.6 to keep a 4.5:1 contrast on every surface.
     static let ink = adaptive(0x000000, 0xFFFFFF)
-    static let cardBorder = ink.opacity(0.10)
-    static let cardHoverBorder = ink.opacity(0.22)
+    static let cardBorder = ink.opacity(0.09)
+    static let cardHoverBorder = ink.opacity(0.20)
 
-    // Status colors, readable as text on every surface (4.5:1 or more).
-    static let positive = adaptive(0x1C6B41, 0x84C29B)
-    static let warning = adaptive(0x80520A, 0xDDB36B)
-    static let critical = adaptive(0xA8322B, 0xF5A29A)
-    static let info = adaptive(0x2A5F9E, 0x94BBE3)
+    // Status colors: calm on light surfaces, vivid on dark ones.
+    static let positive = adaptive(0x1C6B41, 0x4DE08F)
+    static let warning = adaptive(0x80520A, 0xFAC238)
+    static let toggleOff = adaptive(0xB9B9B9, 0x4D4F54)
+    /// Money amounts.
+    static let cost = adaptive(0x1C6B41, 0x59E09E)
+    /// Error messages.
+    static let alert = adaptive(0x80520A, 0xFF9F0A)
+    static let critical = adaptive(0xA8322B, 0xFA4D5C)
+    static let info = adaptive(0x2A5F9E, 0x66BFFF)
     /// Solid fills behind white text or a white knob.
-    static let positiveFill = adaptive(0x2E7A4E, 0x2E7A4E)
-    static let infoFill = adaptive(0x2F5F9E, 0x2F5F9E)
+    static let positiveFill = adaptive(0x2E7A4E, 0x33C77A)
+    static let infoFill = adaptive(0x2F5F9E, 0x2E85F2)
 
     /// Official logo colors; only for the logos themselves.
     static func brandColor(_ id: ProviderID) -> Color {
@@ -40,18 +45,18 @@ enum Theme {
         }
     }
 
-    /// Calmer tone of each brand for text, rings, bars and charts.
+    /// Brand color for text, rings, bars and charts: darker on light surfaces, the logo color on dark ones.
     static func accent(_ id: ProviderID) -> Color {
         switch id {
-        case .claude: adaptive(0x9A4526, 0xE8A083)
-        case .codex: adaptive(0x0F6B52, 0x78C7AB)
-        case .antigravity: adaptive(0x2F5AB8, 0x9DB8F5)
+        case .claude: adaptive(0x9A4526, 0xD97857)
+        case .codex: adaptive(0x0F6B52, 0x29CC9E)
+        case .antigravity: adaptive(0x2F5AB8, 0x5C8FFA)
         case .opencode: adaptive(0x4A505C, 0xDCE0EB)
         }
     }
 
-    static let antigravitySecondary = adaptive(0x6B45A8, 0xC3A6EC) // Claude/GPT Pool
-    static let argon = adaptive(0x665A2E, 0xC9BC8E)
+    static let antigravitySecondary = adaptive(0x6B45A8, 0xAD7AF5) // Claude/GPT Pool
+    static let argon = adaptive(0x665A2E, 0xF2B847)
 
     /// Overrides the brand accent with Amber (>80%) or Crimson (>95%) when quota runs hot.
     static func ringColor(for id: ProviderID, usedPercent: Double, secondaryPool: Bool = false) -> Color {
@@ -95,25 +100,6 @@ enum Theme {
     }
 }
 
-/// The three rings of the app icon in one color, for places too small for the icon itself.
-struct AppMark: View {
-    var size: CGFloat
-
-    var body: some View {
-        ZStack {
-            ForEach(Array([(1.0, 0.8), (0.66, 0.62), (0.32, 1.0)].enumerated()), id: \.offset) { _, ring in
-                Circle()
-                    .trim(from: 0, to: ring.1)
-                    .stroke(style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: size * 0.89 * ring.0, height: size * 0.89 * ring.0)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: - Vector Provider Logos (Claude / Codex / Antigravity)
 
 struct ProviderLogoView: View {
@@ -151,7 +137,7 @@ struct VendorLogoView: View {
         if let p = OpenCodeVendor.logoProvider(vendor) {
             ProviderLogoView(provider: p, size: size, tinted: true)
         } else {
-            Image(systemName: "building.2")
+            Image(systemName: "building.2.fill")
                 .font(.system(size: size * 0.85))
                 .foregroundStyle(Theme.ink.opacity(0.6))
                 .frame(width: size, height: size)
@@ -300,9 +286,10 @@ struct DualRingGauge: View {
             }
         }
         .frame(width: size, height: size)
-        // One small pulse when the quota refills.
+        // One pulse of light when the quota refills.
         .phaseAnimator([0.0, 1.0, 0.0], trigger: refills) { ring, pulse in
-            ring.scaleEffect(1 + 0.05 * pulse)
+            ring.shadow(color: Theme.brandColor(provider).opacity(0.9 * pulse), radius: 9 * pulse)
+                .scaleEffect(1 + 0.05 * pulse)
         } animation: { _ in .easeInOut(duration: 0.45) }
         .onChange(of: sessionUsed) { old, new in
             if size >= 44, let old, let new, old - new >= 15, !Motion.isReduced { refills += 1 }
@@ -507,7 +494,8 @@ struct MenuBarStripView: View {
         HStack(spacing: 6) {
             if activeItems.isEmpty {
                 HStack(spacing: 3.5) {
-                    AppMark(size: 14)
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.ink)
                     fixedPercent(nil, font: singleFont, color: Theme.ink)
                 }

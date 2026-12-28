@@ -17,7 +17,7 @@ struct ShortcutRecorder: View {
                     .foregroundStyle(Theme.ink.opacity(0.92))
                 Text(hint)
                     .font(.system(size: 9.5))
-                    .foregroundStyle(hotKey.isRejected || needsModifier ? Theme.warning : Theme.ink.opacity(0.6))
+                    .foregroundStyle(hotKey.isRejected || needsModifier ? Theme.alert : Theme.ink.opacity(0.6))
             }
             Spacer()
             Button { monitor == nil ? start() : stop() } label: {

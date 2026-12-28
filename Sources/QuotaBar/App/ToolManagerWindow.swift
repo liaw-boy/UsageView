@@ -219,7 +219,7 @@ struct ToolManagerView: View {
                         ForEach(group.items) { row($0) }
                     }
                     ForEach(inventory.warnings, id: \.self) { w in
-                        Label(w, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(Theme.warning)
+                        Label(w, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(Theme.alert)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -296,7 +296,7 @@ struct ToolManagerView: View {
             Spacer(minLength: 4)
 
             if actions.canAuthorize(item) {
-                iconButton("key", help: "在「終端機」開始 OAuth 授權") {
+                iconButton("key.fill", help: "在「終端機」開始 OAuth 授權") {
                     Task { await perform("開啟終端機…") { try actions.authorize(item) } }
                 }
             }
@@ -426,7 +426,7 @@ private struct AddSheet: View {
             }
 
             if let error {
-                Text(error).font(.system(size: 11)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.system(size: 11)).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {

@@ -282,8 +282,8 @@ public struct UsageStatisticsView: View {
 
             // Row 1: 當日 (Today)
             tableRow(
-                icon: "sun.max",
-                iconColor: Theme.ink.opacity(0.6),
+                icon: "sun.max.fill",
+                iconColor: Theme.warning,
                 period: "當日",
                 tokens: stats.todayTok,
                 cost: stats.todayCost,
@@ -295,7 +295,7 @@ public struct UsageStatisticsView: View {
             // Row 2: 本週 (7 Days)
             tableRow(
                 icon: "calendar",
-                iconColor: Theme.ink.opacity(0.6),
+                iconColor: Theme.info,
                 period: "本週 (7D)",
                 tokens: stats.weekTok,
                 cost: stats.weekCost,
@@ -307,7 +307,7 @@ public struct UsageStatisticsView: View {
             // Row 3: 本月 (30 Days)
             tableRow(
                 icon: "chart.bar.doc.horizontal",
-                iconColor: Theme.ink.opacity(0.6),
+                iconColor: Theme.adaptive(0x6B45A8, 0xB380FF),
                 period: "本月 (30D)",
                 tokens: stats.monthTok,
                 cost: stats.monthCost,
@@ -355,7 +355,7 @@ public struct UsageStatisticsView: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(formatCostMatrix(cost))
                     .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.positive)
+                    .foregroundStyle(Theme.cost)
                     .monospacedDigit()
                     .lineLimit(1)
                     .help(String(format: "$%.2f", cost))
@@ -460,7 +460,7 @@ public struct UsageStatisticsView: View {
                                     .lineLimit(1)
                                 Text(formatCostCompact(cost))
                                     .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Theme.positive)
+                                    .foregroundStyle(Theme.cost)
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .frame(minWidth: 54, alignment: .trailing)
@@ -474,7 +474,7 @@ public struct UsageStatisticsView: View {
                                         .fill(Theme.ink.opacity(0.08))
                                         .frame(height: 4)
                                     RoundedRectangle(cornerRadius: 2)
-                                        .fill(Theme.positive.opacity(0.78))
+                                        .fill(Theme.cost.opacity(0.78))
                                         .frame(width: proxy.size.width * fraction, height: 4)
                                 }
                             }
@@ -536,7 +536,7 @@ public struct UsageStatisticsView: View {
                         VStack(spacing: 2) {
                             Text(formatCostCompact(item.costUSD))
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundStyle(Theme.positive)
+                                .foregroundStyle(Theme.cost)
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .help(String(format: "$%.2f", item.costUSD))
@@ -566,9 +566,9 @@ public struct UsageStatisticsView: View {
 
     private var footerNote: some View {
         HStack(spacing: 4.5) {
-            Image(systemName: "checkmark.shield")
+            Image(systemName: "checkmark.shield.fill")
                 .font(.system(size: 9.5))
-                .foregroundStyle(Theme.positive)
+                .foregroundStyle(Theme.cost)
             Text("100% 本機離線計算 · 官方 API 等效價值 · 零額度消耗")
                 .font(.system(size: 9.5, design: .rounded))
                 .foregroundStyle(Theme.ink.opacity(0.6))

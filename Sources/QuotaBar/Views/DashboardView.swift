@@ -53,7 +53,8 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 6) {
-            AppMark(size: 14)
+            Image(systemName: "waveform.path.ecg")
+                .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Theme.ink.opacity(0.85))
 
             VStack(alignment: .leading, spacing: 1) {
@@ -74,14 +75,14 @@ struct DashboardView: View {
                             Task { await updater.performUpdate() }
                         } label: {
                             HStack(spacing: 3) {
-                                Image(systemName: "arrow.down.circle")
+                                Image(systemName: "arrow.down.circle.fill")
                                     .font(.system(size: 9.5, weight: .bold))
                                 Text("有新版 v\(newVer)")
                                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                             }
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(Theme.adaptive(0xFFFFFF, 0x191919))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
                             .background(Theme.positiveFill, in: Capsule())
@@ -453,7 +454,7 @@ struct ProviderCardView: View {
                     } label: {
                         Label("\(incident.service) 官方回報：\(incident.level.title)", systemImage: "exclamationmark.icloud.fill")
                             .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(incident.level == .maintenance ? Theme.ink.opacity(0.65) : Theme.warning)
+                            .foregroundStyle(incident.level == .maintenance ? Theme.ink.opacity(0.65) : Theme.alert)
                     }
                     .buttonStyle(PressableButtonStyle())
                     .help("開啟官方服務狀態頁")
@@ -467,7 +468,7 @@ struct ProviderCardView: View {
                     } else if let error = state.error {
                         Text(error)
                             .font(.system(size: 11))
-                            .foregroundStyle(Theme.warning)
+                            .foregroundStyle(Theme.alert)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if provider == .opencode, state.snapshot != nil {
                         Text("本機花費統計 · 未設定額度上限")
@@ -495,7 +496,7 @@ struct ProviderCardView: View {
                 if let message = state.staleErrorMessage(isOffline: isOffline) {
                     Text(message)
                         .font(.system(size: 10.5))
-                        .foregroundStyle(Theme.warning)
+                        .foregroundStyle(Theme.alert)
                         .fixedSize(horizontal: false, vertical: true)
                     if state.isRateLimited {
                         Text("手動重新整理可能讓限流更久，請耐心等候")
@@ -526,7 +527,7 @@ struct ProviderCardView: View {
                     if terminalFailed {
                         Text("無法開啟「終端機」，請自行開啟並執行 claude")
                             .font(.system(size: 10))
-                            .foregroundStyle(Theme.warning)
+                            .foregroundStyle(Theme.alert)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -614,9 +615,9 @@ private struct CardSpendFooterRow: View {
                     onOpenStats?()
                 } label: {
                     HStack(spacing: 4.5) {
-                        Image(systemName: "dollarsign.circle")
+                        Image(systemName: "dollarsign.circle.fill")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Theme.positive)
+                            .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
                         Text(spendLabel(spend))
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                             .monospacedDigit()
@@ -630,7 +631,7 @@ private struct CardSpendFooterRow: View {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 8, weight: .bold))
                         }
-                        .foregroundStyle(Theme.positive)
+                        .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
                     }
                     .contentShape(Rectangle())
                 }
@@ -638,13 +639,13 @@ private struct CardSpendFooterRow: View {
             }
             if let extra = extraUsageText {
                 HStack(spacing: 4.5) {
-                    Image(systemName: "creditcard")
+                    Image(systemName: "creditcard.fill")
                         .font(.system(size: 9.5))
-                        .foregroundStyle(Theme.info)
+                        .foregroundStyle(Theme.adaptive(0x2A5F9E, 0x8FC7FF))
                     Text(extra)
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(Theme.info)
+                        .foregroundStyle(Theme.adaptive(0x2A5F9E, 0x8FC7FF))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
@@ -765,7 +766,8 @@ private struct ShareCardSnapshotView: View {
                 isSnapshotExport: true
             )
             HStack {
-                AppMark(size: 10.5)
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 9.5, weight: .bold))
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 Text("UsageView for macOS · github.com/liaw-boy/UsageView")
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
@@ -783,7 +785,7 @@ private struct ShareCardSnapshotView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
         .padding(8)
-        .background(Theme.sidebarBackground)
+        .background(Theme.adaptive(0xE7E7E4, 0x171A1F))
         .environment(\.colorScheme, ShareExporter.scheme)
     }
 }
@@ -796,7 +798,8 @@ private struct ShareAllCardsSnapshotView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                AppMark(size: 13)
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Theme.ink.opacity(0.85))
                 Text("UsageView")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -835,7 +838,7 @@ private struct ShareAllCardsSnapshotView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
         .padding(8)
-        .background(Theme.sidebarBackground)
+        .background(Theme.adaptive(0xE7E7E4, 0x171A1F))
         .environment(\.colorScheme, ShareExporter.scheme)
     }
 }
@@ -875,9 +878,9 @@ private struct MetricBarRow: View {
                     let tickX = min(max(3, geo.size.width * CGFloat(tick)), geo.size.width - 3)
                     RoundedRectangle(cornerRadius: 1)
                         .fill(Theme.ink.opacity(0.75))
-                        .frame(width: 2, height: 4)
-                        .frame(maxHeight: .infinity, alignment: .bottom) // under the text, never through it
-                        .offset(x: tickX - 1)
+                        .frame(width: 1.5, height: 17)
+                        .shadow(color: Theme.adaptive(0xFFFFFF, 0x000000).opacity(0.6), radius: 1)
+                        .offset(x: tickX - 0.75)
                         .animation(Motion.value, value: showRemaining)
                 }
 
@@ -982,19 +985,20 @@ private struct PaceChip: View {
 
     private var icon: String {
         switch pace {
-        case .useFaster: "bolt"
-        case .comfortable: "hand.thumbsup"
-        case .slowDown: "tortoise"
-        case .conserve: "exclamationmark.triangle"
-        case .almostGone: "flame"
+        case .useFaster: "bolt.fill"
+        case .comfortable: "hand.thumbsup.fill"
+        case .slowDown: "tortoise.fill"
+        case .conserve: "exclamationmark.triangle.fill"
+        case .almostGone: "flame.fill"
         }
     }
 
     private var tint: Color {
         switch pace {
-        case .useFaster: Theme.positive
-        case .comfortable: Theme.info
-        case .slowDown, .conserve: Theme.warning
+        case .useFaster: Theme.adaptive(0x1C6B41, 0x38E0AD)
+        case .comfortable: Theme.adaptive(0x2A5F9E, 0x73B8FF)
+        case .slowDown: Theme.adaptive(0x80520A, 0xFFC23D)
+        case .conserve: Theme.adaptive(0x80520A, 0xFF8538)
         case .almostGone: Theme.critical
         }
     }
@@ -1010,7 +1014,7 @@ private struct PaceChip: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
-            .background(tint.opacity(0.15), in: Capsule())
+            .background(tint.opacity(0.18), in: Capsule())
     }
 }
 
@@ -1043,7 +1047,7 @@ struct SettingsView: View {
     }
 
     private var providerMatrixCard: some View {
-        SettingsCard(title: "服務追蹤與顯示位置", icon: "square.stack.3d.up") {
+        SettingsCard(title: "服務追蹤與顯示位置", icon: "square.stack.3d.up.fill") {
             VStack(spacing: 6) {
                 ForEach(ProviderID.allCases) { id in
                     let tracked = settings.isTracked(id)
@@ -1062,7 +1066,7 @@ struct SettingsView: View {
 
                         PillToggleButton(
                             title: "追蹤",
-                            icon: tracked ? "bolt" : "bolt.slash",
+                            icon: tracked ? "bolt.fill" : "bolt.slash",
                             isOn: tracked,
                             accent: accent
                         ) {
@@ -1320,7 +1324,7 @@ struct SettingsView: View {
     }
 
     private var floatingBallCard: some View {
-        SettingsCard(title: "桌面懸浮球（釋放狀態列空間）", icon: "circle.circle") {
+        SettingsCard(title: "桌面懸浮球（釋放狀態列空間）", icon: "circle.circle.fill") {
             VStack(alignment: .leading, spacing: 7) {
                 SettingsToggleRow(
                     title: "顯示桌面懸浮球",
@@ -1410,7 +1414,7 @@ struct SettingsView: View {
     }
 
     private var scheduleAndAlertsCard: some View {
-        SettingsCard(title: "自動更新頻率與提醒", icon: "bell.badge") {
+        SettingsCard(title: "自動更新頻率與提醒", icon: "bell.badge.fill") {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     Text("背景自動更新")
@@ -1461,7 +1465,7 @@ struct SettingsView: View {
                 if let desktopLoginProblem {
                     Text(desktopLoginProblem)
                         .font(.system(size: 9.5))
-                        .foregroundStyle(Theme.warning)
+                        .foregroundStyle(Theme.alert)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -1514,7 +1518,7 @@ struct SettingsView: View {
     }
 
     private var updateCard: some View {
-        SettingsCard(title: "版本與 GitHub 更新", icon: "arrow.triangle.2.circlepath") {
+        SettingsCard(title: "版本與 GitHub 更新", icon: "arrow.triangle.2.circlepath.circle.fill") {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1.5) {
                     Text("UsageView v\(UpdateService.currentVersion)")
@@ -1532,7 +1536,7 @@ struct SettingsView: View {
                         Task { await updater.performUpdate() }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.down.circle")
+                            Image(systemName: "arrow.down.circle.fill")
                             Text("更新至 v\(version)")
                         }
                         .font(.system(size: 10.5, weight: .bold, design: .rounded))
@@ -1582,7 +1586,7 @@ struct SettingsView: View {
     private var statusColor: Color {
         switch updater.status {
         case .available: Theme.positive
-        case .failed: Theme.warning
+        case .failed: Theme.alert
         default: Theme.ink.opacity(0.56)
         }
     }
@@ -1712,7 +1716,7 @@ private struct SettingsToggleRow: View {
             } label: {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
-                        .fill(isOn ? Theme.positiveFill : Theme.ink.opacity(0.28))
+                        .fill(isOn ? Theme.positiveFill : Theme.toggleOff)
                         .frame(width: 32, height: 18)
                     Circle()
                         .fill(Color.white)
