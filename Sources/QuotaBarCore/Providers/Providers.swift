@@ -31,7 +31,10 @@ public enum ProviderCatalog {
     public static func all(http: HTTPClient = HTTPClient(),
                            credentials: CredentialSource = SystemCredentialSource()) -> [ProviderRuntime] {
         [
-            ClaudeRuntime(http: http, credentials: credentials),
+            ClaudeRuntime(http: http, credentials: credentials, desktopLogin: {
+                UserDefaults.standard.bool(forKey: ClaudeDesktopLogin.settingKey)
+                    ? ClaudeDesktopLogin(credentials: credentials).login() : nil
+            }),
             CodexRuntime(http: http, credentials: credentials),
             AntigravityRuntime(http: http, credentials: credentials),
             OpenCodeRuntime(),
@@ -40,6 +43,8 @@ public enum ProviderCatalog {
 }
 
 // MARK: - Claude
+
+typealias ClaudeLogin = (accessToken: String, planName: String?, scopes: [String]?, expiresAt: Date?)
 
 /// Credentials: Keychain "Claude Code-credentials" or ~/.claude/.credentials.json (written by Claude Code).
 /// Never refreshes or writes tokens so the user's CLI login is never disturbed.
@@ -50,7 +55,7 @@ struct ClaudeAuthStore: Sendable {
         credentialsInfo()?.accessToken
     }
 
-    func credentialsInfo() -> (accessToken: String, planName: String?, scopes: [String]?, expiresAt: Date?)? {
+    func credentialsInfo() -> ClaudeLogin? {
         let base = credentials.env("CLAUDE_CONFIG_DIR") ?? "~/.claude"
         let raw = Parse.object(credentials.keychain(service: "Claude Code-credentials", account: nil))
             ?? Parse.object(credentials.file(base + "/.credentials.json"))
@@ -167,12 +172,13 @@ struct ClaudeRuntime: ProviderRuntime {
     let id = ProviderID.claude
     let http: HTTPClient
     let credentials: CredentialSource
+    var desktopLogin: @Sendable () -> ClaudeLogin? = { nil }
 
     func fetch() async throws -> [MetricLine] {
         try await fetchResult().lines
     }
 
-    func fetchResult() async throws -> ProviderFetchResult {
+    private func commandLineLogin() throws -> ClaudeLogin {
         guard let info = ClaudeAuthStore(credentials: credentials).credentialsInfo() else {
             throw ProviderError.notLoggedIn("找不到 Claude Code 登入，請先執行 claude")
         }
@@ -184,6 +190,23 @@ struct ClaudeRuntime: ProviderRuntime {
         if let expiresAt = info.expiresAt, expiresAt <= Date() {
             throw ProviderError.unauthorized(ClaudeMapper.expiredTokenMessage)
         }
+        return info
+    }
+
+    func fetchResult() async throws -> ProviderFetchResult {
+        let info: ClaudeLogin
+        do { info = try commandLineLogin() } catch {
+            guard let desktop = desktopLogin() else { throw error }
+            return try await usage(desktop)
+        }
+        do { return try await usage(info) } catch let error as ProviderError {
+            // Revoked before its time: the server knows, the stored expiry doesn't.
+            guard case .unauthorized = error, let desktop = desktopLogin(), desktop.accessToken != info.accessToken else { throw error }
+            return try await usage(desktop)
+        }
+    }
+
+    private func usage(_ info: ClaudeLogin) async throws -> ProviderFetchResult {
         var req = URLRequest(url: URL(string: "https://api.anthropic.com/api/oauth/usage")!)
         req.httpMethod = "GET"
         req.setValue("Bearer \(info.accessToken.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")

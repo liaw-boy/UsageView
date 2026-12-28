@@ -391,3 +391,46 @@ final class ClaudeStatusLineLimitsTests: XCTestCase {
         XCTAssertEqual(store.states[.claude]?.snapshot?.lines.first?.usedPercent, 2)
     }
 }
+
+private final class ScriptedRuntime: ProviderRuntime, @unchecked Sendable {
+    let id = ProviderID.claude
+    var next: ProviderError?
+    init(_ first: ProviderError?) { next = first }
+    func fetch() async throws -> [MetricLine] {
+        if let next { throw next }
+        return [MetricLine(id: "5h", label: "5 小時", kind: .session, usedPercent: 10, resetsAt: nil)]
+    }
+}
+
+final class ExpiredLoginTests: XCTestCase {
+    /// Learning that the login expired during a 429 pause must not leave the renewed login waiting for that pause.
+    @MainActor
+    func testAnExpiredLoginEndsTheRateLimitPause() async throws {
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: cache) }
+        let runtime = ScriptedRuntime(.rateLimited(retryAfter: 7200))
+        let store = SnapshotStore(runtimes: [runtime], settings: SettingsStore(defaults: MemoryDefaults()), cacheURL: cache)
+        await store.refresh(manual: false)
+        XCTAssertEqual(store.states[.claude]?.isRateLimited, true)
+        XCTAssertEqual(store.states[.claude]?.loginExpired, false)
+
+        runtime.next = .unauthorized("demo")
+        await store.refresh(manual: true)
+        let expired = try XCTUnwrap(store.states[.claude])
+        XCTAssertTrue(expired.loginExpired)
+        XCTAssertFalse(expired.isRateLimited)
+        XCTAssertFalse(store.shouldFetch(.claude, state: expired, manual: false, now: Date()))
+        XCTAssertTrue(store.shouldFetch(.claude, state: expired, manual: false, now: Date().addingTimeInterval(61)))
+
+        runtime.next = .rateLimited(retryAfter: 7200)
+        await store.refreshNow(.claude)
+        runtime.next = .notLoggedIn("demo")
+        await store.refreshNow(.claude)
+        XCTAssertNil(store.backoffUntil(.claude))
+
+        runtime.next = nil
+        await store.refreshNow(.claude)
+        XCTAssertEqual(store.states[.claude]?.loginExpired, false)
+        XCTAssertNil(store.states[.claude]?.error)
+    }
+}

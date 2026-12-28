@@ -5,6 +5,8 @@ public struct ProviderState: Sendable {
     public var snapshot: ProviderSnapshot?
     public var error: String?
     public var isRefreshing = false
+    /// The last try failed because the login expired or was rejected.
+    public internal(set) var loginExpired = false
     /// Pause for automatic refreshes after a 429 or a "no usage data" answer; in memory, so a restart or a manual
     /// refresh retries, and reconnect/wake don't clear it.
     var backoffUntil: Date?
@@ -320,6 +322,7 @@ public final class SnapshotStore: ObservableObject {
                                       windowSpend: old?.windowSpend)
         s.snapshot?.apiFetchedAt = old?.lastAPIFetch ?? .distantPast // never read the API yet: due right away
         s.error = nil
+        s.loginExpired = false
         states[.claude] = s
         if let snap = s.snapshot { history.record(snap) }
         saveCache()
@@ -387,6 +390,7 @@ public final class SnapshotStore: ObservableObject {
     private func apply(_ id: ProviderID, _ result: Result<ProviderFetchResult, Error>, localSpend: LocalSpendSummary?) {
         var s = states[id] ?? ProviderState()
         s.isRefreshing = false
+        s.loginExpired = false
         switch result {
         case .success(let fetched):
             s.snapshot = ProviderSnapshot(
@@ -422,6 +426,14 @@ public final class SnapshotStore: ObservableObject {
                 s.backoffIsRateLimit = false
                 s.retryAfter = nil
             } else {
+                switch error as? ProviderError {
+                case .unauthorized, .notLoggedIn:
+                    // A 429 pause belongs to the login that just ended; a renewed one must not wait for it.
+                    if case ProviderError.unauthorized = error { s.loginExpired = true }
+                    s.backoffUntil = nil
+                    s.backoffIsRateLimit = false
+                default: break
+                }
                 s.retryAfter = Date().addingTimeInterval(Self.failureBackoff)
             }
         }

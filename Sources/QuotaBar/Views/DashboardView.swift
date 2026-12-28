@@ -342,6 +342,7 @@ struct ProviderCardView: View {
 
     @State private var isHovered = false
     @State private var copiedToast = false
+    @State private var terminalFailed = false
 
     private var lines: [MetricLine] { state.snapshot?.lines ?? [] }
 
@@ -500,6 +501,33 @@ struct ProviderCardView: View {
                         Text("手動重新整理可能讓限流更久，請耐心等候")
                             .font(.system(size: 10))
                             .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
+                }
+
+                if provider == .claude, state.loginExpired, !isOffline, !isSnapshotExport {
+                    Button {
+                        Task {
+                            // Claude Code renews its own login when it starts; /status sends no message.
+                            let opened = await Task.detached { ToolingActions.openInTerminal("claude /status") }.value
+                            terminalFailed = !opened
+                        }
+                    } label: {
+                        Label("更新登入", systemImage: "arrow.clockwise")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Theme.ink.opacity(0.88))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Theme.ink.opacity(0.09)))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .onDisappear { terminalFailed = false }
+                    .help("在「終端機」開啟 Claude Code，由它更新登入；完成後約一分半鐘內會自動恢復")
+                    if terminalFailed {
+                        Text("無法開啟「終端機」，請自行開啟並執行 claude")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Theme.warning)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
@@ -992,6 +1020,7 @@ struct SettingsView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: UpdateService
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var desktopLoginProblem: String?
 
     var body: some View {
         VStack(spacing: 8) {
@@ -1419,6 +1448,24 @@ struct SettingsView: View {
                 )
 
                 SettingsToggleRow(
+                    title: "登入過期時改用桌面版 Claude 的登入",
+                    subtitle: "只讀取、不修改；macOS 詢問鑰匙圈授權時請選「永遠允許」，更新 App 後可能要關閉再開啟一次",
+                    isOn: Binding(get: { settings.claudeDesktopLogin }, set: setDesktopLogin)
+                )
+                .task {
+                    // Access can end without notice, for example after an update.
+                    guard settings.claudeDesktopLogin else { return }
+                    let problem = await Task.detached { ClaudeDesktopLogin.problem(mayAsk: false) }.value
+                    if settings.claudeDesktopLogin { desktopLoginProblem = problem }
+                }
+                if let desktopLoginProblem {
+                    Text(desktopLoginProblem)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Theme.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                SettingsToggleRow(
                     title: "額度警示與滿血重置通知",
                     subtitle: "超過 80% / 95%、預估會提早用完，以及額度重置回滿時通知",
                     isOn: $settings.notificationsEnabled
@@ -1449,6 +1496,20 @@ struct SettingsView: View {
                     LaunchAtLogin.setEnabled(newValue)
                 }
             }
+        }
+    }
+
+    /// Turns on only once macOS has granted access, so the switch never claims something that doesn't work.
+    private func setDesktopLogin(_ on: Bool) {
+        desktopLoginProblem = nil
+        guard on else { settings.claudeDesktopLogin = false; return }
+        guard !settings.askingForDesktopLogin else { return }
+        settings.askingForDesktopLogin = true
+        Task {
+            let problem = await Task.detached { ClaudeDesktopLogin.problem(mayAsk: true) }.value
+            settings.claudeDesktopLogin = problem == nil
+            desktopLoginProblem = problem
+            settings.askingForDesktopLogin = false
         }
     }
 

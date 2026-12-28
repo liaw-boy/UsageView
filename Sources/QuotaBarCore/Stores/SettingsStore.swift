@@ -94,6 +94,15 @@ public final class SettingsStore: ObservableObject {
     @Published public var serviceStatusEnabled: Bool {
         didSet { defaults.set(serviceStatusEnabled, forKey: "serviceStatusEnabled") }
     }
+    /// Use the Claude desktop app's login while the command line one is expired. Off by default: it needs keychain access.
+    @Published public var claudeDesktopLogin: Bool {
+        didSet {
+            defaults.set(claudeDesktopLogin, forKey: ClaudeDesktopLogin.settingKey)
+            if !claudeDesktopLogin { SafeStorageKey.forget() }
+        }
+    }
+    /// macOS is asking for that access. Shared, because the panel and the main window both show the switch.
+    @Published public var askingForDesktopLogin = false
     /// Opens and closes the panel from any app. None by default, so nothing is taken from other apps unasked.
     @Published public var panelShortcut: GlobalShortcut? {
         didSet { defaults.set(panelShortcut.flatMap { try? JSONEncoder().encode($0) }, forKey: "panelShortcut") }
@@ -229,6 +238,7 @@ public final class SettingsStore: ObservableObject {
         notificationsEnabled = defaults.object(forKey: "notifications") as? Bool ?? true
         unusedWeeklyReminder = defaults.bool(forKey: "unusedWeeklyReminder")
         serviceStatusEnabled = defaults.object(forKey: "serviceStatusEnabled") as? Bool ?? true
+        claudeDesktopLogin = defaults.bool(forKey: ClaudeDesktopLogin.settingKey)
         panelShortcut = defaults.data(forKey: "panelShortcut").flatMap { try? JSONDecoder().decode(GlobalShortcut.self, from: $0) }
         claudeStatusLineBridge = defaults.object(forKey: "claudeStatusLineBridge") as? Bool ?? true
 
