@@ -146,7 +146,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         guard !Motion.isReduced else { return }
         gaugeReveal = 0
         DispatchQueue.main.async { [weak self] in
-            withAnimation(Motion.value) { self?.gaugeReveal = 1 }
+            withAnimation(Motion.reveal) { self?.gaugeReveal = 1 }
         }
     }
 

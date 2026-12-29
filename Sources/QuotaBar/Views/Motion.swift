@@ -10,9 +10,11 @@ enum Motion {
     static func allow(_ animation: Animation) -> Animation? { isReduced ? nil : animation }
     static func duration(_ seconds: TimeInterval) -> TimeInterval { isReduced ? 0 : seconds }
 
-    /// The app's two timings: `quick` for an answer to a click or hover, `value` for something moving to a new place.
+    /// `quick` answers a click or hover; `value` moves rings, bars and digits slowly enough to be seen.
     static var quick: Animation? { allow(.easeInOut(duration: 0.16)) }
-    static var value: Animation? { allow(.spring(response: 0.35, dampingFraction: 0.85)) }
+    static var value: Animation? { allow(.spring(response: 0.55, dampingFraction: 0.82)) }
+    /// Rings filling as a dashboard opens: longer, because the popover is still fading in when it starts.
+    static var reveal: Animation? { allow(.spring(response: 0.7, dampingFraction: 0.85)) }
 }
 
 /// How much of every ring and bar is drawn, 0...1. The default is full so that images rendered off screen

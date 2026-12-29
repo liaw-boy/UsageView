@@ -296,7 +296,7 @@ struct DualRingGauge: View {
         }
         .animation(Motion.value, value: sessionUsed)
         .animation(Motion.value, value: weeklyUsed)
-        .animation(Motion.value, value: showRemaining)
+        .animation(Motion.allow(.spring(response: 0.45, dampingFraction: 0.82)), value: showRemaining)
     }
 
     private var hasSplitPools: Bool {
