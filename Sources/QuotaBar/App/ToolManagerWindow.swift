@@ -121,10 +121,10 @@ struct ToolManagerView: View {
                     HStack(spacing: 6) {
                         Text(t.displayName)
                         if missing {
-                            Text("未安裝").font(.system(size: 10)).foregroundStyle(Theme.ink.opacity(0.6))
+                            Text("未安裝").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
                         }
                     }
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.figure)
                     .foregroundStyle(Theme.ink.opacity(selected ? 1 : 0.6))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -156,13 +156,13 @@ struct ToolManagerView: View {
                     HStack(spacing: 5) {
                         Text(k.title)
                         Text("\(inventory.count(for: tool, kind: k))")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.control)
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     }
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.control)
                     .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 6)
                     .background(selected ? Theme.accent(.claude).opacity(0.22) : Theme.ink.opacity(0.05), in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -177,9 +177,9 @@ struct ToolManagerView: View {
             if loading { ProgressView().controlSize(.small) }
             Button { Task { await reload() } } label: {
                 Label("重新掃描", systemImage: "arrow.clockwise")
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
+                    .font(.control)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                     .background(Theme.cardBackground, in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
@@ -188,9 +188,9 @@ struct ToolManagerView: View {
             if canAdd {
                 Button { showingAdd = true } label: {
                     Label("新增", systemImage: "plus")
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
+                        .font(.control)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                         .background(Theme.ink.opacity(0.14), in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -210,7 +210,7 @@ struct ToolManagerView: View {
             placeholder("沒有已安裝的 \(kind.title)。")
         } else {
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 10) {
                     let groups = Self.grouped(items)
                     ForEach(groups, id: \.title) { group in
                         if groups.count > 1 || group.readOnly {
@@ -219,7 +219,7 @@ struct ToolManagerView: View {
                         ForEach(group.items) { row($0) }
                     }
                     ForEach(inventory.warnings, id: \.self) { w in
-                        Label(w, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(Theme.alert)
+                        Label(w, systemImage: "exclamationmark.triangle.fill").font(.note).foregroundStyle(Theme.alert)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -250,7 +250,7 @@ struct ToolManagerView: View {
             Spacer()
             Text("\(count)")
         }
-        .font(.system(size: 11, weight: .semibold, design: .rounded))
+        .font(.control)
         .foregroundStyle(Theme.ink.opacity(0.6))
         .padding(.horizontal, 4)
         .padding(.top, 6)
@@ -265,10 +265,10 @@ struct ToolManagerView: View {
 
     private func row(_ item: ToolingItem) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text(item.name)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(.figure)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     statusBadge(item.status)
@@ -281,13 +281,13 @@ struct ToolManagerView: View {
                 }
                 if !item.detail.isEmpty {
                     Text(item.detail)
-                        .font(.system(size: 11.5))
+                        .font(.note)
                         .foregroundStyle(Theme.ink.opacity(0.65))
                         .lineLimit(2)
                 }
                 if let loc = item.location {
                     Text((loc as NSString).abbreviatingWithTildeInPath)
-                        .font(.system(size: 10.5))
+                        .font(.note)
                         .foregroundStyle(Theme.ink.opacity(0.6))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -317,7 +317,8 @@ struct ToolManagerView: View {
                 }
             }
         }
-        .padding(10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 0.8))
     }
@@ -326,9 +327,9 @@ struct ToolManagerView: View {
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 12))
+                .font(.note)
                 .foregroundStyle(tint)
-                .frame(width: 26, height: 26)
+                .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
@@ -347,7 +348,7 @@ struct ToolManagerView: View {
 
     private func badge(_ text: String, tint: Color) -> some View {
         Text(text)
-            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+            .font(.control)
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
@@ -360,7 +361,7 @@ struct ToolManagerView: View {
             Theme.panelBackground.opacity(0.7)
             VStack(spacing: 8) {
                 ProgressView()
-                Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink)
+                Text(label).font(.note).foregroundStyle(Theme.ink)
             }
             .padding(20)
             .background(Theme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
@@ -390,18 +391,18 @@ private struct AddSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.sectionTitle)
                 .foregroundStyle(Theme.ink)
 
             switch kind {
             case .skill:
                 Text("選擇一個包含 SKILL.md 的資料夾，會複製到 \(tool.displayName) 的 skills 資料夾（不覆蓋同名項目）。")
-                    .font(.system(size: 11.5)).foregroundStyle(Theme.ink.opacity(0.7))
+                    .font(.note).foregroundStyle(Theme.ink.opacity(0.7))
                 Button("選擇資料夾…") { pickFolder() }
             case .plugin:
                 field("套件", text: $spec, prompt: tool == .opencode ? "npm 套件或 Git 指定字串" : "plugin@marketplace")
                 Text(tool == .opencode ? "會執行 opencode plugin add" : "會執行 claude plugin install")
-                    .font(.system(size: 10.5)).foregroundStyle(Theme.ink.opacity(0.6))
+                    .font(.note).foregroundStyle(Theme.ink.opacity(0.6))
             case .mcp:
                 field("名稱", text: $name, prompt: "my-server")
                 Picker("", selection: $isRemote) {
@@ -419,14 +420,14 @@ private struct AddSheet: View {
                 Text(tool == .opencode
                      ? "建議填 {env:MY_TOKEN} 這種環境變數參照，不要把金鑰寫進設定檔。遠端伺服器多半支援 OAuth，可先留空再用鑰匙按鈕授權。金鑰不要放在網址或指令裡，OpenCode 會把它們寫進紀錄檔。"
                      : "UsageView 不會儲存或顯示機密值，但 \(tool.displayName) 會以明文存進自己的設定檔。請盡量用可隨時撤銷的 token。")
-                    .font(.system(size: 10.5)).foregroundStyle(Theme.ink.opacity(0.6))
+                    .font(.note).foregroundStyle(Theme.ink.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
             case .agent:
                 EmptyView()
             }
 
             if let error {
-                Text(error).font(.system(size: 11)).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.note).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
@@ -438,7 +439,7 @@ private struct AddSheet: View {
             }
         }
         .padding(18)
-        .frame(width: 420)
+        .frame(width: 460)
         .background(Theme.panelBackground)
     }
 
@@ -448,12 +449,12 @@ private struct AddSheet: View {
 
     @ViewBuilder
     private func field(_ label: String, text: Binding<String>, prompt: String, multiline: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.75))
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label).font(.note).foregroundStyle(Theme.ink.opacity(0.75))
             if multiline {
                 TextEditor(text: text)
-                    .font(.system(size: 11.5))
-                    .frame(height: 54)
+                    .font(.note)
+                    .frame(height: 60)
                     .scrollContentBackground(.hidden)
                     .background(Theme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
             } else {

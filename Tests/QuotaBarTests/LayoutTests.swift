@@ -39,4 +39,51 @@ final class LayoutTests: XCTestCase {
             }
         }
     }
+
+    func testSettingsCardsFitTheSmallestWindowInEveryDisplayMode() {
+        let column: CGFloat = 760 - 188 - 2 * 28 // smallest window, minus sidebar and gutters
+        let settings = SettingsStore(defaults: MemoryDefaults())
+        let updater = UpdateService(defaults: MemoryDefaults())
+        settings.floatingBallEnabled = true
+        for id in ProviderID.allCases {
+            settings.setTracked(id, true)
+            settings.setShownInMenuBar(id, true)
+            settings.setShownInFloatingBall(id, true)
+        }
+        XCTAssertEqual(settings.availableProviders(for: .menuBar), ProviderID.allCases)
+        XCTAssertEqual(settings.availableProviders(for: .floatingBall), ProviderID.allCases)
+
+        func width() -> CGFloat {
+            NSHostingController(rootView: SettingsView(settings: settings, updater: updater))
+                .sizeThatFits(in: CGSize(width: column, height: 10_000)).width
+        }
+        for mode in MultiProviderDisplayMode.allCases {
+            settings.menuBarDisplayMode = mode
+            settings.floatingBallDisplayMode = .all
+            XCTAssertLessThanOrEqual(width(), column, "menu bar card, \(mode)")
+            settings.menuBarDisplayMode = .all
+            settings.floatingBallDisplayMode = mode
+            XCTAssertLessThanOrEqual(width(), column, "floating ball card, \(mode)")
+        }
+    }
+
+    /// Every text and icon size written in the main window's files. The menu-bar panel is compact on purpose and not listed.
+    func testMainWindowHasNoTextBelow12Points() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/QuotaBar")
+        let files = ["App/MainWindow", "App/ToolManagerWindow", "Views/MainWindowStyle", "Views/SettingsView", "Views/UsageStatisticsView",
+                     "Views/UsageInsightsSections", "Views/ConversationManagerView", "Views/ShortcutRecorder", "Views/Toast"]
+        let sized = /\.system\(size: ([0-9.]+)/
+        let small = /\.(?:caption2?|footnote|subheadline)\b/
+        let heavy = /weight: \.(?:bold|heavy|black)\b|\.bold\(\)/ // Chinese strokes clog above semibold
+        for file in files {
+            let text = try String(contentsOf: sources.appendingPathComponent(file + ".swift"), encoding: .utf8)
+            for (n, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                for match in line.matches(of: sized) {
+                    XCTAssertGreaterThanOrEqual(try XCTUnwrap(Double(match.1)), 12, "\(file):\(n + 1)")
+                }
+                XCTAssertFalse(line.contains(small) || line.contains(heavy), "\(file):\(n + 1)")
+            }
+        }
+    }
 }

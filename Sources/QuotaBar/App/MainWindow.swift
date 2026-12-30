@@ -117,12 +117,12 @@ struct MainWindowView: View {
                     .antialiased(true)
                     .frame(width: 34, height: 34)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("UsageView")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(.sectionTitle)
                         .foregroundStyle(Theme.ink)
                     lastUpdatedText
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.note)
                         .foregroundStyle(Theme.ink.opacity(0.6))
                         .lineLimit(1)
                 }
@@ -141,7 +141,7 @@ struct MainWindowView: View {
                         Text(page.title)
                         Spacer(minLength: 0)
                     }
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.figure)
                     .foregroundStyle(Theme.ink.opacity(selected ? 1 : 0.68))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -173,7 +173,7 @@ struct MainWindowView: View {
                 Spacer()
                 Text(updateLabel)
             }
-            .font(.system(size: 10.5, weight: .medium, design: .rounded))
+            .font(.note)
             .foregroundStyle(Theme.ink.opacity(0.6))
             .padding(.horizontal, 8)
             .padding(.top, 6)
@@ -209,14 +209,14 @@ struct MainWindowView: View {
             store.states[id]?.snapshot?.sessionPercent.map { (id, $0) }
         }
         if !rows.isEmpty {
-            VStack(spacing: 7) {
+            VStack(spacing: 10) {
                 ForEach(rows, id: \.0) { id, used in
                     let shown = settings.showRemaining ? max(0, 100 - used) : used
                     let color = Theme.ringColor(for: id, usedPercent: used)
                     HStack(spacing: 7) {
-                        ProviderLogoView(provider: id, size: 11, tinted: true)
+                        ProviderLogoView(provider: id, size: 13, tinted: true)
                         Text("5H")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .font(.control)
                             .foregroundStyle(Theme.ink.opacity(0.6))
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
@@ -227,11 +227,11 @@ struct MainWindowView: View {
                         }
                         .frame(height: 4)
                         Text(Theme.formattedPercent(used, showRemaining: settings.showRemaining))
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .font(.control)
                             .monospacedDigit()
                             .foregroundStyle(used >= 80 ? color : Theme.ink.opacity(0.8))
                             .rolling(shown)
-                            .frame(width: 34, alignment: .trailing)
+                            .frame(width: 38, alignment: .trailing)
                     }
                     .help("\(id.displayName) 5 小時窗口\(settings.showRemaining ? "剩餘" : "已用")")
                     .accessibilityElement(children: .ignore)
@@ -248,7 +248,7 @@ struct MainWindowView: View {
         switch model.page {
         case .settings:
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 20) {
                     PageHeader(title: "設定", subtitle: "追蹤、顯示位置、更新頻率與版本") { EmptyView() }
                     SettingsView(settings: settings, updater: updater)
                 }
@@ -277,12 +277,12 @@ struct PageHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .font(.pageTitle)
                     .foregroundStyle(Theme.ink)
                 Text(subtitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.note)
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
             Spacer()

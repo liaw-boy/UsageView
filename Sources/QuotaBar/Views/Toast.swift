@@ -39,7 +39,7 @@ private struct ToastHost: View {
                         .keyboardShortcut(undoShortcut ? KeyboardShortcut("z") : nil)
                     }
                 }
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .font(.control)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(Theme.cardBackground, in: Capsule())

@@ -1,0 +1,376 @@
+import QuotaBarCore
+import SwiftUI
+
+/// Settings page of the main window.
+struct SettingsView: View {
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var updater: UpdateService
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var desktopLoginProblem: String?
+
+    var body: some View {
+        VStack(spacing: 20) {
+            providerMatrixCard
+            displayModeCard
+            floatingBallCard
+            if settings.isTracked(.opencode) { opencodeQuotaCard }
+            quotaUpdateCard
+            alertsCard
+            otherCard
+            versionCard
+        }
+        .animation(Motion.quick, value: animatedChoices)
+    }
+
+    /// Choices that move a selection or show and hide rows.
+    private var animatedChoices: [AnyHashable] {
+        [settings.isTracked(.opencode), settings.opencodeQuotaMode, settings.notificationsEnabled,
+         settings.menuBarDisplayMode, settings.menuBarMetricMode, settings.menuBarIconStyle,
+         settings.floatingBallEnabled, settings.floatingBallEdgeHide, settings.floatingBallStyle,
+         settings.floatingBallDisplayMode, settings.floatingBallMetricMode, settings.floatingBallIconStyle]
+    }
+
+    // MARK: - Where each AI is shown
+
+    private var providerMatrixCard: some View {
+        SettingsCard(title: "服務追蹤與顯示位置", icon: "square.stack.3d.up.fill") {
+            ForEach(ProviderID.allCases) { providerRow($0) }
+        }
+    }
+
+    private func providerRow(_ id: ProviderID) -> some View {
+        let tracked = settings.isTracked(id)
+        let inPanel = settings.isShownInPanel(id)
+        let inBar = settings.isShownInMenuBar(id)
+        let accent = Theme.accent(id)
+
+        return HStack(spacing: 7) {
+            ProviderLogoView(provider: id, size: 16, tinted: tracked)
+                .opacity(tracked ? 1.0 : 0.38)
+            Text(id.displayName)
+                .font(.figure)
+                .foregroundStyle(Theme.ink.opacity(tracked ? 0.95 : 0.6))
+                .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            PillToggleButton(title: "追蹤", icon: tracked ? "bolt.fill" : "bolt.slash", isOn: tracked, accent: accent) {
+                settings.setTracked(id, !tracked)
+            }
+            PillToggleButton(title: "面板", icon: "rectangle.stack", isOn: inPanel, accent: accent) {
+                settings.setShownInPanel(id, !inPanel)
+            }
+            PillToggleButton(title: "狀態列", icon: "menubar.rectangle", isOn: inBar, accent: accent) {
+                settings.setShownInMenuBar(id, !inBar)
+            }
+            if settings.floatingBallEnabled {
+                let inBall = settings.isShownInFloatingBall(id)
+                PillToggleButton(title: "懸浮球", icon: "circle.circle", isOn: inBall, accent: accent) {
+                    settings.setShownInFloatingBall(id, !inBall)
+                }
+            }
+        }
+        .settingsRow()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(id.displayName)
+    }
+
+    // MARK: - Menu bar and floating ball
+
+    private var displayModeCard: some View {
+        SettingsCard(title: "狀態列顯示與輪播設定", icon: "menubar.rectangle") {
+            SettingsToggleRow(
+                title: "顯示狀態列圖示",
+                note: "和桌面懸浮球至少保留一個，兩者都關閉時會自動保留另一個",
+                isOn: $settings.menuBarIconEnabled
+            )
+            stripOptions(.menuBar)
+        }
+    }
+
+    /// Mode / period / icon rows, shared by the menu bar card and the floating ball card (each has its own settings).
+    @ViewBuilder
+    private func stripOptions(_ target: StripTarget, showIcon: Bool = true) -> some View {
+        let prefix = target == .menuBar ? "狀態列" : "懸浮球"
+        let available = settings.availableProviders(for: target)
+        let mode = Binding(get: { settings.strip(target).displayMode }, set: { value in
+            if target == .menuBar { settings.menuBarDisplayMode = value } else { settings.floatingBallDisplayMode = value }
+        })
+        let single = Binding(get: { settings.strip(target).singleProvider }, set: { value in
+            if target == .menuBar { settings.selectedSingleProvider = value } else { settings.floatingBallSingleProvider = value }
+        })
+        let metric = Binding(get: { settings.strip(target).metricMode }, set: { value in
+            if target == .menuBar { settings.menuBarMetricMode = value } else { settings.floatingBallMetricMode = value }
+        })
+        let icon = Binding(get: { settings.strip(target).iconStyle }, set: { value in
+            if target == .menuBar { settings.menuBarIconStyle = value } else { settings.floatingBallIconStyle = value }
+        })
+
+        SettingsRow(title: "\(prefix)模式") {
+            OptionPicker(options: MultiProviderDisplayMode.allCases, selection: mode) {
+                Image(systemName: $0.icon)
+                Text($0.title)
+            }
+        }
+        if mode.wrappedValue == .single && !available.isEmpty {
+            SettingsRow(title: "單一顯示") {
+                OptionPicker(options: available, selection: single) {
+                    ProviderLogoView(provider: $0, size: 12, tinted: true)
+                    Text($0.displayName)
+                }
+            }
+        }
+        SettingsRow(title: "\(prefix)週期") {
+            OptionPicker(options: MenuBarMetricMode.allCases, selection: metric) { Text($0.title) }
+        }
+        if showIcon {
+            SettingsRow(title: "\(prefix)圖示") {
+                OptionPicker(options: MenuBarIconStyle.allCases, selection: icon) { Text($0.title) }
+            }
+        }
+    }
+
+    private var floatingBallCard: some View {
+        SettingsCard(title: "桌面懸浮球（釋放狀態列空間）", icon: "circle.circle.fill") {
+            SettingsToggleRow(
+                title: "顯示桌面懸浮球",
+                note: "浮在所有視窗上方。拖曳移動，左鍵展開面板，右鍵開選單",
+                isOn: $settings.floatingBallEnabled
+            )
+            if settings.floatingBallEnabled {
+                SettingsToggleRow(
+                    title: "貼右邊自動隱藏",
+                    note: "收成右邊的把手，滑鼠移過去就滑出面板，離開後收回。拖曳面板頂端的小橫條可調整位置",
+                    isOn: $settings.floatingBallEdgeHide
+                )
+                // The edge handle shows none of these, so hide them instead of offering dead controls.
+                if !settings.floatingBallEdgeHide {
+                    stripOptions(.floatingBall, showIcon: settings.floatingBallStyle == .pill)
+                    SettingsRow(title: "懸浮球外觀") {
+                        OptionPicker(options: FloatingBallStyle.allCases, selection: $settings.floatingBallStyle) { Text($0.title) }
+                    }
+                    SettingsRow(title: "不透明度") {
+                        OptionPicker(options: SettingsStore.floatingBallOpacityOptions, selection: opacity) {
+                            Text("\(Int(($0 * 100).rounded()))%")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Snapped to the offered levels, so a stored value that is slightly off still shows as selected.
+    private var opacity: Binding<Double> {
+        Binding(get: {
+            SettingsStore.floatingBallOpacityOptions.first { abs($0 - settings.floatingBallOpacity) < 0.05 } ?? settings.floatingBallOpacity
+        }, set: { settings.floatingBallOpacity = $0 })
+    }
+
+    // MARK: - OpenCode
+
+    private var opencodeQuotaCard: some View {
+        SettingsCard(title: "OpenCode 額度（本機估算）", icon: "chevron.left.forwardslash.chevron.right") {
+            SettingsRow(title: "額度模式", note: opencodeModeHint) {
+                OptionPicker(options: OpenCodeQuotaMode.allCases, selection: $settings.opencodeQuotaMode) { Text($0.title) }
+            }
+            if settings.opencodeQuotaMode == .custom {
+                budgetRow(title: "5 小時預算 (USD)", value: $settings.opencodeSessionBudget)
+                budgetRow(title: "每週預算 (USD)", value: $settings.opencodeWeeklyBudget)
+            }
+        }
+    }
+
+    private var opencodeModeHint: String {
+        switch settings.opencodeQuotaMode {
+        case .spendOnly: "只讀取本機 opencode.db 的花費紀錄，不連網、不消耗額度。"
+        case .go: "只計 opencode-go 花費：5 小時 $12、每週 $30。各模型上限不同，百分比為估算。"
+        case .goPlus: "只計 opencode-go 花費：5 小時 $48、每週 $120。各模型上限不同，百分比為估算。"
+        case .custom: "以所有 provider 的本機花費對照你設定的預算。"
+        }
+    }
+
+    private func budgetRow(title: String, value: Binding<Double>) -> some View {
+        SettingsRow(title: title) {
+            TextField("", value: value, format: .number.precision(.fractionLength(0...2)))
+                .textFieldStyle(.roundedBorder)
+                .font(.rowTitle)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 80)
+                .accessibilityLabel(title)
+        }
+    }
+
+    // MARK: - Where the quota numbers come from
+
+    private var quotaUpdateCard: some View {
+        SettingsCard(title: "額度更新", icon: "arrow.clockwise") {
+            SettingsRow(title: "背景自動更新") {
+                OptionPicker(options: SettingsStore.refreshOptions, selection: $settings.refreshMinutes) { Text("\($0) 分") }
+            }
+            SettingsToggleRow(
+                title: "從 Claude Code 狀態列讀取額度",
+                note: "即時且不易被限流。會修改 ~/.claude/settings.json（先備份，原本的狀態列照常顯示），關閉即還原",
+                isOn: $settings.claudeStatusLineBridge
+            )
+            SettingsToggleRow(
+                title: "登入過期時改用桌面版 Claude 的登入",
+                note: "只讀取、不修改。macOS 詢問鑰匙圈授權時請選「永遠允許」，更新 App 後可能要關閉再開啟一次",
+                problem: desktopLoginProblem,
+                isOn: Binding(get: { settings.claudeDesktopLogin }, set: setDesktopLogin)
+            )
+            .task {
+                // Access can end without notice, for example after an update.
+                guard settings.claudeDesktopLogin else { return }
+                let problem = await Task.detached { ClaudeDesktopLogin.problem(mayAsk: false) }.value
+                if settings.claudeDesktopLogin { desktopLoginProblem = problem }
+            }
+        }
+    }
+
+    /// Turns on only once macOS has granted access, so the switch never claims something that doesn't work.
+    private func setDesktopLogin(_ on: Bool) {
+        desktopLoginProblem = nil
+        guard on else { settings.claudeDesktopLogin = false; return }
+        guard !settings.askingForDesktopLogin else { return }
+        settings.askingForDesktopLogin = true
+        Task {
+            let problem = await Task.detached { ClaudeDesktopLogin.problem(mayAsk: true) }.value
+            settings.claudeDesktopLogin = problem == nil
+            desktopLoginProblem = problem
+            settings.askingForDesktopLogin = false
+        }
+    }
+
+    // MARK: - What the app tells you by itself
+
+    private var alertsCard: some View {
+        SettingsCard(title: "提醒", icon: "bell.badge.fill") {
+            SettingsToggleRow(
+                title: "額度警示與滿血重置通知",
+                note: "用量超過 80%、95%，預估會提早用完，或重置回滿時通知",
+                isOn: $settings.notificationsEnabled
+            )
+            if settings.notificationsEnabled {
+                SettingsToggleRow(
+                    title: "每週額度快過期提醒",
+                    note: "7D 額度剩一半以上、24 小時內就要重置時，提醒一次",
+                    isOn: $settings.unusedWeeklyReminder
+                )
+            }
+            SettingsToggleRow(
+                title: "顯示官方服務異常",
+                note: "每 5 分鐘讀取 Claude 與 OpenAI 的公開狀態頁，不帶任何帳號資料",
+                isOn: $settings.serviceStatusEnabled
+            )
+        }
+    }
+
+    // MARK: - The app itself
+
+    private var otherCard: some View {
+        SettingsCard(title: "其他", icon: "gearshape") {
+            ShortcutRecorder(shortcut: $settings.panelShortcut)
+            SettingsToggleRow(title: "登入 macOS 時自動啟動", isOn: $launchAtLogin)
+                .onChange(of: launchAtLogin) { _, newValue in
+                    LaunchAtLogin.setEnabled(newValue)
+                }
+        }
+    }
+
+    private var versionCard: some View {
+        SettingsCard(title: "版本與 GitHub 更新", icon: "arrow.triangle.2.circlepath.circle.fill") {
+            SettingsRow(title: "UsageView v\(UpdateService.currentVersion)", note: statusDescription, noteColor: statusColor) {
+                updateButton
+            }
+            .lineLimit(2)
+        }
+    }
+
+    @ViewBuilder
+    private var updateButton: some View {
+        if case .available(let version, _, _) = updater.status {
+            Button {
+                Task { await updater.performUpdate() }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.down.circle.fill")
+                    Text("更新至 v\(version)")
+                }
+                .font(.control)
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Theme.positiveFill, in: Capsule())
+                .fixedSize()
+            }
+            .buttonStyle(PressableButtonStyle())
+        } else {
+            Button {
+                Task { await updater.checkForUpdates() }
+            } label: {
+                HStack(spacing: 5) {
+                    if updater.status == .checking {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "icloud.and.arrow.down")
+                    }
+                    Text(updater.status == .checking ? "檢查中…" : "檢查更新")
+                }
+                .font(.control)
+                .foregroundStyle(Theme.ink.opacity(0.9))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Theme.ink.opacity(0.10), in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
+                .fixedSize()
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(updater.status == .checking)
+        }
+    }
+
+    private var statusDescription: String {
+        switch updater.status {
+        case .idle: "來源：github.com/\(UpdateService.repo)"
+        case .checking: "正在向 GitHub 查詢最新 Release…"
+        case .upToDate(let msg): msg
+        case .available(let v, let notes, _): "發現新版本 v\(v)（\(notes)）"
+        case .updating(let msg): msg
+        case .failed(let msg): msg
+        }
+    }
+
+    private var statusColor: Color {
+        switch updater.status {
+        case .available: Theme.positive
+        case .failed: Theme.alert
+        default: Theme.ink.opacity(0.7)
+        }
+    }
+}
+
+private struct PillToggleButton: View {
+    let title: String
+    let icon: String
+    let isOn: Bool
+    let accent: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.control)
+            .fixedSize()
+            .foregroundStyle(isOn ? Theme.ink : Theme.ink.opacity(0.6))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(isOn ? accent.opacity(0.28) : Theme.ink.opacity(0.05)))
+            .overlay(Capsule().strokeBorder(isOn ? accent.opacity(0.78) : Theme.ink.opacity(0.10), lineWidth: 0.9))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}

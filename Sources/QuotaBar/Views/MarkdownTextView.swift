@@ -29,7 +29,7 @@ struct MarkdownTextView: View {
         switch block {
         case .heading(let level, let text):
             Text(inline(text))
-                .font(.system(size: fontSize + CGFloat(max(0, 4 - level)) * 1.5, weight: .bold))
+                .font(.system(size: fontSize + CGFloat(max(0, 4 - level)) * 1.5, weight: .semibold))
                 .padding(.top, 2)
         case .paragraph(let text):
             Text(inline(text))

@@ -10,28 +10,20 @@ struct ShortcutRecorder: View {
     @State private var needsModifier = false
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("開關面板的快捷鍵")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.ink.opacity(0.92))
-                Text(hint)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(hotKey.isRejected || needsModifier ? Theme.alert : Theme.ink.opacity(0.6))
-            }
-            Spacer()
+        SettingsRow(title: "開關面板的快捷鍵", note: hint,
+                    noteColor: hotKey.isRejected || needsModifier ? Theme.alert : Theme.ink.opacity(0.7)) {
             Button { monitor == nil ? start() : stop() } label: {
                 Text(monitor != nil ? "請按下按鍵…" : shortcut?.displayText ?? "設定")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.control)
                     .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(monitor != nil ? 0.24 : 0.12)))
             }
             .buttonStyle(PressableButtonStyle())
             if shortcut != nil, monitor == nil {
                 Button { shortcut = nil } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.ink.opacity(0.6))
+                    Image(systemName: "xmark.circle.fill").font(.rowTitle).foregroundStyle(Theme.ink.opacity(0.6))
                 }
                 .buttonStyle(PressableButtonStyle())
                 .help("移除快捷鍵")
@@ -45,7 +37,7 @@ struct ShortcutRecorder: View {
     private var hint: String {
         if needsModifier { return "要包含 ⌘、⌥ 或 ⌃，才不會影響一般打字" }
         if hotKey.isRejected { return "這組按鍵已被其他程式使用，請換一組" }
-        return "在任何程式中按下即可開啟或關閉；不需要額外權限"
+        return "在任何程式中按下即可開啟或關閉"
     }
 
     private func start() {
