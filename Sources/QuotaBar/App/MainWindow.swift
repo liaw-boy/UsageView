@@ -250,7 +250,7 @@ struct MainWindowView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     PageHeader(title: "設定", subtitle: "追蹤、顯示位置、更新頻率與版本") { EmptyView() }
-                    SettingsView(settings: settings, updater: updater)
+                    SettingsView(store: store, settings: settings, updater: updater)
                 }
                 .pageFrame()
             }

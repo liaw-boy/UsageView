@@ -44,17 +44,20 @@ final class LayoutTests: XCTestCase {
         let column: CGFloat = 760 - 188 - 2 * 28 // smallest window, minus sidebar and gutters
         let settings = SettingsStore(defaults: MemoryDefaults())
         let updater = UpdateService(defaults: MemoryDefaults())
+        let store = SnapshotStore(settings: settings, cacheURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("layout-\(UUID().uuidString).json"))
         settings.floatingBallEnabled = true
         for id in ProviderID.allCases {
             settings.setTracked(id, true)
             settings.setShownInMenuBar(id, true)
             settings.setShownInFloatingBall(id, true)
         }
+        store.populateShowcaseData()
         XCTAssertEqual(settings.availableProviders(for: .menuBar), ProviderID.allCases)
         XCTAssertEqual(settings.availableProviders(for: .floatingBall), ProviderID.allCases)
 
         func width() -> CGFloat {
-            NSHostingController(rootView: SettingsView(settings: settings, updater: updater))
+            NSHostingController(rootView: SettingsView(store: store, settings: settings, updater: updater))
                 .sizeThatFits(in: CGSize(width: column, height: 10_000)).width
         }
         for mode in MultiProviderDisplayMode.allCases {
@@ -65,6 +68,20 @@ final class LayoutTests: XCTestCase {
             settings.floatingBallDisplayMode = mode
             XCTAssertLessThanOrEqual(width(), column, "floating ball card, \(mode)")
         }
+    }
+
+    func testProviderStatusShowsTheProblemFirst() {
+        var state = ProviderState()
+        func text(tracked: Bool = true) -> String { SettingsView.providerStatus(state, tracked: tracked, showRemaining: true).text }
+        XCTAssertEqual(text(), "尚無資料")
+        state.snapshot = ProviderSnapshot(provider: .claude, lines: [
+            MetricLine(id: "5h", label: "5H", kind: .session, usedPercent: 28, resetsAt: nil)
+        ], fetchedAt: Date(timeIntervalSince1970: 0), planName: "Max")
+        XCTAssertEqual(text(), "Max · 5H 剩 72%")
+        state.error = "登入已過期"
+        XCTAssertEqual(text(), "登入已過期")
+        XCTAssertTrue(SettingsView.providerStatus(state, tracked: true, showRemaining: true).isProblem)
+        XCTAssertEqual(text(tracked: false), "未追蹤")
     }
 
     /// Every text and icon size written in the main window's files. The menu-bar panel is compact on purpose and not listed.

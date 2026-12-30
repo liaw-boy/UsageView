@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Settings page of the main window.
 struct SettingsView: View {
+    @ObservedObject var store: SnapshotStore
     @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: UpdateService
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
@@ -26,7 +27,7 @@ struct SettingsView: View {
     private var animatedChoices: [AnyHashable] {
         [settings.isTracked(.opencode), settings.opencodeQuotaMode, settings.notificationsEnabled,
          settings.menuBarDisplayMode, settings.menuBarMetricMode, settings.menuBarIconStyle,
-         settings.floatingBallEnabled, settings.floatingBallEdgeHide, settings.floatingBallStyle,
+         settings.menuBarIconEnabled, settings.floatingBallEnabled, settings.floatingBallEdgeHide, settings.floatingBallStyle,
          settings.floatingBallDisplayMode, settings.floatingBallMetricMode, settings.floatingBallIconStyle]
     }
 
@@ -47,10 +48,18 @@ struct SettingsView: View {
         return HStack(spacing: 7) {
             ProviderLogoView(provider: id, size: 16, tinted: tracked)
                 .opacity(tracked ? 1.0 : 0.38)
-            Text(id.displayName)
-                .font(.figure)
-                .foregroundStyle(Theme.ink.opacity(tracked ? 0.95 : 0.6))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(id.displayName)
+                    .font(.figure)
+                    .foregroundStyle(Theme.ink.opacity(tracked ? 0.95 : 0.6))
+                    .lineLimit(1)
+                let status = Self.providerStatus(store.states[id], tracked: tracked, showRemaining: settings.showRemaining)
+                Text(status.text)
+                    .font(.note)
+                    .foregroundStyle(status.isProblem ? Theme.alert : Theme.ink.opacity(0.7))
+                    .lineLimit(2)
+                    .help(status.text)
+            }
 
             Spacer(minLength: 4)
 
@@ -75,6 +84,18 @@ struct SettingsView: View {
         .accessibilityLabel(id.displayName)
     }
 
+    /// What the app currently knows about a provider: the problem if there is one, else plan and 5-hour quota.
+    static func providerStatus(_ state: ProviderState?, tracked: Bool, showRemaining: Bool) -> (text: String, isProblem: Bool) {
+        guard tracked else { return ("未追蹤", false) }
+        if let error = state?.error { return (error, true) }
+        guard let snapshot = state?.snapshot else { return ("尚無資料", false) }
+        let quota = snapshot.sessionPercent.map {
+            "5H \(showRemaining ? "剩" : "已用") \(Theme.formattedPercent($0, showRemaining: showRemaining))"
+        }
+        let parts = [snapshot.planName, quota].compactMap { $0 }.filter { !$0.isEmpty }
+        return (parts.isEmpty ? "本機花費統計" : parts.joined(separator: " · "), false)
+    }
+
     // MARK: - Menu bar and floating ball
 
     private var displayModeCard: some View {
@@ -84,6 +105,15 @@ struct SettingsView: View {
                 note: "和桌面懸浮球至少保留一個，兩者都關閉時會自動保留另一個",
                 isOn: $settings.menuBarIconEnabled
             )
+            if settings.menuBarIconEnabled {
+                SettingsRow(title: "目前的樣子", note: "改下面的選項會立刻反映") {
+                    MenuBarStripView(store: store, settings: settings)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .fixedSize()
+                }
+            }
             stripOptions(.menuBar)
         }
     }
