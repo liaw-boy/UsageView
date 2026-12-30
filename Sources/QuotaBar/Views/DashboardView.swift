@@ -595,7 +595,7 @@ private struct CardSpendFooterRow: View {
                             .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
                         // The largest size that shows all three amounts; minimumScaleFactor drops straight to its minimum here.
                         ViewThatFits(in: .horizontal) {
-                            ForEach([10.5, 10, 9.5, 9, 8.5, 8, 7.5], id: \.self) { size in
+                            ForEach([10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7], id: \.self) { size in
                                 Text(spendLabel(spend))
                                     .font(.system(size: size, weight: .semibold, design: .rounded))
                                     .monospacedDigit()

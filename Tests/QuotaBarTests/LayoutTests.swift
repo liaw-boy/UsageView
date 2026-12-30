@@ -29,6 +29,7 @@ final class LayoutTests: XCTestCase {
             (888.88, 888.88, 888.81, 888.88),
             (1_234, 4_321, 4_120, 4_120_000),
             (888_880, 888_880, 888_880, 888_880_000),
+            (999_999, 999_999, 999_991, 999_999_000), // the widest label: $1000.00K
         ]
         for width in cardWidths {
             for p in pairs {
@@ -47,6 +48,19 @@ final class LayoutTests: XCTestCase {
                 try XCTUnwrap(NSBitmapImageRep(data: render(today: cost, week: cost, month: cost, width: width))).size.height
             }
             XCTAssertEqual(try height(888.88), try height(1), "\(width) pt")
+        }
+    }
+
+    /// Amounts that have to shrink use the width up to the link instead of dropping to the smallest size.
+    func testLargeAmountsUseTheFreeWidth() throws {
+        let besideAmounts: CGFloat = 80 // card padding, gaps, the link, and one size step
+        for width in cardWidths {
+            let a = try XCTUnwrap(NSBitmapImageRep(data: render(today: 24.60, week: 104.40, month: 412.91, width: width)))
+            let b = try XCTUnwrap(NSBitmapImageRep(data: render(today: 24.60, week: 104.40, month: 412.98, width: width)))
+            let end = try XCTUnwrap((0..<a.pixelsWide).last { x in
+                (0..<a.pixelsHigh).contains { a.colorAt(x: x, y: $0) != b.colorAt(x: x, y: $0) }
+            })
+            XCTAssertGreaterThan(CGFloat(end) / 2, width - besideAmounts, "\(width) pt")
         }
     }
 
