@@ -11,10 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/liaw-boy/UsageView/releases/latest/download/UsageView.dmg"><b>下載 UsageView.dmg</b></a> ·
-  <a href="#安裝">安裝步驟</a> ·
-  <a href="#功能">功能</a> ·
+  <a href="#-安裝">安裝步驟</a> ·
+  <a href="#-功能">功能</a> ·
   <a href="#更新與回到舊版">更新與回到舊版</a> ·
-  <a href="#唯讀與安全">隱私與安全</a> ·
+  <a href="#-唯讀與安全">隱私與安全</a> ·
   <a href="README.en.md">English</a>
 </p>
 
@@ -143,8 +143,10 @@ UsageView 常駐在狀態列，也可以改用桌面懸浮球。它以唯讀方�
 - 不呼叫任何推論、重設額度或扣點的端點，也不輪換 Claude / Codex 的 OAuth refresh token。
 - 原始碼不內嵌任何 API Key、OAuth Client Secret 或個人路徑；憑證只在執行時唯讀載入，access token 只存在記憶體。
 - 下載更新時從 `github.com` 的 Releases 取得檔案；電腦上裝有 GitHub CLI（`gh`）時，檢查與下載會改用它。只接受以內嵌公鑰驗證通過的 Ed25519 簽章。
-- 不修改各家的登入資料。唯一會改的設定是 Claude Code 的 `~/.claude/settings.json`，而且只在你開啟「從 Claude Code 狀態列讀取額度」時：先備份，原本的狀態列照常顯示，關閉後還原。
-- 對話管理與工具管理會動到檔案，只在你按下移除或停用時執行；移除的檔案都進垃圾桶。
+- 不修改各家的登入資料。其他程式的設定只在下面兩種情況會改：
+  - **讀取額度**：開啟「從 Claude Code 狀態列讀取額度」時，會改 Claude Code 的 `~/.claude/settings.json`。改之前先備份，原本的狀態列照常顯示，關閉後還原。
+  - **工具管理**：依你按下的操作，新增、移除、停用、重新啟用或授權 Claude Code 與 OpenCode 的 MCP 和 plugin，會改到它們的設定。大多是執行 `claude` 或 `opencode` 的指令；移除 OpenCode 的 MCP 是直接改它的設定檔，改之前先備份。
+- 對話管理與工具管理也會動到檔案（例如新增或移除 skill），同樣只在你操作時執行；移除的檔案與資料夾都進垃圾桶。
 
 ## 更新與回到舊版
 
@@ -154,7 +156,7 @@ App 啟動時與之後每 6 小時檢查一次新版本，也可以在設定按�
 
 1. 按面板右下角的「結束」。
 2. 到 [Releases](https://github.com/liaw-boy/UsageView/releases) 選舊版本，下載那一版的 `UsageView.dmg`，拖進「應用程式」並選「取代」。
-3. 照[安裝](#安裝)的步驟再允許開啟一次。
+3. 照[安裝](#-安裝)的步驟再允許開啟一次。
 
 舊版會繼續提示有新版本，不按更新就會留在舊版。
 

@@ -100,7 +100,10 @@ Requests for quota, service status and new versions must pass the [`EndpointGuar
 - It never calls endpoints that run a model, reset a quota or spend credits, and it does not rotate Claude or Codex refresh tokens.
 - Sign-ins are read only while running. Access tokens stay in memory.
 - Updates are downloaded from this repository's Releases. If the GitHub CLI (`gh`) is installed, it is used for checking and downloading.
-- The one setting of another program it can change is Claude Code's `~/.claude/settings.json`, and only if you turn on reading the quota from the Claude Code status line. It makes a backup first and restores the setting when you turn it off.
+- It never changes your sign-ins. It changes the settings of other programs in two cases only:
+  - **Reading the quota from the Claude Code status line**, if you turn it on, changes Claude Code's `~/.claude/settings.json`. It makes a backup first and restores the setting when you turn it off.
+  - **Tool management** adds, removes, turns off, turns back on or authorizes MCP servers and plugins of Claude Code and OpenCode when you ask it to, which changes their settings. Most of this runs the `claude` or `opencode` command. Removing an OpenCode MCP server edits OpenCode's settings file directly, after making a backup.
+- Conversation and tool management also add or remove files, such as skills, and only when you ask. Removed files and folders go to the Trash.
 
 ## Updates and going back
 
