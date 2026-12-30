@@ -306,7 +306,6 @@ enum DocsImageExporter {
         let controller = StatusItemController(store: store, settings: settings, updater: updater)
 
         // 1. Main Dashboard Preview
-        controller.showingSettings = false
         let dashboard = DashboardView(store: store, settings: settings, updater: updater, controller: controller)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
@@ -315,15 +314,16 @@ enum DocsImageExporter {
             .environment(\.colorScheme, .dark)
         save(dashboard, to: "\(directory)/dashboard-preview.png")
 
-        // 2. Settings Preview
-        controller.showingSettings = true
-        let settingsView = DashboardView(store: store, settings: settings, updater: updater, controller: controller)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-            .padding(12)
-            .background(Color(red: 0.09, green: 0.10, blue: 0.12))
-            .environment(\.colorScheme, .dark)
-        save(settingsView, to: "\(directory)/settings-preview.png")
+        // 2. Settings Preview: the settings page of the main window
+        let settingsPage = VStack(alignment: .leading, spacing: 20) {
+            PageHeader(title: "設定", subtitle: "追蹤、顯示位置、更新頻率與版本") { EmptyView() }
+            SettingsView(settings: settings, updater: updater)
+        }
+        .pageFrame()
+        .frame(width: 640)
+        .background(Theme.panelBackground)
+        .environment(\.colorScheme, .dark)
+        save(settingsPage, to: "\(directory)/settings-preview.png")
 
         // 3. Menu Bar Modes Comparison Banner
         let banner = MenuBarShowcaseBanner(store: store)

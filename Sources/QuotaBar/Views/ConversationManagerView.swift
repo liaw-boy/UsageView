@@ -3,8 +3,6 @@ import QuotaBarCore
 import SwiftUI
 
 public struct ConversationManagerView: View {
-    var onBack: () -> Void
-    var embedded = false
     @ObservedObject var settings: SettingsStore
 
     @State private var sessions: [ConversationSession] = []
@@ -45,10 +43,8 @@ public struct ConversationManagerView: View {
         var id: String { rawValue }
     }
 
-    public init(settings: SettingsStore, embedded: Bool = false, onBack: @escaping () -> Void) {
+    public init(settings: SettingsStore) {
         self.settings = settings
-        self.embedded = embedded
-        self.onBack = onBack
     }
 
     public var body: some View {
@@ -60,18 +56,17 @@ public struct ConversationManagerView: View {
                 filterBar
                 conversationList
             }
-            .panelSized(embedded: embedded)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .opacity(previewSession == nil ? 1 : 0)
             .disabled(previewSession != nil)
 
             // In-place full preview overlay (matching exact background bounds)
             if let session = previewSession {
                 previewFullView(session)
-                    .panelSized(embedded: embedded)
                     .transition(.opacity)
             }
         }
-        .panelSized(embedded: embedded)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
             await loadData()
         }
@@ -95,40 +90,8 @@ public struct ConversationManagerView: View {
 
     // MARK: - Header
 
-    @ViewBuilder
     private var header: some View {
-        if embedded {
-            PageHeader(title: "對話管理", subtitle: "對話紀錄與硬碟空間") { refreshButton }
-        } else {
-            HStack(spacing: 6) {
-                Button {
-                    onBack()
-                } label: {
-                    HStack(spacing: 3.5) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("返回面板")
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(Theme.ink.opacity(0.88))
-                    .padding(.horizontal, 8.5)
-                    .padding(.vertical, 4)
-                    .background(Theme.cardBackground, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-
-                Text("對話管理")
-                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.ink)
-
-                Spacer()
-
-                refreshButton
-            }
-        }
+        PageHeader(title: "對話管理", subtitle: "對話紀錄與硬碟空間") { refreshButton }
     }
 
     private var refreshButton: some View {
@@ -430,26 +393,16 @@ public struct ConversationManagerView: View {
             } else {
                 LazyVStack(spacing: 6) {
                     ForEach(filteredSessions) { session in
-                        sessionRow(session)
+                        HoverRow { hovering in sessionRow(session, hovering: hovering) }
                     }
                 }
                 .padding(.bottom, 6)
             }
         }
-        .frame(height: embedded ? nil : 315)
     }
 
-    @ViewBuilder
-    private func sessionRow(_ session: ConversationSession) -> some View {
-        if embedded {
-            HoverRow { hovering in embeddedRow(session, hovering: hovering) }
-        } else {
-            popoverRow(session)
-        }
-    }
-
-    /// Single-line row for the wide main window: actions are icon-only, quiet until the pointer is on the row.
-    private func embeddedRow(_ session: ConversationSession, hovering: Bool) -> some View {
+    /// Actions are icon-only, quiet until the pointer is on the row.
+    private func sessionRow(_ session: ConversationSession, hovering: Bool) -> some View {
         let brand = Theme.accent(session.provider)
         return HStack(spacing: 12) {
             ProviderLogoView(provider: session.provider, size: 16, tinted: true)
@@ -512,117 +465,6 @@ public struct ConversationManagerView: View {
         .buttonStyle(PressableButtonStyle())
         .help(help)
         .accessibilityLabel(help)
-    }
-
-    private func popoverRow(_ session: ConversationSession) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                ProviderLogoView(provider: session.provider, size: 14, tinted: true)
-                Text(session.projectName)
-                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent(session.provider))
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Text(session.formattedRelativeTime)
-                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(Theme.ink.opacity(0.6))
-
-                sizeBadge(session.totalSizeBytes, label: session.formattedSize)
-            }
-
-            Text(session.prompt)
-                .font(.system(size: 12.5, weight: .regular))
-                .lineSpacing(2.5)
-                .foregroundStyle(Theme.ink.opacity(0.92))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 5) {
-                Button {
-                    openPreview(session)
-                } label: {
-                    HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "eye.fill")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .offset(y: 0.2)
-                        Text("預覽")
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(Theme.ink.opacity(0.85))
-                    .padding(.horizontal, 8.5)
-                    .frame(height: 24)
-                    .background(Theme.ink.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    revealInFinder(session)
-                } label: {
-                    HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "folder.fill")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .offset(y: 0.1)
-                        Text("Finder")
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(Theme.ink.opacity(0.85))
-                    .padding(.horizontal, 8.5)
-                    .frame(height: 24)
-                    .background(Theme.ink.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
-                }
-                .buttonStyle(.plain)
-                .help("在 macOS Finder 中顯示檔案")
-
-                Button {
-                    exportMarkdown(session)
-                } label: {
-                    HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .offset(y: -0.6)
-                        Text("匯出")
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(Theme.ink.opacity(0.85))
-                    .padding(.horizontal, 8.5)
-                    .frame(height: 24)
-                    .background(Theme.ink.opacity(0.09), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 0.8))
-                }
-                .buttonStyle(.plain)
-                .help("將此對話匯出為 Markdown 格式文件")
-
-                Spacer(minLength: 0)
-
-                Button {
-                    trashSession(session)
-                } label: {
-                    HStack(alignment: .center, spacing: 3.5) {
-                        Image(systemName: "trash.fill")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .offset(y: -0.2)
-                        Text("移至垃圾桶")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                    }
-                    .foregroundStyle(Theme.critical)
-                    .padding(.horizontal, 8.5)
-                    .frame(height: 24)
-                    .background(Theme.critical.opacity(0.14), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.critical.opacity(0.35), lineWidth: 0.8))
-                }
-                .buttonStyle(.plain)
-                .help("移至垃圾桶，可以復原")
-            }
-        }
-        .padding(.horizontal, 10.5)
-        .padding(.vertical, 8)
-        .background(Theme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 0.8))
     }
 
     private func sizeBadge(_ bytes: Int64, label: String) -> some View {
@@ -943,25 +785,25 @@ public struct ConversationManagerView: View {
                                 Group {
                                     if msg.role == "User" {
                                         Text(msg.text)
-                                            .font(.system(size: embedded ? 13 : 11.5))
-                                            .lineSpacing(embedded ? 3.5 : 2)
+                                            .font(.system(size: 13))
+                                            .lineSpacing(3.5)
                                             .textSelection(.enabled)
                                     } else {
                                         MarkdownTextView(
                                             text: msg.text,
-                                            fontSize: embedded ? 13 : 11.5,
-                                            lineSpacing: embedded ? 3.5 : 2
+                                            fontSize: 13,
+                                            lineSpacing: 3.5
                                         )
                                     }
                                 }
                                 .foregroundStyle(Theme.ink.opacity(0.92))
                             }
-                            .padding(.horizontal, embedded ? 14 : 9)
-                            .padding(.vertical, embedded ? 11 : 7)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 11)
                             .background(isLatest ? Theme.ink.opacity(0.08) : (msg.role == "User" ? Theme.ink.opacity(0.05) : Theme.ink.opacity(0.025)))
-                            .clipShape(RoundedRectangle(cornerRadius: embedded ? 10 : 6))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
                             .overlay(
-                                RoundedRectangle(cornerRadius: embedded ? 10 : 6)
+                                RoundedRectangle(cornerRadius: 10)
                                     .strokeBorder(isLatest ? Theme.positive.opacity(0.35) : Color.clear, lineWidth: 0.8)
                             )
                         }
@@ -969,7 +811,6 @@ public struct ConversationManagerView: View {
                     .padding(.bottom, 6)
                 }
             }
-            .frame(height: embedded ? nil : 380)
 
             Divider().overlay(Theme.ink.opacity(0.10))
 
@@ -1013,7 +854,7 @@ public struct ConversationManagerView: View {
                 .buttonStyle(.plain)
             }
         }
-        .panelSized(embedded: embedded)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.panelBackground)
     }
 }

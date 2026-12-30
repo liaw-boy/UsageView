@@ -256,12 +256,12 @@ struct MainWindowView: View {
             }
         case .stats:
             ScrollView {
-                UsageStatisticsView(store: store, initialProvider: model.statsProvider, embedded: true, onBack: {})
+                UsageStatisticsView(store: store, initialProvider: model.statsProvider)
                     .id(model.statsProvider)
                     .pageFrame()
             }
         case .conversations:
-            ConversationManagerView(settings: settings, embedded: true, onBack: {})
+            ConversationManagerView(settings: settings)
                 .pageFrame(scrolls: false)
         case .tools:
             ToolManagerView()
@@ -300,14 +300,6 @@ extension View {
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity, maxHeight: scrolls ? nil : .infinity, alignment: .top)
     }
-
-    /// Fixed popover size, or fill the available space when hosted in the main window.
-    @ViewBuilder
-    func panelSized(embedded: Bool, width: CGFloat = 368, height: CGFloat = 508) -> some View {
-        if embedded {
-            frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            frame(width: width, height: height)
-        }
+}
     }
 }

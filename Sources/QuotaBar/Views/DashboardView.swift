@@ -11,34 +11,9 @@ struct DashboardView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { _ in
             VStack(spacing: 6) {
-                if controller.showingSettings {
-                    header
-                    SettingsView(settings: settings, updater: updater)
-                    footer
-                } else if controller.showingConversations {
-                    ConversationManagerView(
-                        settings: settings,
-                        onBack: {
-                            withAnimation(Motion.quick) {
-                                controller.showingConversations = false
-                            }
-                        }
-                    )
-                } else if controller.showingStats {
-                    UsageStatisticsView(
-                        store: store,
-                        initialProvider: controller.statsProvider,
-                        onBack: {
-                            withAnimation(Motion.quick) {
-                                controller.showingStats = false
-                            }
-                        }
-                    )
-                } else {
-                    header
-                    cardsContent
-                    footer
-                }
+                header
+                cardsContent
+                footer
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
@@ -59,7 +34,7 @@ struct DashboardView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
-                    Text(controller.showingSettings ? "偏好設定" : "UsageView")
+                    Text("UsageView")
                         .font(.system(size: 15.5, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.ink)
                     Text("v\(UpdateService.currentVersion)")
@@ -226,7 +201,7 @@ struct DashboardView: View {
             .help("開啟設定（⌘,）")
             .keyboardShortcut(",")
 
-            if !controller.showingSettings && !store.panelProviders.isEmpty {
+            if !store.panelProviders.isEmpty {
                 Button {
                     controller.openMainWindow(.stats)
                 } label: {

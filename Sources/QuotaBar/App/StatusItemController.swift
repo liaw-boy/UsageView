@@ -17,10 +17,6 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     private var cancellables = Set<AnyCancellable>()
     private var eventMonitor: Any?
     private var appearanceObservation: NSKeyValueObservation?
-    @Published var showingSettings = false
-    @Published var showingStats = false
-    @Published var showingConversations = false
-    @Published var statsProvider: ProviderID? = nil
     @Published private(set) var gaugeReveal = 1.0
 
     init(store: SnapshotStore, settings: SettingsStore, updater: UpdateService) {
@@ -55,13 +51,6 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateStrip()
-                self?.syncPopoverSize()
-            }
-            .store(in: &cancellables)
-
-        Publishers.Merge3($showingSettings, $showingStats, $showingConversations)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
                 self?.syncPopoverSize()
             }
             .store(in: &cancellables)
@@ -154,7 +143,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     /// Lets the floating ball close its edge dashboard, which shares this controller's page state.
     var onWillShowPopover: (() -> Void)?
 
-    /// A second dashboard sharing this controller's page state, for the floating ball's edge-docked panel.
+    /// A second dashboard for the floating ball's edge-docked panel.
     func makeDashboardView() -> DashboardView {
         DashboardView(store: store, settings: settings, updater: updater, controller: self)
     }
@@ -162,16 +151,8 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     func togglePopover(relativeTo rect: NSRect, of view: NSView, preferredEdge: NSRectEdge) {
         if popover.isShown {
             popover.performClose(nil)
-            showingSettings = false
-            showingStats = false
-            showingConversations = false
-            statsProvider = nil
             stopMonitoringOutsideClicks()
         } else {
-            showingSettings = false
-            showingStats = false
-            showingConversations = false
-            statsProvider = nil
             onWillShowPopover?()
             popover.contentViewController = popoverContent
             fitPopover() // before it shows, so it doesn't open at an old size and jump
@@ -185,10 +166,6 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
     }
 
     func popoverDidClose(_ notification: Notification) {
-        showingSettings = false
-        showingStats = false
-        showingConversations = false
-        statsProvider = nil
         stopMonitoringOutsideClicks()
         if !popover.isShown { popover.contentViewController = nil } // it may have been opened again while closing
     }
@@ -268,10 +245,6 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             Task { @MainActor in
                 self?.popover.performClose(nil)
-                self?.showingSettings = false
-                self?.showingStats = false
-                self?.showingConversations = false
-                self?.statsProvider = nil
                 self?.stopMonitoringOutsideClicks()
             }
         }

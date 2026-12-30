@@ -6,8 +6,6 @@ import SwiftUI
 public struct UsageStatisticsView: View {
     @ObservedObject var store: SnapshotStore
     var initialProvider: ProviderID?
-    var onBack: () -> Void
-    var embedded = false
 
     @State private var selectedFilter: ProviderFilter = .all
     @State private var modelPeriod: MetricPeriod = .today
@@ -32,11 +30,9 @@ public struct UsageStatisticsView: View {
         var id: String { rawValue }
     }
 
-    public init(store: SnapshotStore, initialProvider: ProviderID? = nil, embedded: Bool = false, onBack: @escaping () -> Void) {
-        self.embedded = embedded
+    public init(store: SnapshotStore, initialProvider: ProviderID? = nil) {
         self.store = store
         self.initialProvider = initialProvider
-        self.onBack = onBack
         if let initialProvider {
             _selectedFilter = State(initialValue: .provider(initialProvider))
         }
@@ -152,61 +148,30 @@ public struct UsageStatisticsView: View {
             header
             providerPicker
             matrixTable
-            if embedded {
-                let stats = currentStats
-                UsageInsightsSections(
-                    daily: stats.dailyHistory, hourly: stats.hourly, hourlyRequests: stats.hourlyReq, monthTokens: stats.monthTok,
-                    sidechainTokens: stats.sidechainTok, cacheSavedUSD: stats.cacheSaved, projects: stats.projects,
-                    perProvider: selectedFilter == .all ? stats.perProvider : [],
-                    quotaProviders: quotaProviders, history: store.history
-                )
-            }
+            insights
             modelBreakdownSection
             recentDailySection
             footerNote
         }
         .frame(maxWidth: .infinity)
-        // Only in the window: the popover would resize along.
-        .animation(embedded ? Motion.quick : nil, value: selectedFilter)
-        .animation(embedded ? Motion.quick : nil, value: modelPeriod)
+        .animation(Motion.quick, value: selectedFilter)
+        .animation(Motion.quick, value: modelPeriod)
+    }
+
+    private var insights: some View {
+        let stats = currentStats
+        return UsageInsightsSections(
+            daily: stats.dailyHistory, hourly: stats.hourly, hourlyRequests: stats.hourlyReq, monthTokens: stats.monthTok,
+            sidechainTokens: stats.sidechainTok, cacheSavedUSD: stats.cacheSaved, projects: stats.projects,
+            perProvider: selectedFilter == .all ? stats.perProvider : [],
+            quotaProviders: quotaProviders, history: store.history
+        )
     }
 
     // MARK: - Header
 
-    @ViewBuilder
     private var header: some View {
-        if embedded {
-            PageHeader(title: "用量統計", subtitle: "Token 用量與 API 等效花費（估算）") { copyButton }
-        } else {
-            HStack(spacing: 6) {
-                Button {
-                    onBack()
-                } label: {
-                    HStack(spacing: 3.5) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 12, weight: .bold))
-                        Text("額度面板")
-                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(Theme.ink.opacity(0.88))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4.5)
-                    .background(Theme.cardBackground, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-
-                Text("額度使用統計表")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.ink)
-
-                Spacer()
-
-                copyButton
-            }
-        }
+        PageHeader(title: "用量統計", subtitle: "Token 用量與 API 等效花費（估算）") { copyButton }
     }
 
     private var copyButton: some View {
