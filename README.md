@@ -1,61 +1,64 @@
-<div align="center">
-  <img src="docs/images/app-icon.png" width="112" height="112" alt="UsageView Icon">
-  <h1>UsageView</h1>
-  <p><b>macOS 原生狀態列 AI 額度監控工具（Claude · Codex · Antigravity · OpenCode）</b></p>
-  <p>
-    <a href="https://github.com/liaw-boy/UsageView/releases/latest/download/UsageView.dmg"><img src="https://img.shields.io/badge/Download-UsageView.dmg-2563EB?style=flat-square&logo=apple&logoColor=white" alt="Download DMG"></a>
-    <img src="https://img.shields.io/badge/Platform-macOS%2014%2B-111827?style=flat-square&logo=apple&logoColor=white" alt="macOS 14+">
-    <img src="https://img.shields.io/badge/Language-Swift%205.10-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.10">
-    <img src="https://img.shields.io/badge/Quota%20Safety-100%25%20Read--Only-10B981?style=flat-square" alt="Read-only">
-    <img src="https://img.shields.io/badge/Secrets-Zero%20Embedded-3B82F6?style=flat-square" alt="Zero Secrets">
-  </p>
-</div>
-
-UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式查詢各家 AI 訂閱的 5 小時與 7 天額度，並離線統計本機的 token 用量與 API 等效花費。查詢額度不會消耗任何 token 或對話次數。
-
----
-
-## <img src="docs/icons/download.svg" width="20" height="20" align="top" alt=""> 下載安裝
-
-1. 下載最新版 **[`UsageView.dmg`](https://github.com/liaw-boy/UsageView/releases/latest/download/UsageView.dmg)**。
-2. 打開 `UsageView.dmg`，把 `UsageView.app` 拖進「應用程式」資料夾。
-3. 首次開啟若被 macOS 擋下（未經 Apple 公證），在終端機執行：
-   ```bash
-   xattr -cr /Applications/UsageView.app && open /Applications/UsageView.app
-   ```
-
-之後的版本會在 App 內自動檢查並更新（每 6 小時一次，也可在設定中手動檢查），更新檔以 Ed25519 簽章驗證通過才會安裝。
-
----
-
-## <img src="docs/icons/image.svg" width="20" height="20" align="top" alt=""> 畫面預覽
-
-### 狀態列顯示模式與顏色提示
-
 <p align="center">
-  <img src="docs/images/menubar-modes.png" width="760" alt="Menu Bar Display Modes">
+  <img src="docs/images/app-icon.png" width="112" alt="UsageView 圖示">
 </p>
 
-- **平常**：白色顯示 `5H` 與 `7D` 百分比。
-- **距離重置不到 1 小時**：該列轉為服務的品牌色（Claude 橘、Codex 綠、Antigravity 藍），提醒趁重置前用完。
-- **額度快用完**：已用 `80%` 轉為琥珀黃，`95%` 轉為紅色。
+<h1 align="center">UsageView</h1>
 
-### 主面板與偏好設定
+<p align="center">
+  在 macOS 狀態列看 Claude、Codex、Antigravity、OpenCode 還剩多少額度。<br>
+  查詢額度不會消耗任何 token 或對話次數。
+</p>
 
-<table>
+<p align="center">
+  <a href="https://github.com/liaw-boy/UsageView/releases/latest/download/UsageView.dmg"><b>下載 UsageView.dmg</b></a> ·
+  <a href="#安裝">安裝步驟</a> ·
+  <a href="#功能">功能</a> ·
+  <a href="#更新與回到舊版">更新與回到舊版</a> ·
+  <a href="#唯讀與安全">隱私與安全</a> ·
+  <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/menubar-modes.png" width="620" alt="狀態列的四種樣子：品牌圖示加兩行百分比、單行百分比、進度圓環，以及快重置或快用完時的顏色">
+</p>
+
+<table align="center">
   <tr>
-    <td align="center" width="50%">
-      <b>主面板（雙環儀表與配速提示）</b><br><br>
-      <img src="docs/images/dashboard-preview.png" width="380" alt="Dashboard Preview">
+    <td align="center" valign="top" width="50%">
+      <img src="docs/images/dashboard-preview.png" width="380" alt="主面板：每家服務一張卡片，有雙環儀表、5 小時與 7 天進度條、配速提示和花費"><br>
+      <sub>主面板</sub>
     </td>
-    <td align="center" width="50%">
-      <b>偏好設定</b><br><br>
-      <img src="docs/images/settings-preview.png" width="380" alt="Settings Preview">
+    <td align="center" valign="top" width="50%">
+      <img src="docs/images/settings-preview.png" width="380" alt="偏好設定：選擇每家服務要顯示在面板、狀態列或懸浮球，以及顯示方式"><br>
+      <sub>偏好設定（上半部）</sub>
     </td>
   </tr>
 </table>
 
----
+<p align="center"><sub>畫面中的方案與數字都是虛構的範例。</sub></p>
+
+UsageView 常駐在狀態列，也可以改用桌面懸浮球。它以唯讀方式查詢各家 AI 訂閱的 5 小時與 7 天額度，並離線統計本機的 token 用量與換算成 API 的花費。
+
+## <img src="docs/icons/download.svg" width="20" height="20" align="top" alt=""> 安裝
+
+需要 macOS 14 以上、Apple 晶片（M 系列）的 Mac，並已登入至少一家支援的服務。
+
+1. 下載最新版 **[`UsageView.dmg`](https://github.com/liaw-boy/UsageView/releases/latest/download/UsageView.dmg)**，打開後把 `UsageView.app` 拖進「應用程式」資料夾。
+2. 第一次開啟會被 macOS 擋下，因為這個 App 沒有經過 Apple 公證：
+   - **macOS 15 以上**：先按「完成」，再到「系統設定 › 隱私權與安全性」最下方按「仍要打開」。
+   - **macOS 14**：在 App 上按右鍵 ›「打開」，再按一次「打開」。
+
+   也可以在終端機移除下載隔離標記。這會跳過 macOS 對這個 App 的第一次檢查，請只用在從本專案 Releases 下載的檔案：
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/UsageView.app
+   ```
+3. 圖示會出現在狀態列，按一下就能打開面板。UsageView 沒有 Dock 圖示。
+
+### 狀態列的顏色
+
+- **平常**：白色顯示 `5H` 與 `7D` 百分比。
+- **距離重置不到 1 小時**：該列轉為服務的品牌色（Claude 橘、Codex 綠、Antigravity 藍），提醒趁重置前用完。
+- **額度快用完**：已用 `80%` 轉為琥珀黃，`95%` 轉為紅色。
 
 ## <img src="docs/icons/gauge.svg" width="20" height="20" align="top" alt=""> 支援的服務
 
@@ -67,8 +70,6 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 | **OpenCode** | 沒有額度 API，只讀本機 `opencode.db`；可選 Go / Go Plus / 自訂預算換算百分比（估算） | 同左 |
 
 每家服務都有三個獨立開關：**追蹤**、**面板**、**狀態列**（開啟懸浮球後另有**懸浮球**）。未追蹤的服務完全不讀憑證、不發請求。
-
----
 
 ## <img src="docs/icons/sparkles.svg" width="20" height="20" align="top" alt=""> 功能
 
@@ -83,6 +84,7 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 
 - 狀態列與懸浮球**各有一套獨立設定**，也可只開其中一個（至少保留一個，因為 App 沒有 Dock 圖示）。
 - **桌面懸浮球**：圓球或膠囊外觀，置頂於所有視窗與全螢幕上方，可拖曳並記住位置，左鍵開面板、右鍵快捷選單；滑鼠移入時變為不透明，不會超出螢幕範圍。
+- **貼右邊自動隱藏**：懸浮球改成螢幕右邊的一個把手，滑鼠移過去滑出完整面板，離開後收回（預設關閉）。
 - **全域快捷鍵**：在設定錄一組按鍵，就能在任何程式中開關面板（預設不設定，不需要「輔助使用」權限）。
 - 狀態列以隱藏的 `100%` 等寬模板鎖定寬度，輪播切換時不跳動、不截斷。
 
@@ -125,11 +127,9 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 
 只讀取 App 上次儲存的資料，不連網、不讀憑證，可以頻繁執行；要有最新數字，App 需在執行中。`isOutdated` 為 `true` 代表該窗口已重置、App 還沒更新。沒有資料的欄位（`plan`、`resetsAt`、`spend`、`todayUSD`）會省略。
 
----
-
 ## <img src="docs/icons/shield-check.svg" width="20" height="20" align="top" alt=""> 唯讀與安全
 
-所有網路請求都必須通過 [`EndpointGuard`](Sources/QuotaBarCore/Services/EndpointGuard.swift) 白名單（只允許 HTTPS、固定的 method + host + path、不允許 query string，也不跟隨轉址）：
+查詢額度、服務狀態與新版本的請求都必須通過 [`EndpointGuard`](Sources/QuotaBarCore/Services/EndpointGuard.swift) 白名單（只允許 HTTPS、固定的 method + host + path、不允許 query string，也不跟隨轉址）：
 
 | 用途 | 允許的端點 |
 | :--- | :--- |
@@ -142,11 +142,30 @@ UsageView 常駐在狀態列（也可改用桌面懸浮球），以唯讀方式�
 
 - 不呼叫任何推論、重設額度或扣點的端點，也不輪換 Claude / Codex 的 OAuth refresh token。
 - 原始碼不內嵌任何 API Key、OAuth Client Secret 或個人路徑；憑證只在執行時唯讀載入，access token 只存在記憶體。
-- 自動更新只接受以內嵌公鑰驗證通過的 Ed25519 簽章。
+- 下載更新時從 `github.com` 的 Releases 取得檔案；電腦上裝有 GitHub CLI（`gh`）時，檢查與下載會改用它。只接受以內嵌公鑰驗證通過的 Ed25519 簽章。
+- 不修改各家的登入資料。唯一會改的設定是 Claude Code 的 `~/.claude/settings.json`，而且只在你開啟「從 Claude Code 狀態列讀取額度」時：先備份，原本的狀態列照常顯示，關閉後還原。
+- 對話管理與工具管理會動到檔案，只在你按下移除或停用時執行；移除的檔案都進垃圾桶。
 
----
+## 更新與回到舊版
 
-## <img src="docs/icons/terminal.svg" width="20" height="20" align="top" alt=""> 編譯與測試
+App 啟動時與之後每 6 小時檢查一次新版本，也可以在設定按「檢查更新」。找到新版時由你按下更新，App 才會下載、驗證簽章、替換並重新開啟。每一版改了什麼寫在 [Releases](https://github.com/liaw-boy/UsageView/releases)。
+
+想回到舊版：
+
+1. 按面板右下角的「結束」。
+2. 到 [Releases](https://github.com/liaw-boy/UsageView/releases) 選舊版本，下載那一版的 `UsageView.dmg`，拖進「應用程式」並選「取代」。
+3. 照[安裝](#安裝)的步驟再允許開啟一次。
+
+舊版會繼續提示有新版本，不按更新就會留在舊版。
+
+## 已知限制
+
+- 沒有經過 Apple 公證，第一次開啟要手動允許；下載檔只支援 Apple 晶片。
+- 額度來自各家服務自己的介面，不是公開承諾的 API，對方改動時可能暫時讀不到。
+- OpenCode 沒有額度 API，百分比是依你設定的預算估算；所有花費都是依 API 價格換算的估計，不是帳單。
+- 介面只有繁體中文。
+
+## <img src="docs/icons/terminal.svg" width="20" height="20" align="top" alt=""> 從原始碼建置與測試
 
 需要 **macOS 14 (Sonoma)** 以上與 **Swift 5.10+**（Xcode Command Line Tools）。
 
@@ -156,8 +175,6 @@ QUOTABAR_LOG=1 swift run      # 開發模式，印出所有通過白名單的請
 ./bundle.sh                   # 打包 UsageView.app / .zip / .dmg（含圖示生成）
 open UsageView.app
 ```
-
----
 
 ## <img src="docs/icons/folder-tree.svg" width="20" height="20" align="top" alt=""> 專案結構
 
@@ -179,6 +196,6 @@ usage-statusbar/
 └── Tests/QuotaBarTests/          # 單元測試（只依賴 QuotaBarCore）
 ```
 
----
+## 授權
 
-圖示來自 [Lucide](https://lucide.dev)（ISC 授權，見 [`docs/icons/LICENSE-lucide.txt`](docs/icons/LICENSE-lucide.txt)）。
+目前沒有附上授權條款，作者尚未選定。介面圖示來自 [Lucide](https://lucide.dev)（ISC 授權，見 [`docs/icons/LICENSE-lucide.txt`](docs/icons/LICENSE-lucide.txt)）。
