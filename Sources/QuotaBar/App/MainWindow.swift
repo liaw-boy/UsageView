@@ -301,5 +301,3 @@ extension View {
             .frame(maxWidth: .infinity, maxHeight: scrolls ? nil : .infinity, alignment: .top)
     }
 }
-    }
-}

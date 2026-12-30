@@ -90,9 +90,9 @@ final class LayoutTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Sources/QuotaBar")
         let files = ["App/MainWindow", "App/ToolManagerWindow", "Views/MainWindowStyle", "Views/SettingsView", "Views/UsageStatisticsView",
                      "Views/UsageInsightsSections", "Views/ConversationManagerView", "Views/ShortcutRecorder", "Views/Toast"]
-        let sized = /\.system\(size: ([0-9.]+)/
-        let small = /\.(?:caption2?|footnote|subheadline)\b/
-        let heavy = /weight: \.(?:bold|heavy|black)\b|\.bold\(\)/ // Chinese strokes clog above semibold
+        let sized = #/\.system\(size: ([0-9.]+)/#
+        let small = #/\.(?:caption2?|footnote|subheadline)\b/#
+        let heavy = #/weight: \.(?:bold|heavy|black)\b|\.bold\(\)/# // Chinese strokes clog above semibold
         for file in files {
             let text = try String(contentsOf: sources.appendingPathComponent(file + ".swift"), encoding: .utf8)
             for (n, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
