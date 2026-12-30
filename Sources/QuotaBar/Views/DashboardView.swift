@@ -593,14 +593,18 @@ private struct CardSpendFooterRow: View {
                         Image(systemName: "dollarsign.circle.fill")
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
-                        Text(spendLabel(spend))
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.ink.opacity(0.78))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7) // large amounts shrink instead of losing the last one
-                            .layoutPriority(1) // takes the free space before it shrinks
-                            .rolling(spend.monthCostUSD)
+                        // The largest size that shows all three amounts; minimumScaleFactor drops straight to its minimum here.
+                        ViewThatFits(in: .horizontal) {
+                            ForEach([10.5, 10, 9.5, 9, 8.5, 8, 7.5], id: \.self) { size in
+                                Text(spendLabel(spend))
+                                    .font(.system(size: size, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.ink.opacity(0.78))
+                                    .lineLimit(1)
+                                    .rolling(spend.monthCostUSD)
+                            }
+                        }
+                        .layoutPriority(1)
                         Spacer(minLength: 0)
                         HStack(spacing: 2) {
                             Text("統計表")
