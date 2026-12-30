@@ -268,7 +268,11 @@ struct UsageInsightsSections: View {
             let title = sectionTitle("額度歷史", note: historyKind == .session ? "近 48 小時 · 已用 %" : "近 30 天 · 已用 %")
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
-                    title
+                    // Room for the longer note, so switching 5H/7D never moves the buttons.
+                    ZStack(alignment: .leading) {
+                        sectionTitle("額度歷史", note: "近 48 小時 · 已用 %").hidden()
+                        title
+                    }
                     Spacer()
                     historyChips(selected: provider)
                 }
