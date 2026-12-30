@@ -8,7 +8,7 @@ final class LayoutTests: XCTestCase {
     /// Card widths: the panel, and the narrower share image.
     private let cardWidths: [CGFloat] = [368, 344]
 
-    private func render(today: Double, week: Double, month: Double, width: CGFloat) throws -> Data {
+    private func state(today: Double, week: Double, month: Double) -> ProviderState {
         var state = ProviderState()
         state.snapshot = ProviderSnapshot(
             provider: .claude, lines: [], fetchedAt: Date(timeIntervalSince1970: 0),
@@ -16,6 +16,11 @@ final class LayoutTests: XCTestCase {
                 todayCostUSD: today, todayTokens: 1, weekCostUSD: week, weekTokens: 1, monthCostUSD: month, monthTokens: 1
             )
         )
+        return state
+    }
+
+    private func render(today: Double, week: Double, month: Double, width: CGFloat) throws -> Data {
+        let state = self.state(today: today, week: week, month: month)
         let card = ProviderCardView(provider: .claude, state: state, showRemaining: true, onToggleMode: {})
         let renderer = ImageRenderer(content: card.frame(width: width))
         renderer.scale = 2
@@ -51,17 +56,24 @@ final class LayoutTests: XCTestCase {
         }
     }
 
-    /// Amounts that have to shrink use the width up to the link instead of dropping to the smallest size.
-    func testLargeAmountsUseTheFreeWidth() throws {
-        let besideAmounts: CGFloat = 80 // card padding, gaps, the link, and one size step
-        for width in cardWidths {
-            let a = try XCTUnwrap(NSBitmapImageRep(data: render(today: 24.60, week: 104.40, month: 412.91, width: width)))
-            let b = try XCTUnwrap(NSBitmapImageRep(data: render(today: 24.60, week: 104.40, month: 412.98, width: width)))
-            let end = try XCTUnwrap((0..<a.pixelsWide).last { x in
-                (0..<a.pixelsHigh).contains { a.colorAt(x: x, y: $0) != b.colorAt(x: x, y: $0) }
-            })
-            XCTAssertGreaterThan(CGFloat(end) / 2, width - besideAmounts, "\(width) pt")
+    /// Amounts that almost fit shrink a little and use the width up to the link, not drop to the smallest size.
+    /// Drawn in the real share image: a card on its own does not show the problem.
+    func testAmountsThatAlmostFitUseTheFreeWidthInTheShareImage() throws {
+        _ = NSApplication.shared // the share view asks the app for its light or dark appearance
+        func image(month: Double) throws -> NSBitmapImageRep {
+            let share = ShareAllCardsSnapshotView(
+                providers: [.claude], states: [.claude: state(today: 5.11, week: 12.40, month: month)], showRemaining: true
+            )
+            let renderer = ImageRenderer(content: share)
+            renderer.scale = 2
+            return try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(renderer.nsImage?.tiffRepresentation)))
         }
+        let a = try image(month: 38.20), b = try image(month: 38.28)
+        let end = try XCTUnwrap((0..<a.pixelsWide).last { x in
+            (0..<a.pixelsHigh).contains { a.colorAt(x: x, y: $0) != b.colorAt(x: x, y: $0) }
+        })
+        // 12 margin, then card padding, gaps, the link, and one size step
+        XCTAssertGreaterThan(CGFloat(end) / 2, CGFloat(a.pixelsWide) / 2 - 12 - 80)
     }
 
     func testSettingsCardsFitTheSmallestWindowInEveryDisplayMode() {

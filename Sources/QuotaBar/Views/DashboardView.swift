@@ -593,7 +593,7 @@ private struct CardSpendFooterRow: View {
                         Image(systemName: "dollarsign.circle.fill")
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
-                        // The largest size that shows all three amounts; minimumScaleFactor drops straight to its minimum here.
+                        // The largest size that shows all three amounts; minimumScaleFactor can shrink far more than needed.
                         ViewThatFits(in: .horizontal) {
                             ForEach([10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7], id: \.self) { size in
                                 Text(spendLabel(spend))
@@ -772,7 +772,7 @@ private struct ShareCardSnapshotView: View {
     }
 }
 
-private struct ShareAllCardsSnapshotView: View {
+struct ShareAllCardsSnapshotView: View {
     let providers: [ProviderID]
     let states: [ProviderID: ProviderState]
     let showRemaining: Bool
