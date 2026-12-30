@@ -608,6 +608,7 @@ private struct CardSpendFooterRow: View {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 8, weight: .bold))
                         }
+                        .fixedSize()
                         .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
                     }
                     .contentShape(Rectangle())

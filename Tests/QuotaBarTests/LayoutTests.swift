@@ -40,6 +40,16 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    /// Large amounts must not squeeze the link beside them into a second line.
+    func testLargeAmountsKeepTheCardHeight() throws {
+        for width in cardWidths {
+            func height(_ cost: Double) throws -> CGFloat {
+                try XCTUnwrap(NSBitmapImageRep(data: render(today: cost, week: cost, month: cost, width: width))).size.height
+            }
+            XCTAssertEqual(try height(888.88), try height(1), "\(width) pt")
+        }
+    }
+
     func testSettingsCardsFitTheSmallestWindowInEveryDisplayMode() {
         let column: CGFloat = 760 - 188 - 2 * 28 // smallest window, minus sidebar and gutters
         let settings = SettingsStore(defaults: MemoryDefaults())

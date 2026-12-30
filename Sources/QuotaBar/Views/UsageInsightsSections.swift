@@ -265,16 +265,17 @@ struct UsageInsightsSections: View {
         let peaks = Array(QuotaHistoryStore.windowPeaks(history.series(provider, historyKind, since: .distantPast))
             .filter { $0.resetsAt <= Date() }.prefix(8))
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                sectionTitle("額度歷史", note: historyKind == .session ? "近 48 小時 · 已用 %" : "近 30 天 · 已用 %")
-                Spacer()
-                if quotaProviders.count > 1 {
-                    ForEach(quotaProviders, id: \.self) { p in
-                        chip(p.displayName, selected: p == provider) { historyProvider = p }
-                    }
+            let title = sectionTitle("額度歷史", note: historyKind == .session ? "近 48 小時 · 已用 %" : "近 30 天 · 已用 %")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    title
+                    Spacer()
+                    historyChips(selected: provider)
                 }
-                chip("5H", selected: historyKind == .session) { historyKind = .session }
-                chip("7D", selected: historyKind == .weekly) { historyKind = .weekly }
+                VStack(alignment: .leading, spacing: 8) {
+                    title
+                    HStack(spacing: 6) { historyChips(selected: provider) }
+                }
             }
             if series.count < 2 {
                 Text("從這個版本開始在本機記錄額度變化，累積幾次更新後就會顯示曲線。")
@@ -324,6 +325,17 @@ struct UsageInsightsSections: View {
         .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
 
+    @ViewBuilder
+    private func historyChips(selected provider: ProviderID) -> some View {
+        if quotaProviders.count > 1 {
+            ForEach(quotaProviders, id: \.self) { p in
+                chip(p.displayName, selected: p == provider) { historyProvider = p }
+            }
+        }
+        chip("5H", selected: historyKind == .session) { historyKind = .session }
+        chip("7D", selected: historyKind == .weekly) { historyKind = .weekly }
+    }
+
     // MARK: - Pieces
 
     private func sectionTitle(_ title: String, note: String = "") -> some View {
@@ -340,7 +352,7 @@ struct UsageInsightsSections: View {
             Text(title)
                 .font(.control)
                 .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
-                .padding(.horizontal, 8).padding(.vertical, 5)
+                .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(selected ? Theme.ink.opacity(0.18) : Theme.ink.opacity(0.05), in: Capsule())
         }
         .buttonStyle(.plain)
