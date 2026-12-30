@@ -9,6 +9,6 @@ let package = Package(
         .target(name: "QuotaBarCore", path: "Sources/QuotaBarCore"),
         // Menu bar app: AppKit status item + SwiftUI views.
         .executableTarget(name: "QuotaBar", dependencies: ["QuotaBarCore"], path: "Sources/QuotaBar"),
-        .testTarget(name: "QuotaBarTests", dependencies: ["QuotaBarCore"], path: "Tests/QuotaBarTests"),
+        .testTarget(name: "QuotaBarTests", dependencies: ["QuotaBar", "QuotaBarCore"], path: "Tests/QuotaBarTests"),
     ]
 )
