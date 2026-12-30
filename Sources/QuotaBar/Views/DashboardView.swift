@@ -599,6 +599,7 @@ private struct CardSpendFooterRow: View {
                             .foregroundStyle(Theme.ink.opacity(0.78))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7) // large amounts shrink instead of losing the last one
+                            .layoutPriority(1) // takes the free space before it shrinks
                             .rolling(spend.monthCostUSD)
                         Spacer(minLength: 0)
                         HStack(spacing: 2) {

@@ -180,6 +180,7 @@ struct UsageInsightsSections: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
@@ -339,7 +340,7 @@ struct UsageInsightsSections: View {
             Text(title)
                 .font(.control)
                 .foregroundStyle(selected ? Theme.ink : Theme.ink.opacity(0.6))
-                .padding(.horizontal, 10).padding(.vertical, 5)
+                .padding(.horizontal, 8).padding(.vertical, 5)
                 .background(selected ? Theme.ink.opacity(0.18) : Theme.ink.opacity(0.05), in: Capsule())
         }
         .buttonStyle(.plain)

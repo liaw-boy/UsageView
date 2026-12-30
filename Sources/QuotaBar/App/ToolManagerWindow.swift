@@ -20,7 +20,7 @@ struct ToolManagerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PageHeader(title: "工具管理", subtitle: "OpenCode、Claude Code、Codex 的 Skill / MCP / Plugin / Agent") {
+            PageHeader(title: "工具管理", subtitle: "三個工具的 Skill、MCP、Plugin 與 Agent") {
                 headerActions
             }
             toolPicker

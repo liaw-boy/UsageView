@@ -422,7 +422,7 @@ public struct ConversationManagerView: View {
                 Text(session.prompt)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.ink.opacity(0.85))
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
             }
 

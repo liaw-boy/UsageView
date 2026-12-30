@@ -92,7 +92,8 @@ struct SettingsView: View {
         let quota = snapshot.sessionPercent.map {
             "5H \(showRemaining ? "剩" : "已用") \(Theme.formattedPercent($0, showRemaining: showRemaining))"
         }
-        let parts = [snapshot.planName, quota].compactMap { $0 }.filter { !$0.isEmpty }
+        let spent = snapshot.localSpend.map { "今日 \(MenuBarStripView.spendText($0.todayCostUSD))" }
+        let parts = [snapshot.planName, quota ?? spent].compactMap { $0 }.filter { !$0.isEmpty }
         return (parts.isEmpty ? "本機花費統計" : parts.joined(separator: " · "), false)
     }
 
