@@ -513,7 +513,7 @@ public final class SnapshotStore: ObservableObject {
             ],
             fetchedAt: now,
             planName: "Pro",
-            localSpend: LocalSpendSummary(todayCostUSD: 24.60, todayTokens: 4_850_000, weekCostUSD: 118.60, weekTokens: 23_100_000, monthCostUSD: 412.90, monthTokens: 82_300_000)
+            localSpend: LocalSpendSummary(todayCostUSD: 24.60, todayTokens: 4_850_000, weekCostUSD: 96.40, weekTokens: 18_900_000, monthCostUSD: 412.90, monthTokens: 82_300_000)
         )
     }
 }
