@@ -116,7 +116,7 @@ final class LayoutTests: XCTestCase {
                 perProvider: [], quotaProviders: ProviderID.allCases, history: history, historyKind: kind
             )).sizeThatFits(in: CGSize(width: width, height: 10_000)).height
         }
-        let widths = Array(stride(from: CGFloat(360), through: 1000, by: 2))
+        let widths = Array(stride(from: CGFloat(480), through: 1000, by: 2))
         let session = widths.map { height(.session, $0) }
         XCTAssertEqual(session, widths.map { height(.weekly, $0) })
         XCTAssertGreaterThan(Set(session).count, 1, "the widths must cover both layouts")

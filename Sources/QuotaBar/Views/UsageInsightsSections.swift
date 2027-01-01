@@ -316,7 +316,7 @@ struct UsageInsightsSections: View {
                             Text("\(Int(p.peak.rounded()))%").font(.control)
                                 .foregroundStyle(Theme.ringColor(for: provider, usedPercent: p.peak))
                             Text(p.resetsAt, format: .dateTime.month(.defaultDigits).day().hour().minute())
-                                .font(.note).foregroundStyle(Theme.ink.opacity(0.6))
+                                .font(.note).monospacedDigit().foregroundStyle(Theme.ink.opacity(0.6))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
