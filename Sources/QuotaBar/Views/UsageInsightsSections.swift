@@ -17,7 +17,7 @@ struct UsageInsightsSections: View {
     let history: QuotaHistoryStore
 
     @State private var historyProvider: ProviderID?
-    @State private var historyKind: WindowKind = .session
+    @State var historyKind: WindowKind = .session
     @State private var showAllProjects = false
 
     private static let costColor = Theme.cost

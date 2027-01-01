@@ -106,6 +106,22 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    /// The two notes differ in width; the buttons must not jump to another row when the window is switched.
+    func testQuotaHistoryButtonsStayOnTheirRowWhenTheWindowIsSwitched() {
+        let history = QuotaHistoryStore(url: FileManager.default.temporaryDirectory
+            .appendingPathComponent("history-\(UUID().uuidString).json"))
+        func height(_ kind: WindowKind, _ width: CGFloat) -> CGFloat {
+            NSHostingController(rootView: UsageInsightsSections(
+                daily: [], hourly: [], hourlyRequests: [], monthTokens: 0, sidechainTokens: 0, cacheSavedUSD: 0, projects: [],
+                perProvider: [], quotaProviders: ProviderID.allCases, history: history, historyKind: kind
+            )).sizeThatFits(in: CGSize(width: width, height: 10_000)).height
+        }
+        let widths = Array(stride(from: CGFloat(360), through: 1000, by: 2))
+        let session = widths.map { height(.session, $0) }
+        XCTAssertEqual(session, widths.map { height(.weekly, $0) })
+        XCTAssertGreaterThan(Set(session).count, 1, "the widths must cover both layouts")
+    }
+
     func testProviderStatusShowsTheProblemFirst() {
         var state = ProviderState()
         func text(tracked: Bool = true) -> String { SettingsView.providerStatus(state, tracked: tracked, showRemaining: true).text }
