@@ -59,7 +59,7 @@ final class AntigravityRuntimeTests: XCTestCase {
             }
         }
         for (status, expected) in [(503, ProviderError.http(503)), (429, .rateLimited(retryAfter: nil)),
-                                   (400, .unauthorized("Antigravity 登入已過期，請重新登入"))] {
+                                   (400, .unauthorized(Bilingual(L("Antigravity 登入已過期，請重新登入", "Antigravity sign-in expired. Please sign in again."))))] {
             let runtime = AntigravityRuntime(http: HTTPClient(transport: Busy(status: status)), credentials: FakeLogin())
             do {
                 _ = try await runtime.refreshAccessToken("refresh-demo", clients: [("id-demo", "secret-demo")])

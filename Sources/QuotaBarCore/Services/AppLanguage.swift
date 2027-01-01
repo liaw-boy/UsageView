@@ -29,16 +29,53 @@ public enum AppLanguage: String, CaseIterable, Sendable {
     private static let state = OSAllocatedUnfairLock(
         initialState: (AppLanguage(rawValue: UserDefaults.standard.string(forKey: settingKey) ?? "") ?? .system).isEnglish())
 
+    /// Lets `Bilingual` read a text in both languages without changing the interface.
+    @TaskLocal fileprivate static var reading: Bool?
+
     public static var isEnglish: Bool {
-        get { state.withLock { $0 } }
+        get { reading ?? state.withLock { $0 } }
         set { state.withLock { $0 = newValue } }
     }
 
-    /// For dates and charts, which follow the interface and not the region of the Mac.
-    public static var locale: Locale { Locale(identifier: isEnglish ? "en_US" : "zh_TW") }
+    /// For dates and charts: the words follow the interface, the 12- or 24-hour clock stays as the Mac has it.
+    public static var locale: Locale { locale(clock: Locale.current.hourCycle) }
+
+    static func locale(clock: Locale.HourCycle) -> Locale {
+        var parts = Locale.Components(identifier: isEnglish ? "en_US" : "zh_TW")
+        parts.hourCycle = clock
+        return Locale(components: parts)
+    }
 }
 
 /// The string in the language of the interface.
 public func L(_ chinese: @autoclosure () -> String, _ english: @autoclosure () -> String) -> String {
     AppLanguage.isEnglish ? english() : chinese()
+}
+
+/// A text that is kept after it was made (an error, a status, a cached amount), so a change of language reaches it too:
+/// `Bilingual(L("中文", "English"))`.
+public struct Bilingual: Codable, Equatable, Sendable, ExpressibleByStringLiteral {
+    private let chinese: String
+    private let english: String
+
+    private init(chinese: String, english: String) {
+        self.chinese = chinese
+        self.english = english
+    }
+
+    public init(_ text: @autoclosure () -> String) {
+        self.init(chinese: AppLanguage.$reading.withValue(false) { text() },
+                  english: AppLanguage.$reading.withValue(true) { text() })
+    }
+
+    public init(stringLiteral text: String) { self.init(text) }
+
+    /// Older caches hold a plain text.
+    public init(from decoder: Decoder) throws {
+        if let text = try? decoder.singleValueContainer().decode(String.self) { self.init(text); return }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(chinese: try c.decode(String.self, forKey: .chinese), english: try c.decode(String.self, forKey: .english))
+    }
+
+    public var text: String { AppLanguage.isEnglish ? english : chinese }
 }

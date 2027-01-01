@@ -95,10 +95,10 @@ public struct HTTPClient: Sendable {
 }
 
 public enum ProviderError: LocalizedError, Equatable {
-    case notLoggedIn(String)
-    case unauthorized(String)
+    case notLoggedIn(Bilingual)
+    case unauthorized(Bilingual)
     /// The login works but the account has no usage data to show (no subscription, token without `user:profile`).
-    case notAvailable(String)
+    case notAvailable(Bilingual)
     case rateLimited(retryAfter: TimeInterval?)
     case http(Int)
     case parse
@@ -106,7 +106,7 @@ public enum ProviderError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notLoggedIn(let m), .unauthorized(let m), .notAvailable(let m): m
+        case .notLoggedIn(let m), .unauthorized(let m), .notAvailable(let m): m.text
         case .rateLimited: L("請求太頻繁，稍後自動重試", "Too many requests, retrying later")
         case .http(let code): L("伺服器回應 HTTP \(code)", "The server answered HTTP \(code)")
         case .parse: L("無法解析回應", "Could not read the response")
@@ -124,7 +124,7 @@ public enum ProviderError: LocalizedError, Equatable {
     }
 
     /// Standard status handling shared by all providers.
-    static func check(_ r: HTTPResult, unauthorizedHint: String) throws {
+    static func check(_ r: HTTPResult, unauthorizedHint: Bilingual) throws {
         switch r.status {
         case 200..<300: return
         case 401, 403: throw ProviderError.unauthorized(unauthorizedHint)

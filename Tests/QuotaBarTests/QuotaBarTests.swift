@@ -355,12 +355,12 @@ final class QuotaBarTests: XCTestCase {
         XCTAssertEqual(ClaudeMapper.formatPlan(subscriptionType: "pro", rateLimitTier: nil), "Pro")
 
         let claudeExtra: [String: Any] = ["extra_usage": ["is_enabled": true, "used_credits": 1250, "monthly_limit": 5000]]
-        XCTAssertEqual(ClaudeMapper.formatExtraUsage(claudeExtra), "額外用量 $12.50 / $50")
+        XCTAssertEqual(ClaudeMapper.formatExtraUsage(claudeExtra)?.text, "額外用量 $12.50 / $50")
 
         XCTAssertEqual(CodexMapper.formatPlan("plus"), "Plus")
         XCTAssertEqual(CodexMapper.formatPlan("pro"), "Pro 200")
         XCTAssertEqual(CodexMapper.formatPlan("promax"), "Pro 500")
-        XCTAssertEqual(CodexMapper.formatCredits(["credits": ["balance": 320.0]]), "點數餘額 $12.80 · 320 點")
+        XCTAssertEqual(CodexMapper.formatCredits(["credits": ["balance": 320.0]])?.text, "點數餘額 $12.80 · 320 點")
 
         XCTAssertEqual(AntigravityMapper.parsePlan(from: ["paidTier": ["id": "g1-ultra-tier"]]), "Ultra")
         XCTAssertEqual(AntigravityMapper.parsePlan(from: ["paidTier": ["id": "g1-pro-tier"]]), "Pro")

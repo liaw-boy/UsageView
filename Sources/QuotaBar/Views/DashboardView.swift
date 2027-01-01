@@ -516,7 +516,7 @@ struct ProviderCardView: View {
                 }
 
                 if let snap = state.snapshot, snap.localSpend?.hasAnyUsage == true || snap.extraUsageText != nil {
-                    CardSpendFooterRow(spend: snap.localSpend, extraUsageText: snap.extraUsageText, onOpenStats: onOpenStats)
+                    CardSpendFooterRow(spend: snap.localSpend, extraUsageText: snap.extraUsageText?.text, onOpenStats: onOpenStats)
                 }
             }
         }

@@ -302,7 +302,7 @@ struct ToolManagerView: View {
             }
             if actions.canToggle(item) {
                 iconButton(item.status == .enabled ? "pause.circle" : "play.circle",
-                           help: item.status == .enabled ? L("停用", "Off") : L("啟用", "On")) {
+                           help: item.status == .enabled ? L("停用", "Turn off") : L("啟用", "Turn on")) {
                     Task { await perform(L("套用中…", "Applying…")) { try await actions.setEnabled(item, enabled: item.status != .enabled) } }
                 }
             }

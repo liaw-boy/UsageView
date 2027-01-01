@@ -14,10 +14,10 @@ public final class UpdateService: ObservableObject {
     public enum Status: Equatable {
         case idle
         case checking
-        case upToDate(String)
+        case upToDate(Bilingual)
         case available(version: String, notes: String, assetURL: String?)
-        case updating(String)
-        case failed(String)
+        case updating(Bilingual)
+        case failed(Bilingual)
     }
 
     @Published public private(set) var status: Status = .idle
@@ -91,13 +91,13 @@ public final class UpdateService: ObservableObject {
                     status = .available(version: latest, notes: release.name, assetURL: release.assetName)
                 } else {
                     defaults.removeObject(forKey: Self.pendingKey)
-                    status = .upToDate(L("目前已是最新版本（v\(current)）", "You have the latest version (v\(current))"))
+                    status = .upToDate(Bilingual(L("目前已是最新版本（v\(current)）", "You have the latest version (v\(current))")))
                 }
             } else {
-                status = .upToDate(L("目前已是最新版本（v\(Self.cleanVersion(Self.currentVersion))）", "You have the latest version (v\(Self.cleanVersion(Self.currentVersion)))"))
+                status = .upToDate(Bilingual(L("目前已是最新版本（v\(Self.cleanVersion(Self.currentVersion))）", "You have the latest version (v\(Self.cleanVersion(Self.currentVersion)))")))
             }
         } catch {
-            status = .failed(L("檢查失敗：\(error.localizedDescription)", "Check failed: \(error.localizedDescription)"))
+            status = .failed(Bilingual(L("檢查失敗：\(error.localizedDescription)", "Check failed: \(error.localizedDescription)")))
         }
     }
 
@@ -105,10 +105,10 @@ public final class UpdateService: ObservableObject {
         guard case .available(let version, _, _) = status, let tag = pendingTag, Self.isValidTag(tag) else { return }
         let currentBundle = Bundle.main.bundleURL
         guard currentBundle.pathExtension == "app" else {
-            status = .failed(L("請從 UsageView.app 執行以套用自動替換更新", "Run UsageView.app itself to install updates"))
+            status = .failed(Bilingual(L("請從 UsageView.app 執行以套用自動替換更新", "Run UsageView.app itself to install updates")))
             return
         }
-        status = .updating(L("正在從 GitHub 下載 v\(version)…", "Downloading v\(version) from GitHub…"))
+        status = .updating(Bilingual(L("正在從 GitHub 下載 v\(version)…", "Downloading v\(version) from GitHub…")))
         let fm = FileManager.default
         let tempDir = fm.temporaryDirectory.appendingPathComponent("QuotaBarUpdate-\(UUID().uuidString)")
         try? fm.createDirectory(at: tempDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -125,17 +125,17 @@ public final class UpdateService: ObservableObject {
 
         switch outcome {
         case .ready(let newApp):
-            status = .updating(L("正在替換並重新啟動…", "Installing and restarting…"))
+            status = .updating(Bilingual(L("正在替換並重新啟動…", "Installing and restarting…")))
             replaceAndRelaunch(with: newApp)
         case .signatureInvalid, .contentMismatch:
             // Possible tampering: do not send the user to a download page.
-            status = .failed(Self.failureMessage(for: outcome))
+            status = .failed(Bilingual(Self.failureMessage(for: outcome)))
         case .keyNotConfigured, .downloadFailed, .signatureMissing:
             // Open the GitHub releases page so the user can inspect or download directly.
             if let url = URL(string: "https://github.com/\(Self.repo)/releases") {
                 NSWorkspace.shared.open(url)
             }
-            status = .failed(Self.failureMessage(for: outcome))
+            status = .failed(Bilingual(Self.failureMessage(for: outcome)))
         }
     }
 
@@ -168,7 +168,7 @@ public final class UpdateService: ObservableObject {
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let r = try await http.send(req)
         if r.status == 404 { return nil } // No release published yet
-        try ProviderError.check(r, unauthorizedHint: L("GitHub 暫時拒絕查詢，請稍後再試", "GitHub refused the request. Try again later."))
+        try ProviderError.check(r, unauthorizedHint: Bilingual(L("GitHub 暫時拒絕查詢，請稍後再試", "GitHub refused the request. Try again later.")))
         guard let tag = r.json["tag_name"] as? String else { throw ProviderError.parse }
         let name = (r.json["name"] as? String) ?? tag
         let assets = r.json["assets"] as? [[String: Any]] ?? []
@@ -279,14 +279,14 @@ public final class UpdateService: ObservableObject {
         let currentBundle = Bundle.main.bundleURL
         guard currentBundle.pathExtension == "app" else {
             try? FileManager.default.removeItem(at: newBundle)
-            status = .failed(L("請從 UsageView.app 執行以套用自動替換更新", "Run UsageView.app itself to install updates"))
+            status = .failed(Bilingual(L("請從 UsageView.app 執行以套用自動替換更新", "Run UsageView.app itself to install updates")))
             return
         }
         do {
             try UpdateInstaller.replace(current: currentBundle, with: newBundle)
         } catch {
             try? FileManager.default.removeItem(at: newBundle)
-            status = .failed(error.localizedDescription)
+            status = .failed(Bilingual(error.localizedDescription))
             return
         }
         // The new bundle is already in place; the helper only waits for this process to exit and reopens it.
@@ -298,7 +298,7 @@ public final class UpdateService: ObservableObject {
         do {
             try p.run()
         } catch {
-            status = .failed(L("已更新到新版，請手動重新開啟 UsageView", "Updated. Please open UsageView again yourself."))
+            status = .failed(Bilingual(L("已更新到新版，請手動重新開啟 UsageView", "Updated. Please open UsageView again yourself.")))
             return
         }
         NSApp.terminate(nil)

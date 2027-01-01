@@ -78,6 +78,30 @@ final class LayoutTests: XCTestCase {
         XCTAssertGreaterThan(CGFloat(end) / 2, CGFloat(a.pixelsWide) / 2 - 12 - 80)
     }
 
+    /// The language setting is near the end of the page: choosing one must not jump back to the top.
+    func testChangingTheLanguageKeepsTheSettingsPageWhereItIs() throws {
+        let settings = SettingsStore(defaults: MemoryDefaults())
+        defer { AppLanguage.isEnglish = false }
+        settings.language = .chinese
+        let store = SnapshotStore(settings: settings, cacheURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("layout-\(UUID().uuidString).json"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: MainWindowView(
+            model: MainWindowModel(), store: store, settings: settings, updater: UpdateService(defaults: MemoryDefaults())))
+        func scroll(_ view: NSView) -> NSScrollView? {
+            view as? NSScrollView ?? view.subviews.lazy.compactMap { scroll($0) }.first
+        }
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        settle()
+        let clip = try XCTUnwrap(scroll(XCTUnwrap(window.contentView))).contentView
+        clip.scroll(to: NSPoint(x: 0, y: 500))
+        settle()
+        XCTAssertEqual(clip.bounds.minY, 500, accuracy: 1)
+        settings.language = .english
+        settle()
+        XCTAssertEqual(try XCTUnwrap(scroll(XCTUnwrap(window.contentView))).contentView.bounds.minY, 500, accuracy: 40)
+    }
+
     func testSettingsCardsFitTheSmallestWindowInEveryDisplayMode() {
         let column: CGFloat = 760 - 188 - 2 * 28 // smallest window, minus sidebar and gutters
         let settings = SettingsStore(defaults: MemoryDefaults())
@@ -134,7 +158,7 @@ final class LayoutTests: XCTestCase {
             MetricLine(id: "5h", label: "5H", kind: .session, usedPercent: 28, resetsAt: nil)
         ], fetchedAt: Date(timeIntervalSince1970: 0), planName: "Max")
         XCTAssertEqual(text(), "Max · 5H 剩 72%")
-        state.error = "登入已過期"
+        state.failure = "登入已過期"
         XCTAssertEqual(text(), "登入已過期")
         XCTAssertTrue(SettingsView.providerStatus(state, tracked: true, showRemaining: true).isProblem)
         XCTAssertEqual(text(tracked: false), "未追蹤")

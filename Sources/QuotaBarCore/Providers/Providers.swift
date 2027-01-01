@@ -3,10 +3,10 @@ import Foundation
 public struct ProviderFetchResult: Sendable {
     public let lines: [MetricLine]
     public let planName: String?
-    public let extraUsageText: String?
+    public let extraUsageText: Bilingual?
     public let windowSpend: WindowSpend?
 
-    public init(lines: [MetricLine], planName: String? = nil, extraUsageText: String? = nil, windowSpend: WindowSpend? = nil) {
+    public init(lines: [MetricLine], planName: String? = nil, extraUsageText: Bilingual? = nil, windowSpend: WindowSpend? = nil) {
         self.lines = lines
         self.planName = planName
         self.extraUsageText = extraUsageText
@@ -105,7 +105,7 @@ enum ClaudeMapper {
         guard !lines.isEmpty else {
             // Free accounts get 200 with the windows present but null: nothing to show, not a broken response.
             if body.keys.contains("five_hour") || body.keys.contains("seven_day") {
-                throw ProviderError.notAvailable(noSubscriptionMessage)
+                throw ProviderError.notAvailable(Bilingual(noSubscriptionMessage))
             }
             throw ProviderError.parse
         }
@@ -152,7 +152,7 @@ enum ClaudeMapper {
         return base
     }
 
-    static func formatExtraUsage(_ body: [String: Any]) -> String? {
+    static func formatExtraUsage(_ body: [String: Any]) -> Bilingual? {
         guard let extra = body["extra_usage"] as? [String: Any],
               extra["is_enabled"] as? Bool == true,
               let usedCents = Parse.number(extra["used_credits"])
@@ -160,9 +160,9 @@ enum ClaudeMapper {
         let usedUSD = usedCents / 100.0
         if let limitCents = Parse.number(extra["monthly_limit"]), limitCents > 0 {
             let limitUSD = limitCents / 100.0
-            return String(format: L("額外用量 $%.2f / $%.0f", "Extra usage $%.2f / $%.0f"), usedUSD, limitUSD)
+            return Bilingual(String(format: L("額外用量 $%.2f / $%.0f", "Extra usage $%.2f / $%.0f"), usedUSD, limitUSD))
         } else if usedUSD > 0 {
-            return String(format: L("額外用量 $%.2f", "Extra usage $%.2f"), usedUSD)
+            return Bilingual(String(format: L("額外用量 $%.2f", "Extra usage $%.2f"), usedUSD))
         }
         return nil
     }
@@ -180,15 +180,15 @@ struct ClaudeRuntime: ProviderRuntime {
 
     private func commandLineLogin() throws -> ClaudeLogin {
         guard let info = ClaudeAuthStore(credentials: credentials).credentialsInfo() else {
-            throw ProviderError.notLoggedIn(L("找不到 Claude Code 登入，請先執行 claude", "No Claude Code sign-in found. Run claude first."))
+            throw ProviderError.notLoggedIn(Bilingual(L("找不到 Claude Code 登入，請先執行 claude", "No Claude Code sign-in found. Run claude first.")))
         }
         // Skip the request entirely: the endpoint would only 403 (and each call counts toward its rate limit).
         guard ClaudeMapper.canReadUsage(scopes: info.scopes) else {
-            throw ProviderError.notAvailable(ClaudeMapper.missingScopeMessage)
+            throw ProviderError.notAvailable(Bilingual(ClaudeMapper.missingScopeMessage))
         }
         // Only Claude Code renews this token; until then a request can't succeed.
         if let expiresAt = info.expiresAt, expiresAt <= Date() {
-            throw ProviderError.unauthorized(ClaudeMapper.expiredTokenMessage)
+            throw ProviderError.unauthorized(Bilingual(ClaudeMapper.expiredTokenMessage))
         }
         return info
     }
@@ -216,9 +216,9 @@ struct ClaudeRuntime: ProviderRuntime {
         req.setValue("claude-cli/2.1.294 (external, cli)", forHTTPHeaderField: "User-Agent")
         let r = try await http.send(req)
         if r.status == 403, String(decoding: r.data, as: UTF8.self).contains(ClaudeMapper.usageScope) {
-            throw ProviderError.notAvailable(ClaudeMapper.missingScopeMessage)
+            throw ProviderError.notAvailable(Bilingual(ClaudeMapper.missingScopeMessage))
         }
-        try ProviderError.check(r, unauthorizedHint: ClaudeMapper.expiredTokenMessage)
+        try ProviderError.check(r, unauthorizedHint: Bilingual(ClaudeMapper.expiredTokenMessage))
         let lines = try ClaudeMapper.map(r.json)
         let extra = ClaudeMapper.formatExtraUsage(r.json)
         return ProviderFetchResult(lines: lines, planName: info.planName, extraUsageText: extra)
@@ -299,14 +299,14 @@ enum CodexMapper {
         }
     }
 
-    static func formatCredits(_ body: [String: Any]) -> String? {
+    static func formatCredits(_ body: [String: Any]) -> Bilingual? {
         guard let creditsObj = body["credits"] as? [String: Any],
               let balance = Parse.number(creditsObj["balance"]), balance > 0
         else { return nil }
         let credits = max(0, Int(balance.rounded(.down)))
         guard credits > 0 else { return nil }
         let usd = Double(credits) * 0.04
-        return String(format: L("點數餘額 $%.2f · %d 點", "Credits $%.2f · %d left"), usd, credits)
+        return Bilingual(String(format: L("點數餘額 $%.2f · %d 點", "Credits $%.2f · %d left"), usd, credits))
     }
 }
 
@@ -321,7 +321,7 @@ struct CodexRuntime: ProviderRuntime {
 
     func fetchResult() async throws -> ProviderFetchResult {
         guard let t = CodexAuthStore(credentials: credentials).tokens() else {
-            throw ProviderError.notLoggedIn(L("找不到 Codex 登入，請先執行 codex login", "No Codex sign-in found. Run codex login first."))
+            throw ProviderError.notLoggedIn(Bilingual(L("找不到 Codex 登入，請先執行 codex login", "No Codex sign-in found. Run codex login first.")))
         }
         var req = URLRequest(url: URL(string: "https://chatgpt.com/backend-api/wham/usage")!)
         req.httpMethod = "GET"
@@ -329,7 +329,7 @@ struct CodexRuntime: ProviderRuntime {
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let account = t.account { req.setValue(account, forHTTPHeaderField: "ChatGPT-Account-Id") }
         let r = try await http.send(req)
-        try ProviderError.check(r, unauthorizedHint: L("Token 已過期，執行一次 codex 即可自動更新", "Token expired. Run codex once to renew it."))
+        try ProviderError.check(r, unauthorizedHint: Bilingual(L("Token 已過期，執行一次 codex 即可自動更新", "Token expired. Run codex once to renew it.")))
         let lines = try CodexMapper.map(r.json)
         let plan = CodexMapper.formatPlan(r.json["plan_type"])
         let credits = CodexMapper.formatCredits(r.json)
@@ -638,7 +638,7 @@ struct AntigravityRuntime: ProviderRuntime {
 
     func fetchResult() async throws -> ProviderFetchResult {
         guard let stored = AntigravityAuthStore(credentials: credentials).load() else {
-            throw ProviderError.notLoggedIn(L("找不到 Antigravity 登入，請開啟 Antigravity 或執行 agy", "No Antigravity sign-in found. Open Antigravity or run agy."))
+            throw ProviderError.notLoggedIn(Bilingual(L("找不到 Antigravity 登入，請開啟 Antigravity 或執行 agy", "No Antigravity sign-in found. Open Antigravity or run agy.")))
         }
 
         var token: String?
@@ -652,7 +652,7 @@ struct AntigravityRuntime: ProviderRuntime {
             token = stored.access
         }
         guard var activeToken = token else {
-            throw ProviderError.notLoggedIn(L("找不到 Antigravity token", "No Antigravity token found"))
+            throw ProviderError.notLoggedIn(Bilingual(L("找不到 Antigravity token", "No Antigravity token found")))
         }
 
         var bodies: [[String: Any]] = []
@@ -666,7 +666,7 @@ struct AntigravityRuntime: ProviderRuntime {
                 r = try await summary(host: host, token: activeToken)
             }
             do {
-                try ProviderError.check(r, unauthorizedHint: L("Token 已過期，請開啟 Antigravity 或執行 agy 自動更新", "Token expired. Open Antigravity or run agy to renew it."))
+                try ProviderError.check(r, unauthorizedHint: Bilingual(L("Token 已過期，請開啟 Antigravity 或執行 agy 自動更新", "Token expired. Open Antigravity or run agy to renew it.")))
                 bodies.append(r.json)
             } catch let e as ProviderError {
                 // The hosts count usage separately: with one temporarily missing, the other can read as unused.
@@ -737,7 +737,7 @@ struct AntigravityRuntime: ProviderRuntime {
                                     clients: [(id: String, secret: String)] = AntigravityAuthStore.localOAuthClients) async throws -> String {
         let ordered = Self.refreshCandidates(cached: InMemoryTokenCache.shared.getWorkingClient(), clients: clients)
         guard !ordered.isEmpty else {
-            throw ProviderError.unauthorized(L("Token 已過期，請開啟 Antigravity 或執行 agy", "Token expired. Open Antigravity or run agy."))
+            throw ProviderError.unauthorized(Bilingual(L("Token 已過期，請開啟 Antigravity 或執行 agy", "Token expired. Open Antigravity or run agy.")))
         }
         for client in ordered {
             var req = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
@@ -764,6 +764,6 @@ struct AntigravityRuntime: ProviderRuntime {
             do { try ProviderError.check(r, unauthorizedHint: "") } catch let e as ProviderError where e.isTemporary { throw e } catch {}
             break
         }
-        throw ProviderError.unauthorized(L("Antigravity 登入已過期，請重新登入", "Antigravity sign-in expired. Please sign in again."))
+        throw ProviderError.unauthorized(Bilingual(L("Antigravity 登入已過期，請重新登入", "Antigravity sign-in expired. Please sign in again.")))
     }
 }

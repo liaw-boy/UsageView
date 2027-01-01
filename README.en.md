@@ -41,7 +41,7 @@ UsageView lives in the menu bar, or in a floating ball on the desktop. It reads 
 
 ## Install
 
-You need macOS 14 or later on a Mac with Apple silicon, signed in to at least one supported service. The interface is in Traditional Chinese.
+You need macOS 14 or later on a Mac with Apple silicon, signed in to at least one supported service. The interface is in English or Traditional Chinese. It follows your Mac, and you can change it in Settings › General › Language.
 
 1. Download [`UsageView.dmg`](https://github.com/liaw-boy/UsageView/releases/latest/download/UsageView.dmg), open it and drag `UsageView.app` into Applications.
 2. macOS blocks the first launch because the app is not notarized by Apple:

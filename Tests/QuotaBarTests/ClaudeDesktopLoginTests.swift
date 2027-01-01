@@ -137,7 +137,7 @@ final class ClaudeDesktopLoginTests: XCTestCase {
         do {
             _ = try await ClaudeRuntime(http: http, credentials: files, desktopLogin: { ("tok-cli", nil, nil, nil) }).fetchResult()
             XCTFail("the same rejected token must not be sent again")
-        } catch { XCTAssertEqual(error as? ProviderError, .unauthorized(ClaudeMapper.expiredTokenMessage)) }
+        } catch { XCTAssertEqual(error as? ProviderError, .unauthorized(Bilingual(ClaudeMapper.expiredTokenMessage))) }
         XCTAssertEqual(transport.tokens.count, 3)
     }
 
@@ -188,7 +188,7 @@ final class ClaudeDesktopLoginTests: XCTestCase {
         do {
             _ = try await runtime(-60, transport, desktop: nil).fetchResult()
             XCTFail("an expired login must not be used")
-        } catch { XCTAssertEqual(error as? ProviderError, .unauthorized(ClaudeMapper.expiredTokenMessage)) }
+        } catch { XCTAssertEqual(error as? ProviderError, .unauthorized(Bilingual(ClaudeMapper.expiredTokenMessage))) }
         XCTAssertEqual(transport.tokens, [])
     }
 

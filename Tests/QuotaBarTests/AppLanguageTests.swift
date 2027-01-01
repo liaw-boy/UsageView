@@ -29,6 +29,45 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(SettingsStore(defaults: defaults).language, .chinese)
     }
 
+    /// Errors, the update status and cached amounts were made before the switch and must follow it.
+    func testKeptTextsFollowTheLanguage() throws {
+        let before = AppLanguage.isEnglish
+        defer { AppLanguage.isEnglish = before }
+        AppLanguage.isEnglish = false
+        var state = ProviderState()
+        state.failure = Bilingual(ProviderError.unauthorized(Bilingual(ClaudeMapper.expiredTokenMessage)).localizedDescription)
+        let extra = CodexMapper.formatCredits(["credits": ["balance": 320.0]])
+        let cached = try JSONEncoder().encode(ProviderSnapshot(provider: .codex, lines: [], extraUsageText: extra))
+        let status = UpdateService.Status.failed(Bilingual(UpdateService.failureMessage(for: .signatureInvalid)))
+        XCTAssertEqual(state.error, "Token 已過期，執行一次 claude 即可自動更新")
+        AppLanguage.isEnglish = true
+        XCTAssertEqual(state.error, "Token expired. Run claude once to renew it.")
+        XCTAssertEqual(try JSONDecoder().decode(ProviderSnapshot.self, from: cached).extraUsageText?.text, "Credits $12.80 · 320 left")
+        guard case .failed(let message) = status else { return XCTFail() }
+        XCTAssertEqual(message.text, "The update's signature is not valid, so it was not installed")
+    }
+
+    func testTheClockStaysAsTheMacHasItInBothLanguages() {
+        let before = AppLanguage.isEnglish
+        defer { AppLanguage.isEnglish = before }
+        for english in [false, true] {
+            AppLanguage.isEnglish = english
+            XCTAssertEqual(AppLanguage.locale.hourCycle, Locale.current.hourCycle)
+            XCTAssertEqual(AppLanguage.locale(clock: .zeroToTwentyThree).hourCycle, .zeroToTwentyThree)
+            XCTAssertEqual(AppLanguage.locale(clock: .oneToTwelve).hourCycle, .oneToTwelve)
+        }
+    }
+
+    /// An update must not throw away the numbers the last version saved.
+    func testACacheFromBeforeTheEnglishInterfaceIsStillRead() throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            ProviderSnapshot(provider: .codex, lines: [], extraUsageText: "new"))) as? [String: Any])
+        XCTAssertNotNil(json["extraUsageText"] as? [String: String])
+        json["extraUsageText"] = "點數餘額 $12.80 · 320 點"
+        let old = try JSONDecoder().decode(ProviderSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(old.extraUsageText?.text, "點數餘額 $12.80 · 320 點")
+    }
+
     /// Every Chinese text in the app has its English next to it: L("中文", "English").
     /// A line that must stay Chinese says so with a comment: // untranslated
     func testEveryChineseTextHasAnEnglishOne() throws {

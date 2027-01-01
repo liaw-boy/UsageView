@@ -415,8 +415,8 @@ public struct ToolingActions: Sendable {
         return output
     }
 
-    private static let secretsNotStored = ToolingActionError.failed(
-        L("已新增，但標頭或環境變數沒有寫入 OpenCode 的設定檔，目前是無效的代號；請用同一個名稱再新增一次。", "Added, but the headers or variables did not reach OpenCode's settings file, which now holds a placeholder that does not work. Add it again under the same name."))
+    private static var secretsNotStored: ToolingActionError { .failed(
+        L("已新增，但標頭或環境變數沒有寫入 OpenCode 的設定檔，目前是無效的代號；請用同一個名稱再新增一次。", "Added, but the headers or variables did not reach OpenCode's settings file, which now holds a placeholder that does not work. Add it again under the same name.")) }
 
     /// False when no OpenCode config file holds the placeholders.
     private func storeSecrets(_ entries: [(placeholder: String, value: String)]) throws -> Bool {

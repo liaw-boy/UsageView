@@ -3,7 +3,8 @@ import Foundation
 
 public struct ProviderState: Sendable {
     public var snapshot: ProviderSnapshot?
-    public var error: String?
+    public var failure: Bilingual?
+    public var error: String? { failure?.text }
     public var isRefreshing = false
     /// The last try failed because the login expired or was rejected.
     public internal(set) var loginExpired = false
@@ -321,7 +322,7 @@ public final class SnapshotStore: ObservableObject {
                                       extraUsageText: old?.extraUsageText, localSpend: old?.localSpend,
                                       windowSpend: old?.windowSpend)
         s.snapshot?.apiFetchedAt = old?.lastAPIFetch ?? .distantPast // never read the API yet: due right away
-        s.error = nil
+        s.failure = nil
         s.loginExpired = false
         states[.claude] = s
         if let snap = s.snapshot { history.record(snap) }
@@ -402,11 +403,11 @@ public final class SnapshotStore: ObservableObject {
                 windowSpend: fetched.windowSpend
             )
             if let snap = s.snapshot { history.record(snap) }
-            s.error = nil
+            s.failure = nil
             s.backoffUntil = nil
             s.retryAfter = nil
         case .failure(let error):
-            s.error = error.localizedDescription // keep last good snapshot
+            s.failure = Bilingual(error.localizedDescription) // keep last good snapshot
             s.pausedAt = Date()
             if var existing = s.snapshot, let localSpend {
                 existing.localSpend = localSpend
@@ -419,7 +420,7 @@ public final class SnapshotStore: ObservableObject {
                 s.backoffUntil = until
                 s.backoffIsRateLimit = true
                 s.retryAfter = nil
-                s.error = Self.rateLimitMessage(until: until)
+                s.failure = Bilingual(Self.rateLimitMessage(until: until))
             } else if case ProviderError.notAvailable = error {
                 // Retrying won't change the answer until the account does; check again once per refresh interval.
                 s.backoffUntil = Date().addingTimeInterval(max(TimeInterval(settings.refreshMinutes * 60), Self.rateLimitPause))
@@ -492,7 +493,7 @@ public final class SnapshotStore: ObservableObject {
             ],
             fetchedAt: now,
             planName: "Plus",
-            extraUsageText: L("點數餘額 $12.80 · 320 點", "Credits $12.80 · 320 left"),
+            extraUsageText: Bilingual(L("點數餘額 $12.80 · 320 點", "Credits $12.80 · 320 left")),
             localSpend: LocalSpendSummary(todayCostUSD: 6.20, todayTokens: 1_120_000, weekCostUSD: 31.40, weekTokens: 5_900_000, monthCostUSD: 118.50, monthTokens: 21_400_000)
         )
         states[.opencode]?.snapshot = ProviderSnapshot(

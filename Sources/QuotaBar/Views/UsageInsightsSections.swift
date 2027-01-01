@@ -160,7 +160,7 @@ struct UsageInsightsSections: View {
                                 .fill(v == 0 ? Theme.ink.opacity(0.05)
                                       : Self.costColor.opacity(0.18 + 0.82 * Double(v) / Double(maxValue)))
                                 .frame(width: cell, height: cell)
-                                .help("\(row == 6 ? L("今天", "Today") : L("週", "") + label(row)) \(h):00 · \(tokens(v)) tokens · \(L("\(requests(i)) 次", "\(requests(i)) replies"))")
+                                .help("\(row == 6 ? L("今天", "Today") : L("週", "") + label(row)) \(h):00 · \(tokens(v)) tokens · \(L("\(requests(i)) 次", Self.replies(requests(i))))")
                         }
                     }
                 }
@@ -190,6 +190,8 @@ struct UsageInsightsSections: View {
         .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
     }
 
+    private static func replies(_ n: Int) -> String { n == 1 ? "1 reply" : "\(n) replies" }
+
     private func requests(_ i: Int) -> Int { i < hourlyRequests.count ? hourlyRequests[i] : 0 }
 
     private var todaySummary: some View {
@@ -214,12 +216,12 @@ struct UsageInsightsSections: View {
                 Text("tokens").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
             }
             Group {
-                Text(L("\(todayReq) 次回覆", "\(todayReq) replies") + (busiestToday.map { L(" · 最忙 \($0) 時", " · busiest at \($0):00") } ?? ""))
+                Text(L("\(todayReq) 次回覆", Self.replies(todayReq)) + (busiestToday.map { L(" · 最忙 \($0) 時", " · busiest at \($0):00") } ?? ""))
                 if dailyAvg > 0 {
                     Text(L("7 天日均 \(tokens(Int(dailyAvg)))，今天是 \(percent(Double(todayTok) / dailyAvg))", "7-day average \(tokens(Int(dailyAvg))), today is \(percent(Double(todayTok) / dailyAvg))"))
                 }
                 if let w = weekBusiest {
-                    Text(L("本週最忙：\(dayName(w / 24)) \(w % 24) 時（\(hourlyRequests[w]) 次）", "Busiest: \(dayName(w / 24)) \(w % 24):00 (\(hourlyRequests[w]) replies)"))
+                    Text(L("本週最忙：\(dayName(w / 24)) \(w % 24) 時（\(hourlyRequests[w]) 次）", "Busiest: \(dayName(w / 24)) \(w % 24):00 (\(Self.replies(hourlyRequests[w])))"))
                 }
             }
             .font(.note)

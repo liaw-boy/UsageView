@@ -252,7 +252,7 @@ struct OpenCodeRuntime: ProviderRuntime {
 
     func fetchResult() async throws -> ProviderFetchResult {
         guard OpenCodeDatabase.exists(at: databasePath) else {
-            throw ProviderError.notLoggedIn(L("找不到 OpenCode 資料庫，請先使用過一次 opencode", "No OpenCode database found. Use opencode once first."))
+            throw ProviderError.notLoggedIn(Bilingual(L("找不到 OpenCode 資料庫，請先使用過一次 opencode", "No OpenCode database found. Use opencode once first.")))
         }
         let now = Date()
         guard let records = OpenCodeDatabase.records(at: databasePath, since: now.addingTimeInterval(-OpenCodeMapper.weeklyWindow)) else {

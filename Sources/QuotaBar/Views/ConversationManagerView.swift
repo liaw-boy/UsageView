@@ -687,7 +687,7 @@ public struct ConversationManagerView: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
-                        Text(previewMessages.map { L("最近 \($0.count) 則訊息", "Last \($0.count) messages") } ?? L("讀取中…", "Loading…"))
+                        Text(previewMessages.map { L("最近 \($0.count) 則訊息", $0.count == 1 ? "Last message" : "Last \($0.count) messages") } ?? L("讀取中…", "Loading…"))
                             .font(.note)
                             .foregroundStyle(Theme.ink.opacity(0.65))
                         Text("•")

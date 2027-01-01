@@ -46,7 +46,7 @@ final class ClaudeAvailabilityTests: XCTestCase {
     func testTokenWithoutUsageScopeIsNotSentToTheAPI() async {
         let (error, calls) = await run(oauth: ["accessToken": "tok-demo", "scopes": ["user:inference"]])
         XCTAssertEqual(calls, 0)
-        XCTAssertEqual(error as? ProviderError, .notAvailable(ClaudeMapper.missingScopeMessage))
+        XCTAssertEqual(error as? ProviderError, .notAvailable(Bilingual(ClaudeMapper.missingScopeMessage)))
     }
 
     func testMissingScopesListStillQueries() async {
@@ -69,7 +69,7 @@ final class ClaudeAvailabilityTests: XCTestCase {
         let past = (Date().timeIntervalSince1970 - 60) * 1000
         let (error, calls) = await run(oauth: ["accessToken": "tok-demo", "expiresAt": past], status: 429)
         XCTAssertEqual(calls, 0)
-        XCTAssertEqual(error as? ProviderError, .unauthorized(ClaudeMapper.expiredTokenMessage))
+        XCTAssertEqual(error as? ProviderError, .unauthorized(Bilingual(ClaudeMapper.expiredTokenMessage)))
     }
 
     func testValidOrUnreadableExpiryStillQueries() async {
@@ -122,13 +122,13 @@ final class ClaudeAvailabilityTests: XCTestCase {
     func testFreeAccountWithNullWindowsIsNotAvailable() async {
         let (error, _) = await run(oauth: ["accessToken": "tok-demo", "scopes": ["user:inference", "user:profile"]],
                                    body: #"{"five_hour":null,"seven_day":null}"#)
-        XCTAssertEqual(error as? ProviderError, .notAvailable(ClaudeMapper.noSubscriptionMessage))
+        XCTAssertEqual(error as? ProviderError, .notAvailable(Bilingual(ClaudeMapper.noSubscriptionMessage)))
     }
 
     func testScopeDenied403IsNotAvailable() async {
         let body = #"{"type":"error","error":{"type":"permission_error","message":"OAuth token does not meet scope requirement user:profile"}}"#
         let (error, _) = await run(oauth: ["accessToken": "tok-demo"], status: 403, body: body)
-        XCTAssertEqual(error as? ProviderError, .notAvailable(ClaudeMapper.missingScopeMessage))
+        XCTAssertEqual(error as? ProviderError, .notAvailable(Bilingual(ClaudeMapper.missingScopeMessage)))
     }
 
     func testOther403StillMeansExpiredLogin() async {

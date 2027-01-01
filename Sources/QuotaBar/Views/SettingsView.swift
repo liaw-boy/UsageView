@@ -367,10 +367,10 @@ struct SettingsView: View {
         switch updater.status {
         case .idle: L("來源：github.com/\(UpdateService.repo)", "Source: github.com/\(UpdateService.repo)")
         case .checking: L("正在向 GitHub 查詢最新 Release…", "Asking GitHub for the latest release…")
-        case .upToDate(let msg): msg
+        case .upToDate(let msg): msg.text
         case .available(let v, let notes, _): L("發現新版本 v\(v)（\(notes)）", "Version v\(v) is available (\(notes))")
-        case .updating(let msg): msg
-        case .failed(let msg): msg
+        case .updating(let msg): msg.text
+        case .failed(let msg): msg.text
         }
     }
 

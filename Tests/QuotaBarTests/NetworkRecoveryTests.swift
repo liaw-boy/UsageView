@@ -112,7 +112,7 @@ final class StaleErrorVisibilityTests: XCTestCase {
 
     private func state(error: String?, hasSnapshot: Bool) -> ProviderState {
         var s = ProviderState()
-        s.error = error
+        s.failure = error.map { Bilingual($0) }
         if hasSnapshot {
             s.snapshot = ProviderSnapshot(provider: .claude, lines: [])
         }

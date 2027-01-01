@@ -314,7 +314,7 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
     public let lines: [MetricLine]
     public let fetchedAt: Date
     public var planName: String?
-    public var extraUsageText: String?
+    public var extraUsageText: Bilingual?
     public var localSpend: LocalSpendSummary?
     public var windowSpend: WindowSpend?
     /// When the full API was last read, if `fetchedAt` came from a lighter local source (Claude's status line file).
@@ -326,7 +326,7 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
         lines: [MetricLine],
         fetchedAt: Date = Date(),
         planName: String? = nil,
-        extraUsageText: String? = nil,
+        extraUsageText: Bilingual? = nil,
         localSpend: LocalSpendSummary? = nil,
         windowSpend: WindowSpend? = nil
     ) {

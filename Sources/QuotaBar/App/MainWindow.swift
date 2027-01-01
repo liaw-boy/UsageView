@@ -101,11 +101,10 @@ struct MainWindowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 188)
+            sidebar.frame(width: 188).interfaceLanguage(settings.language)
             ZStack { detail.transition(.opacity) } // stacked, so pages cross-fade in place
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .interfaceLanguage(settings.language)
         .background(Theme.panelBackground.ignoresSafeArea())
     }
 
@@ -249,6 +248,7 @@ struct MainWindowView: View {
                     PageHeader(title: L("設定", "Settings"), subtitle: L("追蹤、顯示位置、更新頻率與版本", "Tracking, where to show it, refresh and version")) { EmptyView() }
                     SettingsView(store: store, settings: settings, updater: updater)
                 }
+                .interfaceLanguage(settings.language) // inside the scroll view, which then stays where it is
                 .pageFrame()
             }
         case .stats:
@@ -257,11 +257,13 @@ struct MainWindowView: View {
                     .id(model.statsProvider)
                     .pageFrame()
             }
+            .interfaceLanguage(settings.language)
         case .conversations:
             ConversationManagerView(settings: settings)
                 .pageFrame(scrolls: false)
+                .interfaceLanguage(settings.language)
         case .tools:
-            ToolManagerView()
+            ToolManagerView().interfaceLanguage(settings.language)
         }
     }
 }
