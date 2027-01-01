@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class LayoutTests: XCTestCase {
     /// Card widths: the panel, and the narrower share image.
-    private let cardWidths: [CGFloat] = [368, 344]
+    private let cardWidths: [CGFloat] = [PanelSize.width - 24, PanelSize.shareWidth - 24]
 
     private func state(today: Double, week: Double, month: Double) -> ProviderState {
         var state = ProviderState()

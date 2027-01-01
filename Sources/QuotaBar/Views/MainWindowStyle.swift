@@ -1,18 +1,31 @@
 import QuotaBarCore
 import SwiftUI
 
-/// Text sizes of the main window, which is read at arm's length: nothing smaller than 12 pt.
-/// The menu bar panel and the floating ball are deliberately compact and keep their own sizes.
+/// Text sizes of the main window, which is read at arm's length: nothing smaller than 13 pt.
+/// The menu bar panel and the floating ball are more compact and keep their own sizes.
 /// No weight above semibold: heavier ones fill in the strokes of Chinese characters.
 extension Font {
-    static let pageTitle = Font.system(size: 22, weight: .semibold, design: .rounded)
-    static let sectionTitle = Font.system(size: 15, weight: .semibold, design: .rounded)
-    static let rowTitle = Font.system(size: 13, weight: .medium)
+    static let pageTitle = Font.system(size: 24, weight: .semibold, design: .rounded)
+    static let sectionTitle = Font.system(size: 17, weight: .semibold, design: .rounded)
+    static let rowTitle = Font.system(size: 14, weight: .medium)
     /// Names and amounts inside lists and tables.
-    static let figure = Font.system(size: 13, weight: .semibold, design: .rounded)
+    static let figure = Font.system(size: 14, weight: .semibold, design: .rounded)
     /// Buttons, chips, badges and column titles.
-    static let control = Font.system(size: 12, weight: .semibold, design: .rounded)
-    static let note = Font.system(size: 12)
+    static let control = Font.system(size: 13, weight: .semibold, design: .rounded)
+    static let note = Font.system(size: 13)
+}
+
+struct AppIconImage: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(nsImage: NSApplication.shared.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .antialiased(true)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
 }
 
 struct SettingsCard<Content: View>: View {

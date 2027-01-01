@@ -2,6 +2,12 @@ import AppKit
 import QuotaBarCore
 import SwiftUI
 
+/// The menu bar panel, which the popover and the floating panel also size themselves to.
+enum PanelSize {
+    static let width: CGFloat = 428
+    static let shareWidth: CGFloat = 404
+}
+
 struct DashboardView: View {
     @ObservedObject var store: SnapshotStore
     @ObservedObject var settings: SettingsStore
@@ -17,7 +23,7 @@ struct DashboardView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .frame(width: 392)
+            .frame(width: PanelSize.width)
             .fixedSize(horizontal: true, vertical: true)
             .background(Theme.panelBackground)
             .environment(\.gaugeReveal, controller.gaugeReveal)
@@ -28,17 +34,15 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 6) {
-            Image(systemName: "waveform.path.ecg")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Theme.ink.opacity(0.85))
+            AppIconImage(size: 32)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text("UsageView")
-                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.ink)
                     Text("v\(UpdateService.currentVersion)")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.ink.opacity(0.6))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
@@ -51,9 +55,9 @@ struct DashboardView: View {
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "arrow.down.circle.fill")
-                                    .font(.system(size: 9.5, weight: .bold))
+                                    .font(.system(size: 11, weight: .bold))
                                 Text("有新版 v\(newVer)")
-                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                             }
@@ -67,7 +71,7 @@ struct DashboardView: View {
                     }
                 }
                 Text(updatedSubtitle)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
 
@@ -77,7 +81,7 @@ struct DashboardView: View {
                 settings.showRemaining.toggle()
             } label: {
                 Text(settings.showRemaining ? "剩餘 %" : "已用 %")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.90))
                     .padding(.horizontal, 8.5)
                     .padding(.vertical, 3.5)
@@ -96,7 +100,7 @@ struct DashboardView: View {
                 }
             } label: {
                 Image(systemName: justRefreshed ? "checkmark" : "arrow.clockwise")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(justRefreshed ? Theme.positive : Theme.ink.opacity(0.90))
                     .contentTransition(.opacity)
                     // Scoped animation: only the rotation repeats; layout moves (popover resize) must not.
@@ -133,16 +137,16 @@ struct DashboardView: View {
         if visible.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "eye.slash")
-                    .font(.system(size: 18))
+                    .font(.system(size: 20))
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 Text("目前未勾選任何面板顯示服務")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Theme.ink.opacity(0.85))
                 Button("前往設定調整") {
                     controller.openMainWindow(.settings)
                 }
                 .buttonStyle(PressableButtonStyle())
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
@@ -188,7 +192,7 @@ struct DashboardView: View {
                     Image(systemName: "slider.horizontal.3")
                     Text("設定")
                 }
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(Theme.ink.opacity(0.85))
@@ -207,9 +211,9 @@ struct DashboardView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "chart.bar.xaxis")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                         Text("統計表")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -227,9 +231,9 @@ struct DashboardView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "bubble.left.and.bubble.right")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                         Text("對話管理")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -247,9 +251,9 @@ struct DashboardView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "puzzlepiece.extension")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                         Text("工具")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -272,9 +276,9 @@ struct DashboardView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: sharedDashboardToast ? "checkmark.circle.fill" : "square.and.arrow.up")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                         Text(sharedDashboardToast ? "已複製" : "分享")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -294,7 +298,7 @@ struct DashboardView: View {
                 NSApp.terminate(nil)
             }
             .buttonStyle(PressableButtonStyle())
-            .font(.system(size: 11.5, weight: .medium))
+            .font(.system(size: 13, weight: .medium))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(Theme.ink.opacity(0.60))
@@ -339,22 +343,22 @@ struct ProviderCardView: View {
                         if let today = state.snapshot?.localSpend?.todayCostUSD {
                             VStack(spacing: 0) {
                                 Text(MenuBarStripView.spendText(today))
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .font(.system(size: 14.5, weight: .bold, design: .rounded))
                                     .foregroundStyle(Theme.ink)
                                     .monospacedDigit()
                                     .minimumScaleFactor(0.7)
                                 Text("今日")
-                                    .font(.system(size: 8, weight: .semibold, design: .rounded))
+                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                                     .foregroundStyle(Theme.ink.opacity(0.65))
                             }
                         } else {
                             ProviderLogoView(provider: provider, size: 22, tinted: true)
                         }
                     }
-                    .frame(width: 62, height: 62)
+                    .frame(width: 68, height: 68)
                 } else {
                     Button(action: onToggleMode) {
-                        DualRingGauge(provider: provider, lines: lines, showRemaining: showRemaining, size: 62, lineWidth: 4.8)
+                        DualRingGauge(provider: provider, lines: lines, showRemaining: showRemaining, size: 68, lineWidth: 5.2)
                             .contentShape(Circle())
                     }
                     .buttonStyle(PressableButtonStyle())
@@ -369,7 +373,7 @@ struct ProviderCardView: View {
                 HStack(spacing: 5.5) {
                     ProviderLogoView(provider: provider, size: 14.5, tinted: true)
                     Text(provider.displayName)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.ink)
 
                     if let plan = state.snapshot?.planName, !plan.isEmpty {
@@ -379,9 +383,9 @@ struct ProviderCardView: View {
                     if state.snapshot != nil, isOffline || state.error != nil {
                         HStack(spacing: 2.5) {
                             Image(systemName: "clock.arrow.circlepath")
-                                .font(.system(size: 9))
+                                .font(.system(size: 10.5))
                             Text("快取")
-                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         }
                         .foregroundStyle(Theme.ink.opacity(0.6))
                         .padding(.horizontal, 5)
@@ -404,10 +408,10 @@ struct ProviderCardView: View {
                         } label: {
                             HStack(spacing: 2.5) {
                                 Image(systemName: copiedToast ? "checkmark" : "square.and.arrow.up")
-                                    .font(.system(size: 9.5, weight: .bold))
+                                    .font(.system(size: 11, weight: .bold))
                                 if copiedToast {
                                     Text("已複製")
-                                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                        .font(.system(size: 10, weight: .bold, design: .rounded))
                                 }
                             }
                             .foregroundStyle(copiedToast ? Theme.positive : Theme.ink.opacity(isHovered ? 0.88 : 0.6))
@@ -428,7 +432,7 @@ struct ProviderCardView: View {
                         if let url = ServiceStatus.pageURL(for: provider) { NSWorkspace.shared.open(url) }
                     } label: {
                         Label("\(incident.service) 官方回報：\(incident.level.title)", systemImage: "exclamationmark.icloud.fill")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(incident.level == .maintenance ? Theme.ink.opacity(0.65) : Theme.alert)
                     }
                     .buttonStyle(PressableButtonStyle())
@@ -438,20 +442,20 @@ struct ProviderCardView: View {
                 if lines.isEmpty {
                     if isOffline {
                         Text("目前離線，恢復連線後會自動更新")
-                            .font(.system(size: 11))
+                            .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     } else if let error = state.error {
                         Text(error)
-                            .font(.system(size: 11))
+                            .font(.system(size: 12.5))
                             .foregroundStyle(Theme.alert)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if provider == .opencode, state.snapshot != nil {
                         Text("本機花費統計 · 未設定額度上限")
-                            .font(.system(size: 11))
+                            .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     } else {
                         Text(state.isRefreshing ? "讀取中…" : "尚無資料，請按右上角重新整理")
-                            .font(.system(size: 11))
+                            .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                 } else {
@@ -470,12 +474,12 @@ struct ProviderCardView: View {
 
                 if let message = state.staleErrorMessage(isOffline: isOffline) {
                     Text(message)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.alert)
                         .fixedSize(horizontal: false, vertical: true)
                     if state.isRateLimited {
                         Text("手動重新整理可能讓限流更久，請耐心等候")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     }
                 }
@@ -489,7 +493,7 @@ struct ProviderCardView: View {
                         }
                     } label: {
                         Label("更新登入", systemImage: "arrow.clockwise")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.ink.opacity(0.88))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
@@ -501,7 +505,7 @@ struct ProviderCardView: View {
                     .help("在「終端機」開啟 Claude Code，由它更新登入；完成後約一分半鐘內會自動恢復")
                     if terminalFailed {
                         Text("無法開啟「終端機」，請自行開啟並執行 claude")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(Theme.alert)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -567,7 +571,7 @@ private struct PlanBadgeView: View {
 
     var body: some View {
         Text(plan)
-            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .font(.system(size: 11.5, weight: .bold, design: .rounded))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(color)
@@ -591,7 +595,7 @@ private struct CardSpendFooterRow: View {
                 } label: {
                     HStack(spacing: 4.5) {
                         Image(systemName: "dollarsign.circle.fill")
-                            .font(.system(size: 10.5))
+                            .font(.system(size: 12))
                             .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
                         // The largest size that shows all three amounts; minimumScaleFactor can shrink far more than needed.
                         ViewThatFits(in: .horizontal) {
@@ -608,9 +612,9 @@ private struct CardSpendFooterRow: View {
                         Spacer(minLength: 0)
                         HStack(spacing: 2) {
                             Text("統計表")
-                                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(.system(size: 9.5, weight: .bold))
                         }
                         .fixedSize()
                         .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
@@ -622,10 +626,10 @@ private struct CardSpendFooterRow: View {
             if let extra = extraUsageText {
                 HStack(spacing: 4.5) {
                     Image(systemName: "creditcard.fill")
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.adaptive(0x2A5F9E, 0x8FC7FF))
                     Text(extra)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Theme.adaptive(0x2A5F9E, 0x8FC7FF))
                         .lineLimit(1)
@@ -748,21 +752,19 @@ private struct ShareCardSnapshotView: View {
                 isSnapshotExport: true
             )
             HStack {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(Theme.ink.opacity(0.6))
+                AppIconImage(size: 16)
                 Text("UsageView for macOS · github.com/liaw-boy/UsageView")
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 Spacer()
                 Text(showRemaining ? "剩餘 %" : "已用 %")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
             .padding(.horizontal, 4)
         }
         .padding(12)
-        .frame(width: 368)
+        .frame(width: PanelSize.shareWidth)
         .background(Theme.panelBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
@@ -780,15 +782,13 @@ struct ShareAllCardsSnapshotView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Theme.ink.opacity(0.85))
+                AppIconImage(size: 22)
                 Text("UsageView")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(.system(size: 15.5, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.ink)
                 Spacer()
                 Text(showRemaining ? "剩餘 %" : "已用 %")
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.65))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
@@ -808,14 +808,14 @@ struct ShareAllCardsSnapshotView: View {
 
             HStack {
                 Text("github.com/liaw-boy/UsageView")
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 Spacer()
             }
             .padding(.horizontal, 4)
         }
         .padding(12)
-        .frame(width: 368)
+        .frame(width: PanelSize.shareWidth)
         .background(Theme.panelBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.16), lineWidth: 1))
@@ -868,7 +868,7 @@ private struct MetricBarRow: View {
 
                 HStack(spacing: 4) {
                     Text(displayLabel)
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.ink.opacity(0.94))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
@@ -882,7 +882,7 @@ private struct MetricBarRow: View {
                         }
                         Text(trailingText)
                     }
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Theme.ink.opacity(0.88))
                         .lineLimit(1)
@@ -891,7 +891,7 @@ private struct MetricBarRow: View {
                 .padding(.horizontal, 7)
             }
         }
-        .frame(height: 22)
+        .frame(height: 24)
         .help(tooltipText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tooltipText)
@@ -987,10 +987,10 @@ private struct PaceChip: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 8.5, weight: .bold))
+            Image(systemName: icon).font(.system(size: 10, weight: .bold))
             Text(label)
         }
-            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .font(.system(size: 11.5, weight: .bold, design: .rounded))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(tint)

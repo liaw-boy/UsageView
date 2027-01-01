@@ -83,7 +83,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         if fitting.height > 10 && fitting.width > 10 {
             let maxH = (NSScreen.main?.visibleFrame.height ?? 800) - 50
             let targetH = min(fitting.height, maxH)
-            popover.contentSize = NSSize(width: max(392, fitting.width), height: targetH)
+            popover.contentSize = NSSize(width: max(PanelSize.width, fitting.width), height: targetH)
         }
     }
 

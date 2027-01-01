@@ -124,7 +124,7 @@ public struct ConversationManagerView: View {
             HStack(alignment: .firstTextBaseline) {
                 HStack(spacing: 5) {
                     Image(systemName: "internaldrive.fill")
-                        .font(.system(size: 13))
+                        .font(.system(size: 14))
                         .foregroundStyle(Theme.ink.opacity(0.75))
                     Text("對話歷史總佔用空間")
                         .font(.control)
@@ -420,7 +420,7 @@ public struct ConversationManagerView: View {
                         .foregroundStyle(Theme.ink.opacity(0.6))
                 }
                 Text(session.prompt)
-                    .font(.system(size: 13))
+                    .font(.system(size: 14))
                     .foregroundStyle(Theme.ink.opacity(0.85))
                     .lineLimit(2)
                     .truncationMode(.tail)
@@ -785,7 +785,7 @@ public struct ConversationManagerView: View {
                                 Group {
                                     if msg.role == "User" {
                                         Text(msg.text)
-                                            .font(.system(size: 13))
+                                            .font(.system(size: 14))
                                             .lineSpacing(3.5)
                                             .textSelection(.enabled)
                                     } else {

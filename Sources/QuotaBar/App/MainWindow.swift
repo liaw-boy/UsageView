@@ -111,11 +111,7 @@ struct MainWindowView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .interpolation(.high)
-                    .antialiased(true)
-                    .frame(width: 34, height: 34)
+                AppIconImage(size: 34)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("UsageView")

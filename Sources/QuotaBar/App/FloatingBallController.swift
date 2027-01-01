@@ -331,7 +331,7 @@ final class FloatingBallController: NSObject {
         guard let panel, let view = dashHosting else { return dash.frame }
         view.layoutSubtreeIfNeeded()
         let fit = view.fittingSize
-        let size = NSSize(width: max(392, ceil(fit.width)), height: min(ceil(fit.height), visible.height - 12))
+        let size = NSSize(width: max(PanelSize.width, ceil(fit.width)), height: min(ceil(fit.height), visible.height - 12))
         let x = visible.maxX - size.width  // flush with the edge, covering the (hidden) handle
         let y = min(max(panel.frame.maxY - size.height, visible.minY + 6), visible.maxY - size.height - 6)
         return NSRect(x: x, y: y, width: size.width, height: size.height)
@@ -339,7 +339,7 @@ final class FloatingBallController: NSObject {
 
     private func makeDashPanel(_ statusItem: StatusItemController) -> NSPanel {
         let dash = KeyablePanel(
-            contentRect: NSRect(x: 0, y: 0, width: 392, height: 400),
+            contentRect: NSRect(x: 0, y: 0, width: PanelSize.width, height: 400),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false

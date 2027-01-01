@@ -258,7 +258,7 @@ struct ToolManagerView: View {
 
     private func placeholder(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 13))
+            .font(.system(size: 14))
             .foregroundStyle(Theme.ink.opacity(0.6))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
