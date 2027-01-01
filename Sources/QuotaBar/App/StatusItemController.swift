@@ -92,7 +92,7 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
         let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let view = MenuBarStripView(store: store, settings: settings).environment(\.colorScheme, dark ? .dark : .light)
         let items = MenuBarStripView.items(store: store, settings: settings, target: .menuBar)
-        let summary = items.isEmpty ? "尚無資料" : items.map { $0.1.summary(showRemaining: settings.showRemaining) }.joined(separator: "\n")
+        let summary = items.isEmpty ? L("尚無資料", "No data yet") : items.map { $0.1.summary(showRemaining: settings.showRemaining) }.joined(separator: "\n")
         button.setAccessibilityValue(summary)
         button.toolTip = summary
         let renderer = ImageRenderer(content: view)
@@ -172,36 +172,36 @@ final class StatusItemController: NSObject, ObservableObject, NSPopoverDelegate 
 
     private func showContextMenu(from button: NSStatusBarButton) {
         let menu = NSMenu()
-        let refreshItem = NSMenuItem(title: "立即重新整理", action: #selector(menuRefresh), keyEquivalent: "r")
+        let refreshItem = NSMenuItem(title: L("立即重新整理", "Refresh Now"), action: #selector(menuRefresh), keyEquivalent: "r")
         refreshItem.target = self
         menu.addItem(refreshItem)
 
-        let updateItem = NSMenuItem(title: "檢查 GitHub 更新…", action: #selector(menuCheckUpdates), keyEquivalent: "u")
+        let updateItem = NSMenuItem(title: L("檢查 GitHub 更新…", "Check for Updates…"), action: #selector(menuCheckUpdates), keyEquivalent: "u")
         updateItem.target = self
         menu.addItem(updateItem)
 
         let ballItem = NSMenuItem(
-            title: settings.floatingBallEnabled ? "關閉懸浮球" : "顯示懸浮球",
+            title: settings.floatingBallEnabled ? L("關閉懸浮球", "Hide Floating Ball") : L("顯示懸浮球", "Show Floating Ball"),
             action: #selector(menuToggleFloatingBall),
             keyEquivalent: "f"
         )
         ballItem.target = self
         menu.addItem(ballItem)
 
-        let settingsItem = NSMenuItem(title: "設定…", action: #selector(menuSettings), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: L("設定…", "Settings…"), action: #selector(menuSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let convItem = NSMenuItem(title: "對話管理…", action: #selector(menuConversations), keyEquivalent: "m")
+        let convItem = NSMenuItem(title: L("對話管理…", "Chats…"), action: #selector(menuConversations), keyEquivalent: "m")
         convItem.target = self
         menu.addItem(convItem)
 
-        let toolsItem = NSMenuItem(title: "工具管理（Skill / MCP / Plugin）…", action: #selector(menuTools), keyEquivalent: "t")
+        let toolsItem = NSMenuItem(title: L("工具管理（Skill / MCP / Plugin）…", "Tools (Skill / MCP / Plugin)…"), action: #selector(menuTools), keyEquivalent: "t")
         toolsItem.target = self
         menu.addItem(toolsItem)
 
         menu.addItem(.separator())
-        let quitItem = NSMenuItem(title: "結束 UsageView", action: #selector(menuQuit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L("結束 UsageView", "Quit UsageView"), action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 

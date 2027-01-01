@@ -18,6 +18,8 @@ final class FakeRunner: CommandRunning, @unchecked Sendable {
 }
 
 final class ToolingActionsTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private var home: URL!
     private var runner: FakeRunner!
     private var actions: ToolingActions!

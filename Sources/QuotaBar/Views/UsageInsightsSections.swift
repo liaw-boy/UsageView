@@ -37,19 +37,19 @@ struct UsageInsightsSections: View {
     private var overview: some View {
         let i = UsageInsights.compute(daily: daily)
         return VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("總覽", note: "依近 30 天本機紀錄估算")
+            sectionTitle(L("總覽", "Overview"), note: L("依近 30 天本機紀錄估算", "Estimated from the last 30 days on this Mac"))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                tile("本月推估", value: money(i.projectedMonthUSD), sub: "本月至今 \(money(i.monthToDateUSD))", tint: Self.costColor)
-                tile("尖峰日", value: i.peakDay.map { shortDate($0.date) } ?? "—",
-                     sub: i.peakDay.map { "\(money($0.costUSD)) · \(tokens($0.tokens))" } ?? "尚無紀錄")
-                tile("連續使用", value: "\(i.streakDays) 天", sub: "近 30 天有 \(i.activeDays) 天使用")
+                tile(L("本月推估", "Month forecast"), value: money(i.projectedMonthUSD), sub: L("本月至今 \(money(i.monthToDateUSD))", "\(money(i.monthToDateUSD)) so far"), tint: Self.costColor)
+                tile(L("尖峰日", "Busiest day"), value: i.peakDay.map { shortDate($0.date) } ?? "—",
+                     sub: i.peakDay.map { "\(money($0.costUSD)) · \(tokens($0.tokens))" } ?? L("尚無紀錄", "No records yet"))
+                tile(L("連續使用", "Streak"), value: L("\(i.streakDays) 天", "\(i.streakDays)d"), sub: L("近 30 天有 \(i.activeDays) 天使用", "Active \(i.activeDays) of 30 days"))
                 if sidechainTokens > 0, monthTokens > 0 {
-                    tile("Subagent 佔比", value: percent(Double(sidechainTokens) / Double(monthTokens)),
+                    tile(L("Subagent 佔比", "Subagent share"), value: percent(Double(sidechainTokens) / Double(monthTokens)),
                          sub: "\(tokens(sidechainTokens)) tokens")
                 }
                 if cacheSavedUSD >= 0.01 {
-                    tile("快取省下", value: money(cacheSavedUSD), sub: "已扣除寫入加價", tint: Self.costColor)
-                        .help("近 30 天用到提示快取的輸入，和全部照一般輸入價計費的差額（估算，不含 OpenCode）")
+                    tile(L("快取省下", "Saved by cache"), value: money(cacheSavedUSD), sub: L("已扣除寫入加價", "Net of write costs"), tint: Self.costColor)
+                        .help(L("近 30 天用到提示快取的輸入，和全部照一般輸入價計費的差額（估算，不含 OpenCode）", "What prompt caching saved in the last 30 days compared with normal input prices (estimate, without OpenCode)"))
                 }
             }
         }
@@ -83,7 +83,7 @@ struct UsageInsightsSections: View {
             p.summary.dailyHistory.compactMap { d in parseDate(d.date).map { DayPoint(date: $0, provider: p.id, cost: d.costUSD) } }
         }
         return VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("各家 AI 對比", note: "近 30 天")
+            sectionTitle(L("各家 AI 對比", "By service"), note: L("近 30 天", "last 30 days"))
             VStack(spacing: 12) {
                 ForEach(perProvider.sorted { $0.summary.monthCostUSD > $1.summary.monthCostUSD }, id: \.id) { p in
                     let share = p.summary.monthCostUSD / total
@@ -102,7 +102,7 @@ struct UsageInsightsSections: View {
             }
             if !points.isEmpty { // an empty chart would only leave a blank block
                 Chart(points) { pt in
-                    BarMark(x: .value("日期", pt.date, unit: .day), y: .value("花費", pt.cost))
+                    BarMark(x: .value(L("日期", "Date"), pt.date, unit: .day), y: .value(L("花費", "Spend"), pt.cost))
                         .foregroundStyle(by: .value("AI", pt.provider.displayName))
                 }
                 .chartForegroundStyleScale(domain: perProvider.map(\.id.displayName),
@@ -131,15 +131,20 @@ struct UsageInsightsSections: View {
 
     // MARK: - Heatmap (last 7 days × 24 hours, today at the bottom)
 
+    private static func weekday(_ date: Date) -> String {
+        let i = Calendar.current.component(.weekday, from: date) - 1
+        return L(["日", "一", "二", "三", "四", "五", "六"][i], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i]) // untranslated
+    }
+
     private var heatmap: some View {
         let cell: CGFloat = 15, gap: CGFloat = 3
         let maxValue = max(hourly.max() ?? 1, 1)
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        let weekdayNames = ["日", "一", "二", "三", "四", "五", "六"]
+        let labelWidth: CGFloat = AppLanguage.isEnglish ? 42 : 16
         func label(_ row: Int) -> String {
-            guard row < 6, let d = cal.date(byAdding: .day, value: row - 6, to: today) else { return "今" }
-            return weekdayNames[cal.component(.weekday, from: d) - 1]
+            guard row < 6, let d = cal.date(byAdding: .day, value: row - 6, to: today) else { return L("今", "Today") }
+            return Self.weekday(d)
         }
         let grid = VStack(alignment: .leading, spacing: gap) {
                 ForEach(0..<7, id: \.self) { row in
@@ -147,7 +152,7 @@ struct UsageInsightsSections: View {
                         Text(label(row))
                             .font(.control)
                             .foregroundStyle(Theme.ink.opacity(row == 6 ? 0.9 : 0.6))
-                            .frame(width: 16)
+                            .frame(width: labelWidth, alignment: AppLanguage.isEnglish ? .leading : .center)
                         ForEach(0..<24, id: \.self) { h in
                             let i = row * 24 + h
                             let v = i < hourly.count ? hourly[i] : 0
@@ -155,12 +160,12 @@ struct UsageInsightsSections: View {
                                 .fill(v == 0 ? Theme.ink.opacity(0.05)
                                       : Self.costColor.opacity(0.18 + 0.82 * Double(v) / Double(maxValue)))
                                 .frame(width: cell, height: cell)
-                                .help("\(label(row) == "今" ? "今天" : "週" + label(row)) \(h):00 · \(tokens(v)) tokens · \(requests(i)) 次")
+                                .help("\(row == 6 ? L("今天", "Today") : L("週", "") + label(row)) \(h):00 · \(tokens(v)) tokens · \(L("\(requests(i)) 次", "\(requests(i)) replies"))")
                         }
                     }
                 }
                 HStack(spacing: gap) {
-                    Color.clear.frame(width: 16, height: 1)
+                    Color.clear.frame(width: labelWidth, height: 1)
                     ForEach(0..<24, id: \.self) { h in
                         Text(h % 6 == 0 ? "\(h)" : "").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
                             .frame(width: cell, alignment: .leading).fixedSize()
@@ -168,7 +173,7 @@ struct UsageInsightsSections: View {
                 }
             }
         return VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("使用時段", note: "近 7 天 · 每小時 token")
+            sectionTitle(L("使用時段", "Busy hours"), note: L("近 7 天 · 每小時 token", "last 7 days · tokens per hour"))
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 20) {
                     grid
@@ -196,26 +201,25 @@ struct UsageInsightsSections: View {
         // Busiest hour of the week by reply count.
         let weekBusiest = hourlyRequests.indices.max { hourlyRequests[$0] < hourlyRequests[$1] }
             .flatMap { hourlyRequests[$0] > 0 ? $0 : nil }
-        let weekdayNames = ["日", "一", "二", "三", "四", "五", "六"]
         func dayName(_ row: Int) -> String {
             guard row < 6, let d = Calendar.current.date(byAdding: .day, value: row - 6, to: Calendar.current.startOfDay(for: Date()))
-            else { return "今天" }
-            return "週" + weekdayNames[Calendar.current.component(.weekday, from: d) - 1]
+            else { return L("今天", "Today") }
+            return L("週", "") + Self.weekday(d)
         }
         return VStack(alignment: .leading, spacing: 5) {
-            Text("今天").font(.figure).foregroundStyle(Self.costColor)
+            Text(L("今天", "Today")).font(.figure).foregroundStyle(Self.costColor)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(tokens(todayTok)).font(.system(size: 30, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink)
                     .monospacedDigit()
                 Text("tokens").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
             }
             Group {
-                Text("\(todayReq) 次回覆" + (busiestToday.map { " · 最忙 \($0) 時" } ?? ""))
+                Text(L("\(todayReq) 次回覆", "\(todayReq) replies") + (busiestToday.map { L(" · 最忙 \($0) 時", " · busiest at \($0):00") } ?? ""))
                 if dailyAvg > 0 {
-                    Text("7 天日均 \(tokens(Int(dailyAvg)))，今天是 \(percent(Double(todayTok) / dailyAvg))")
+                    Text(L("7 天日均 \(tokens(Int(dailyAvg)))，今天是 \(percent(Double(todayTok) / dailyAvg))", "7-day average \(tokens(Int(dailyAvg))), today is \(percent(Double(todayTok) / dailyAvg))"))
                 }
                 if let w = weekBusiest {
-                    Text("本週最忙：\(dayName(w / 24)) \(w % 24) 時（\(hourlyRequests[w]) 次）")
+                    Text(L("本週最忙：\(dayName(w / 24)) \(w % 24) 時（\(hourlyRequests[w]) 次）", "Busiest: \(dayName(w / 24)) \(w % 24):00 (\(hourlyRequests[w]) replies)"))
                 }
             }
             .font(.note)
@@ -229,7 +233,7 @@ struct UsageInsightsSections: View {
         let shown = showAllProjects ? projects : Array(projects.prefix(8))
         let top = max(projects.first?.monthCostUSD ?? 1, 0.0001)
         return VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("依專案", note: "近 30 天 · 依工作資料夾名稱")
+            sectionTitle(L("依專案", "By project"), note: L("近 30 天 · 依工作資料夾名稱", "last 30 days · by folder name"))
             VStack(spacing: 12) {
                 ForEach(shown) { p in
                     HStack(spacing: 8) {
@@ -246,7 +250,7 @@ struct UsageInsightsSections: View {
                 }
             }
             if projects.count > 8 {
-                Button(showAllProjects ? "收合" : "顯示全部 \(projects.count) 個專案") { withAnimation(Motion.quick) { showAllProjects.toggle() } }
+                Button(showAllProjects ? L("收合", "Show less") : L("顯示全部 \(projects.count) 個專案", "Show all \(projects.count) projects")) { withAnimation(Motion.quick) { showAllProjects.toggle() } }
                     .buttonStyle(.plain)
                     .font(.control)
                     .foregroundStyle(Theme.ink.opacity(0.6))
@@ -265,12 +269,12 @@ struct UsageInsightsSections: View {
         let peaks = Array(QuotaHistoryStore.windowPeaks(history.series(provider, historyKind, since: .distantPast))
             .filter { $0.resetsAt <= Date() }.prefix(8))
         return VStack(alignment: .leading, spacing: 12) {
-            let title = sectionTitle("額度歷史", note: historyKind == .session ? "近 48 小時 · 已用 %" : "近 30 天 · 已用 %")
+            let title = sectionTitle(L("額度歷史", "Quota history"), note: historyKind == .session ? L("近 48 小時 · 已用 %", "last 48 hours · % used") : L("近 30 天 · 已用 %", "last 30 days · % used"))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     // Room for the longer note, so switching 5H/7D never moves the buttons.
                     ZStack(alignment: .leading) {
-                        sectionTitle("額度歷史", note: "近 48 小時 · 已用 %").hidden()
+                        sectionTitle(L("額度歷史", "Quota history"), note: L("近 48 小時 · 已用 %", "last 48 hours · % used")).hidden()
                         title
                     }
                     Spacer()
@@ -282,20 +286,20 @@ struct UsageInsightsSections: View {
                 }
             }
             if series.count < 2 {
-                Text("從這個版本開始在本機記錄額度變化，累積幾次更新後就會顯示曲線。")
+                Text(L("從這個版本開始在本機記錄額度變化，累積幾次更新後就會顯示曲線。", "Quota changes are recorded on this Mac from now on. The chart appears after a few updates."))
                     .font(.note).foregroundStyle(Theme.ink.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 Chart {
                     ForEach(Array(series.enumerated()), id: \.offset) { _, s in
-                        LineMark(x: .value("時間", s.at), y: .value("已用", s.used))
+                        LineMark(x: .value(L("時間", "Time"), s.at), y: .value(L("已用", "used"), s.used))
                             .interpolationMethod(.stepEnd)
                             .foregroundStyle(Theme.accent(provider))
-                        AreaMark(x: .value("時間", s.at), y: .value("已用", s.used))
+                        AreaMark(x: .value(L("時間", "Time"), s.at), y: .value(L("已用", "used"), s.used))
                             .interpolationMethod(.stepEnd)
                             .foregroundStyle(Theme.accent(provider).opacity(0.12))
                     }
-                    RuleMark(y: .value("警戒", 80))
+                    RuleMark(y: .value(L("警戒", "Warning"), 80))
                         .foregroundStyle(Theme.warning.opacity(0.5))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                 }
@@ -308,7 +312,7 @@ struct UsageInsightsSections: View {
                 .frame(height: 150)
             }
             if !peaks.isEmpty {
-                Text("最近幾次重置前用到").font(.control)
+                Text(L("最近幾次重置前用到", "Used before recent resets")).font(.control)
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                     ForEach(peaks) { p in

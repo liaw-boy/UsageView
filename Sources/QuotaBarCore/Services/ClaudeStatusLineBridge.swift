@@ -33,7 +33,7 @@ public struct ClaudeStatusLineBridge: Sendable {
 
     public enum BridgeError: LocalizedError {
         case unreadableSettings
-        public var errorDescription: String? { "無法解析 Claude Code 的 settings.json，未做任何修改" }
+        public var errorDescription: String? { L("無法解析 Claude Code 的 settings.json，未做任何修改", "Could not read Claude Code's settings.json. Nothing was changed.") }
     }
 
     let claudeDir: URL

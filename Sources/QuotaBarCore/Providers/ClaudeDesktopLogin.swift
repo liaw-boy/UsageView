@@ -28,15 +28,15 @@ public struct ClaudeDesktopLogin: Sendable {
     func problem(mayAsk: Bool) -> String? {
         guard let config = Parse.object(credentials.file(Self.configPath)),
               config["oauth:tokenCacheV2"] is String || config["oauth:tokenCache"] is String
-        else { return "找不到桌面版 Claude 的登入，請先在桌面版登入。" }
-        guard let cli = commandLineAccount() else { return "找不到終端機版 Claude 的帳號，請先執行一次 claude 登入。" }
-        guard Self.uses(config, cli.user) else { return "桌面版與終端機版 Claude 不是同一個帳號，無法使用。" }
+        else { return L("找不到桌面版 Claude 的登入，請先在桌面版登入。", "No Claude desktop sign-in found. Sign in to the desktop app first.") }
+        guard let cli = commandLineAccount() else { return L("找不到終端機版 Claude 的帳號，請先執行一次 claude 登入。", "No Claude Code account found. Run claude once and sign in.") }
+        guard Self.uses(config, cli.user) else { return L("桌面版與終端機版 Claude 不是同一個帳號，無法使用。", "The desktop app and Claude Code use different accounts, so this can't be used.") }
         guard let key = safeStorageKey(mayAsk) else {
-            return mayAsk ? "沒有取得鑰匙圈授權，未開啟。" : "鑰匙圈授權已失效，請關閉再開啟，並選「永遠允許」。"
+            return mayAsk ? L("沒有取得鑰匙圈授權，未開啟。", "Keychain access was not granted, so this stays off.") : L("鑰匙圈授權已失效，請關閉再開啟，並選「永遠允許」。", "Keychain access has expired. Turn this off and on again, then choose “Always Allow”.")
         }
         // An expired login is fine here: the desktop app renews it.
         return Self.select(entries(config, key: key), user: cli.user, organization: cli.organization, now: .distantPast) == nil
-            ? "桌面版 Claude 沒有可查詢額度的登入。" : nil
+            ? L("桌面版 Claude 沒有可查詢額度的登入。", "The Claude desktop sign-in can't read your quota.") : nil
     }
 
     /// Never asks the user for anything: without permission there is simply no login.

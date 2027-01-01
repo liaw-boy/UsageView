@@ -9,10 +9,10 @@ enum MainPage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .settings: "設定"
-        case .stats: "用量統計"
-        case .conversations: "對話管理"
-        case .tools: "工具管理"
+        case .settings: L("設定", "Settings")
+        case .stats: L("用量統計", "Usage")
+        case .conversations: L("對話管理", "Chats")
+        case .tools: L("工具管理", "Tools")
         }
     }
 
@@ -105,6 +105,7 @@ struct MainWindowView: View {
             ZStack { detail.transition(.opacity) } // stacked, so pages cross-fade in place
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .interfaceLanguage(settings.language)
         .background(Theme.panelBackground.ignoresSafeArea())
     }
 
@@ -186,14 +187,14 @@ struct MainWindowView: View {
     /// Same words as the panel, and a redraw every 15 s instead of every second.
     private var lastUpdatedText: some View {
         TimelineView(.periodic(from: .now, by: 15)) { _ in
-            Text(store.lastUpdated.map { Theme.updatedText($0) } ?? "尚未更新")
+            Text(store.lastUpdated.map { Theme.updatedText($0) } ?? L("尚未更新", "Not updated yet"))
         }
     }
 
     private var updateLabel: String {
         switch updater.status {
-        case .available: "有新版本"
-        case .upToDate: "已是最新"
+        case .available: L("有新版本", "Update ready")
+        case .upToDate: L("已是最新", "Up to date")
         default: ""
         }
     }
@@ -229,9 +230,9 @@ struct MainWindowView: View {
                             .rolling(shown)
                             .frame(width: 38, alignment: .trailing)
                     }
-                    .help("\(id.displayName) 5 小時窗口\(settings.showRemaining ? "剩餘" : "已用")")
+                    .help(L("\(id.displayName) 5 小時窗口\(settings.showRemaining ? "剩餘" : "已用")", "\(id.displayName) 5-hour window, \(settings.showRemaining ? "left" : "used")"))
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(id.displayName) 5 小時\(settings.showRemaining ? "剩餘" : "已用") \(Theme.formattedPercent(used, showRemaining: settings.showRemaining))")
+                    .accessibilityLabel(L("\(id.displayName) 5 小時\(settings.showRemaining ? "剩餘" : "已用") \(Theme.formattedPercent(used, showRemaining: settings.showRemaining))", "\(id.displayName) 5-hour \(Theme.formattedPercent(used, showRemaining: settings.showRemaining)) \(settings.showRemaining ? "left" : "used")"))
                 }
             }
             .padding(10)
@@ -245,7 +246,7 @@ struct MainWindowView: View {
         case .settings:
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    PageHeader(title: "設定", subtitle: "追蹤、顯示位置、更新頻率與版本") { EmptyView() }
+                    PageHeader(title: L("設定", "Settings"), subtitle: L("追蹤、顯示位置、更新頻率與版本", "Tracking, where to show it, refresh and version")) { EmptyView() }
                     SettingsView(store: store, settings: settings, updater: updater)
                 }
                 .pageFrame()

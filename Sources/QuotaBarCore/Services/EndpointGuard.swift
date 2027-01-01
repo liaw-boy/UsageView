@@ -34,7 +34,7 @@ public enum EndpointGuard {
 
     public struct Blocked: LocalizedError, Equatable {
         public let description: String
-        public var errorDescription: String? { "已阻擋非白名單請求：\(description)" }
+        public var errorDescription: String? { L("已阻擋非白名單請求：\(description)", "Blocked a request that is not on the allow list: \(description)") }
     }
 
     public static func validate(_ request: URLRequest) throws {

@@ -402,43 +402,43 @@ final class FloatingBallController: NSObject {
     private func showContextMenu(from view: NSView, event: NSEvent) {
         let menu = NSMenu()
 
-        let refreshItem = NSMenuItem(title: "立即重新整理", action: #selector(menuRefresh), keyEquivalent: "")
+        let refreshItem = NSMenuItem(title: L("立即重新整理", "Refresh Now"), action: #selector(menuRefresh), keyEquivalent: "")
         refreshItem.target = self
         menu.addItem(refreshItem)
 
-        let styleTitle = settings.floatingBallStyle == .orb ? "切換為「膠囊條」外觀" : "切換為「圓球」外觀"
+        let styleTitle = settings.floatingBallStyle == .orb ? L("切換為「膠囊條」外觀", "Switch to Pill") : L("切換為「圓球」外觀", "Switch to Orb")
         let styleItem = NSMenuItem(title: styleTitle, action: #selector(menuToggleStyle), keyEquivalent: "")
         styleItem.target = self
         menu.addItem(styleItem)
 
-        let pctTitle = settings.showRemaining ? "切換為「已用 %」" : "切換為「剩餘 %」"
+        let pctTitle = settings.showRemaining ? L("切換為「已用 %」", "Switch to % Used") : L("切換為「剩餘 %」", "Switch to % Left")
         let pctItem = NSMenuItem(title: pctTitle, action: #selector(menuToggleRemaining), keyEquivalent: "")
         pctItem.target = self
         menu.addItem(pctItem)
 
-        let edgeItem = NSMenuItem(title: "貼右邊自動隱藏", action: #selector(menuToggleEdgeHide), keyEquivalent: "")
+        let edgeItem = NSMenuItem(title: L("貼右邊自動隱藏", "Hide at the Right Edge"), action: #selector(menuToggleEdgeHide), keyEquivalent: "")
         edgeItem.target = self
         edgeItem.state = settings.floatingBallEdgeHide ? .on : .off
         menu.addItem(edgeItem)
 
-        let barItem = NSMenuItem(title: "顯示狀態列圖示", action: #selector(menuToggleMenuBarIcon), keyEquivalent: "")
+        let barItem = NSMenuItem(title: L("顯示狀態列圖示", "Show Menu Bar Icon"), action: #selector(menuToggleMenuBarIcon), keyEquivalent: "")
         barItem.target = self
         barItem.state = settings.menuBarIconEnabled ? .on : .off
         menu.addItem(barItem)
 
         menu.addItem(.separator())
 
-        let settingsItem = NSMenuItem(title: "設定…", action: #selector(menuOpenSettings), keyEquivalent: "")
+        let settingsItem = NSMenuItem(title: L("設定…", "Settings…"), action: #selector(menuOpenSettings), keyEquivalent: "")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let hideBallItem = NSMenuItem(title: "關閉懸浮球", action: #selector(menuHideBall), keyEquivalent: "")
+        let hideBallItem = NSMenuItem(title: L("關閉懸浮球", "Hide Floating Ball"), action: #selector(menuHideBall), keyEquivalent: "")
         hideBallItem.target = self
         menu.addItem(hideBallItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "結束 UsageView", action: #selector(menuQuit), keyEquivalent: "")
+        let quitItem = NSMenuItem(title: L("結束 UsageView", "Quit UsageView"), action: #selector(menuQuit), keyEquivalent: "")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -567,6 +567,7 @@ private struct FloatingBallView: View {
                 }
             }
         }
+        .interfaceLanguage(settings.language)
         .onHover { hovering in
             withAnimation(Motion.quick) {
                 isHovered = hovering
@@ -590,7 +591,7 @@ private struct FloatingBallView: View {
             .frame(width: 13, height: 64)
             .padding(.vertical, 5)
             .padding(.leading, 5)
-            .accessibilityLabel("UsageView 面板（滑鼠移入展開）")
+            .accessibilityLabel(L("UsageView 面板（滑鼠移入展開）", "UsageView panel (move the pointer here to open)"))
     }
 
     @ViewBuilder

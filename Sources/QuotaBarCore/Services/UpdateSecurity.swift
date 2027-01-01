@@ -38,7 +38,7 @@ enum UpdateInstaller {
 
         var errorDescription: String? {
             switch self {
-            case .replaceFailed(let reason): "替換失敗，已保留舊版：\(reason)"
+            case .replaceFailed(let reason): L("替換失敗，已保留舊版：\(reason)", "Could not replace the app, the old version was kept: \(reason)")
             }
         }
     }

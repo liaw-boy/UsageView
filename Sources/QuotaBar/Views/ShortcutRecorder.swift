@@ -10,10 +10,10 @@ struct ShortcutRecorder: View {
     @State private var needsModifier = false
 
     var body: some View {
-        SettingsRow(title: "開關面板的快捷鍵", note: hint,
+        SettingsRow(title: L("開關面板的快捷鍵", "Shortcut to open or close the panel"), note: hint,
                     noteColor: hotKey.isRejected || needsModifier ? Theme.alert : Theme.ink.opacity(0.7)) {
             Button { monitor == nil ? start() : stop() } label: {
-                Text(monitor != nil ? "請按下按鍵…" : shortcut?.displayText ?? "設定")
+                Text(monitor != nil ? L("請按下按鍵…", "Press keys…") : shortcut?.displayText ?? L("設定", "Set"))
                     .font(.control)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 12)
@@ -26,8 +26,8 @@ struct ShortcutRecorder: View {
                     Image(systemName: "xmark.circle.fill").font(.rowTitle).foregroundStyle(Theme.ink.opacity(0.6))
                 }
                 .buttonStyle(PressableButtonStyle())
-                .help("移除快捷鍵")
-                .accessibilityLabel("移除快捷鍵")
+                .help(L("移除快捷鍵", "Remove the shortcut"))
+                .accessibilityLabel(L("移除快捷鍵", "Remove the shortcut"))
             }
         }
         .onDisappear(perform: stop)
@@ -35,9 +35,9 @@ struct ShortcutRecorder: View {
     }
 
     private var hint: String {
-        if needsModifier { return "要包含 ⌘、⌥ 或 ⌃，才不會影響一般打字" }
-        if hotKey.isRejected { return "這組按鍵已被其他程式使用，請換一組" }
-        return "在任何程式中按下即可開啟或關閉"
+        if needsModifier { return L("要包含 ⌘、⌥ 或 ⌃，才不會影響一般打字", "Include ⌘, ⌥ or ⌃ so normal typing still works") }
+        if hotKey.isRejected { return L("這組按鍵已被其他程式使用，請換一組", "Another app already uses these keys. Try different ones") }
+        return L("在任何程式中按下即可開啟或關閉", "Works in any app")
     }
 
     private func start() {

@@ -17,17 +17,23 @@ public struct UsageStatisticsView: View {
 
         var title: String {
             switch self {
-            case .all: "全部加總"
+            case .all: L("全部加總", "All services")
             case .provider(let p): p.displayName
             }
         }
     }
 
     enum MetricPeriod: String, CaseIterable, Identifiable {
-        case today = "當日"
-        case week = "本週 (7D)"
-        case month = "本月 (30D)"
+        case today, week, month
         var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .today: L("當日", "Today")
+            case .week: L("本週 (7D)", "Week (7D)")
+            case .month: L("本月 (30D)", "Month (30D)")
+            }
+        }
     }
 
     public init(store: SnapshotStore, initialProvider: ProviderID? = nil) {
@@ -171,7 +177,7 @@ public struct UsageStatisticsView: View {
     // MARK: - Header
 
     private var header: some View {
-        PageHeader(title: "用量統計", subtitle: "Token 用量與 API 等效花費（估算）") { copyButton }
+        PageHeader(title: L("用量統計", "Usage"), subtitle: L("Token 用量與 API 等效花費（估算）", "Tokens and API-equivalent spend (estimate)")) { copyButton }
     }
 
     private var copyButton: some View {
@@ -181,7 +187,7 @@ public struct UsageStatisticsView: View {
             HStack(spacing: 3.5) {
                 Image(systemName: copiedToast ? "checkmark" : "doc.on.doc")
                     .font(.control)
-                Text(copiedToast ? "已複製" : "複製")
+                Text(copiedToast ? L("已複製", "Copied") : L("複製", "Copy"))
                     .font(.control)
             }
             .foregroundStyle(copiedToast ? Theme.positive : Theme.ink.opacity(0.88))
@@ -191,7 +197,7 @@ public struct UsageStatisticsView: View {
             .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .help("複製 Markdown 格式統計表格至剪貼簿")
+        .help(L("複製 Markdown 格式統計表格至剪貼簿", "Copy the table as Markdown"))
     }
 
     // MARK: - Provider Filter
@@ -230,11 +236,11 @@ public struct UsageStatisticsView: View {
         return VStack(spacing: 0) {
             // Header row
             HStack {
-                Text("統計期間")
+                Text(L("統計期間", "Period"))
                     .frame(width: 110, alignment: .leading)
-                Text("Token 用量")
+                Text(L("Token 用量", "Tokens"))
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                Text("估算花費 (USD)")
+                Text(L("估算花費 (USD)", "Est. spend (USD)"))
                     .frame(width: 130, alignment: .trailing)
             }
             .font(.control)
@@ -249,7 +255,7 @@ public struct UsageStatisticsView: View {
             tableRow(
                 icon: "sun.max.fill",
                 iconColor: Theme.warning,
-                period: "當日",
+                period: L("當日", "Today"),
                 tokens: stats.todayTok,
                 cost: stats.todayCost,
                 isHighlight: true
@@ -261,7 +267,7 @@ public struct UsageStatisticsView: View {
             tableRow(
                 icon: "calendar",
                 iconColor: Theme.info,
-                period: "本週 (7D)",
+                period: L("本週 (7D)", "Week (7D)"),
                 tokens: stats.weekTok,
                 cost: stats.weekCost,
                 isHighlight: false
@@ -273,7 +279,7 @@ public struct UsageStatisticsView: View {
             tableRow(
                 icon: "chart.bar.doc.horizontal",
                 iconColor: Theme.adaptive(0x6B45A8, 0xB380FF),
-                period: "本月 (30D)",
+                period: L("本月 (30D)", "Month (30D)"),
                 tokens: stats.monthTok,
                 cost: stats.monthCost,
                 isHighlight: false
@@ -344,7 +350,7 @@ public struct UsageStatisticsView: View {
         let models = currentStats.models
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("模型明細")
+                Text(L("模型明細", "Models"))
                     .font(.sectionTitle)
                     .foregroundStyle(Theme.ink.opacity(0.88))
 
@@ -356,7 +362,7 @@ public struct UsageStatisticsView: View {
                         Button {
                             modelPeriod = p
                         } label: {
-                            Text(p.rawValue)
+                            Text(p.title)
                                 .font(.control)
                                 .foregroundStyle(isSel ? Theme.ink : Theme.ink.opacity(0.60))
                                 .padding(.horizontal, 10)
@@ -388,7 +394,7 @@ public struct UsageStatisticsView: View {
 
             VStack(spacing: 12) {
                 if sortedModels.isEmpty {
-                    Text("此期間無模型紀錄")
+                    Text(L("此期間無模型紀錄", "No model usage in this period"))
                         .font(.note)
                         .foregroundStyle(Theme.ink.opacity(0.6))
                         .frame(maxWidth: .infinity, minHeight: 40, alignment: .center)
@@ -429,7 +435,7 @@ public struct UsageStatisticsView: View {
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .frame(minWidth: 64, alignment: .trailing)
-                                    .help(String(format: "$%.2f (約 NT$%d)", cost, Int((cost * 32.2).rounded())))
+                                    .help(String(format: L("$%.2f (約 NT$%d)", "$%.2f (about NT$%d)"), cost, Int((cost * 32.2).rounded())))
                             }
 
                             // Visual share bar
@@ -447,7 +453,7 @@ public struct UsageStatisticsView: View {
                         }
                                             }
                     if idleCount > 0 {
-                        Text("另有 \(idleCount) 個模型在此期間無用量")
+                        Text(L("另有 \(idleCount) 個模型在此期間無用量", "Models not used in this period: \(idleCount)"))
                             .font(.note)
                             .foregroundStyle(Theme.ink.opacity(0.6))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -483,14 +489,14 @@ public struct UsageStatisticsView: View {
     private var recentDailySection: some View {
         let history = Array(currentStats.dailyHistory.prefix(5))
         return VStack(alignment: .leading, spacing: 10) {
-            Text("近期每日趨勢")
+            Text(L("近期每日趨勢", "Recent days"))
                 .font(.sectionTitle)
                 .foregroundStyle(Theme.ink.opacity(0.80))
                 .padding(.horizontal, 2)
 
             HStack(spacing: 8) {
                 if history.isEmpty {
-                    Text("暫無歷史資料")
+                    Text(L("暫無歷史資料", "No history yet"))
                         .font(.note)
                         .foregroundStyle(Theme.ink.opacity(0.6))
                         .frame(maxWidth: .infinity, minHeight: 34)
@@ -533,7 +539,7 @@ public struct UsageStatisticsView: View {
             Image(systemName: "checkmark.shield.fill")
                 .font(.note)
                 .foregroundStyle(Theme.cost)
-            Text("100% 本機離線計算 · 官方 API 等效價值 · 零額度消耗")
+            Text(L("100% 本機離線計算 · 官方 API 等效價值 · 零額度消耗", "Calculated on this Mac · API-equivalent value · uses no quota"))
                 .font(.note)
                 .foregroundStyle(Theme.ink.opacity(0.6))
             Spacer()
@@ -585,7 +591,7 @@ public struct UsageStatisticsView: View {
     private func copyMarkdownTable() {
         let stats = currentStats
         let title = selectedFilter.title
-        var md = """
+        var md = L("""
         ### UsageView 額度使用統計表 (\(title))
         | 統計期間 | Token 用量 | 估算花費 (USD) | 換算台幣 (約值) |
         | :--- | :--- | :--- | :--- |
@@ -593,11 +599,19 @@ public struct UsageStatisticsView: View {
         | **本週 (7D)** | \(formatTokens(stats.weekTok)) tok (\(stats.weekTok)) | $\(String(format: "%.2f", stats.weekCost)) | NT$\(Int((stats.weekCost * 32.2).rounded())) |
         | **本月 (30D)** | \(formatTokens(stats.monthTok)) tok (\(stats.monthTok)) | $\(String(format: "%.2f", stats.monthCost)) | NT$\(Int((stats.monthCost * 32.2).rounded())) |
 
-        """
+        """, """
+        ### UsageView usage statistics (\(title))
+        | Period | Tokens | Est. spend (USD) | In TWD (approx.) |
+        | :--- | :--- | :--- | :--- |
+        | **Today** | \(formatTokens(stats.todayTok)) tok (\(stats.todayTok)) | $\(String(format: "%.2f", stats.todayCost)) | NT$\(Int((stats.todayCost * 32.2).rounded())) |
+        | **Week (7D)** | \(formatTokens(stats.weekTok)) tok (\(stats.weekTok)) | $\(String(format: "%.2f", stats.weekCost)) | NT$\(Int((stats.weekCost * 32.2).rounded())) |
+        | **Month (30D)** | \(formatTokens(stats.monthTok)) tok (\(stats.monthTok)) | $\(String(format: "%.2f", stats.monthCost)) | NT$\(Int((stats.monthCost * 32.2).rounded())) |
+
+        """)
 
         if !stats.models.isEmpty {
-            md += "\n#### 模型細項 (本月)\n"
-            md += "| 模型 | 當日花費 | 本週花費 | 本月花費 | 本月 Token |\n"
+            md += L("\n#### 模型細項 (本月)\n", "\n#### Models (month)\n")
+            md += L("| 模型 | 當日花費 | 本週花費 | 本月花費 | 本月 Token |\n", "| Model | Today | Week | Month | Month tokens |\n")
             md += "| :--- | :--- | :--- | :--- | :--- |\n"
             for m in stats.models {
                 md += "| \(m.vendor.map { "\(OpenCodeVendor.displayName($0)) · " } ?? "")\(m.model) | $\(String(format: "%.2f", m.todayCostUSD)) | $\(String(format: "%.2f", m.weekCostUSD)) | $\(String(format: "%.2f", m.monthCostUSD)) | \(formatTokens(m.monthTokens)) |\n"

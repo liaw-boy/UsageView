@@ -26,6 +26,8 @@ private struct HostTransport: HTTPTransport {
 }
 
 final class AntigravityRuntimeTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private let daily = "daily-cloudcode-pa.googleapis.com", main = "cloudcode-pa.googleapis.com"
 
     private func fetch(_ quota: [String: (status: Int, remaining: Double)]) async throws -> [MetricLine] {

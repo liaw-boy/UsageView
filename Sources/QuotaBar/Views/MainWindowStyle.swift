@@ -163,3 +163,10 @@ struct OptionPicker<Value: Hashable, Label: View>: View {
         .fixedSize()
     }
 }
+
+extension View {
+    /// Redraws everything when the language changes, and writes dates and chart axes in that language.
+    func interfaceLanguage(_ language: AppLanguage) -> some View {
+        id(language).environment(\.locale, AppLanguage.locale)
+    }
+}

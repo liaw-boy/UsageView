@@ -18,10 +18,10 @@ public struct ServiceIncident: Equatable, Sendable {
 
         public var title: String {
             switch self {
-            case .maintenance: "維護中"
-            case .degraded: "效能下降"
-            case .partialOutage: "部分中斷"
-            case .majorOutage: "服務中斷"
+            case .maintenance: L("維護中", "Maintenance")
+            case .degraded: L("效能下降", "Degraded")
+            case .partialOutage: L("部分中斷", "Partial outage")
+            case .majorOutage: L("服務中斷", "Major outage")
             }
         }
     }

@@ -3,6 +3,8 @@ import XCTest
 @testable import QuotaBarCore
 
 final class ConversationCleanupTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
 
     private func session(_ id: String, provider: ProviderID = .claude, daysOld: Double, mb: Int, now: Date) -> ConversationSession {
         ConversationSession(

@@ -49,7 +49,7 @@ public struct ShellCommandRunner: CommandRunning {
     public func run(_ tool: String, _ args: [String], stdin: Data? = nil, timeout: TimeInterval = 90) async -> CommandResult {
         await Task.detached(priority: .userInitiated) {
             guard let exe = Self.locate(tool) else {
-                return CommandResult(status: 127, output: "找不到 `\(tool)` 指令，請確認已安裝並在 PATH 中。")
+                return CommandResult(status: 127, output: L("找不到 `\(tool)` 指令，請確認已安裝並在 PATH 中。", "The `\(tool)` command was not found. Check that it is installed and on your PATH."))
             }
             let p = Process()
             p.executableURL = URL(fileURLWithPath: exe)
@@ -60,7 +60,7 @@ public struct ShellCommandRunner: CommandRunning {
             if let stdin {
                 // Written before the start, so it must fit the pipe's buffer; writing to a child that already
                 // exited would kill the app with SIGPIPE.
-                guard stdin.count <= 16 * 1024 else { return CommandResult(status: 65, output: "內容太長（上限 16 KB）。") }
+                guard stdin.count <= 16 * 1024 else { return CommandResult(status: 65, output: L("內容太長（上限 16 KB）。", "The text is too long (16 KB at most).")) }
                 let input = Pipe()
                 do {
                     try input.fileHandleForWriting.write(contentsOf: stdin)
@@ -194,18 +194,18 @@ public struct ToolingActions: Sendable {
     public static func validateName(_ name: String) throws {
         guard !name.isEmpty, name.count <= 64,
               name.range(of: #"^[A-Za-z0-9][A-Za-z0-9_.@-]*$"#, options: .regularExpression) != nil
-        else { throw ToolingActionError.invalidInput("名稱只能使用英數字、-、_、.、@，且不可為空（最長 64 字元）。") }
+        else { throw ToolingActionError.invalidInput(L("名稱只能使用英數字、-、_、.、@，且不可為空（最長 64 字元）。", "Names can only use letters, digits, -, _, . and @, and can't be empty (64 characters at most).")) }
     }
 
     public static func validateSpec(_ spec: String) throws {
         guard !spec.isEmpty, !spec.hasPrefix("-"), spec.rangeOfCharacter(from: .whitespacesAndNewlines) == nil, spec.count <= 300
-        else { throw ToolingActionError.invalidInput("套件名稱不可為空、不可含空白、也不可以 - 開頭。") }
+        else { throw ToolingActionError.invalidInput(L("套件名稱不可為空、不可含空白、也不可以 - 開頭。", "The package name can't be empty, contain spaces or start with -.")) }
     }
 
     public static func validateURL(_ text: String) throws {
         guard let u = URL(string: text), let host = u.host, !host.isEmpty,
               u.scheme == "https" || (u.scheme == "http" && ["localhost", "127.0.0.1"].contains(host))
-        else { throw ToolingActionError.invalidInput("網址必須是 https://（本機測試可用 http://localhost）。") }
+        else { throw ToolingActionError.invalidInput(L("網址必須是 https://（本機測試可用 http://localhost）。", "The URL must start with https:// (http://localhost is fine for local testing).")) }
     }
 
     /// "Key: Value" (headers) or "KEY=value" (environment), one per line. Errors give the line number only: the text may hold a token.
@@ -215,7 +215,7 @@ public struct ToolingActions: Sendable {
             if line.allSatisfy(\.isWhitespace) { continue }
             let parts = line.split(separator: separator, maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count == 2, line.first != separator, !parts[0].isEmpty, !parts[1].isEmpty
-            else { throw ToolingActionError.invalidInput("第 \(i + 1) 行格式不對，請用\(separator == ":" ? "「Key: Value」" : "「KEY=value」")。") }
+            else { throw ToolingActionError.invalidInput(L("第 \(i + 1) 行格式不對，請用\(separator == ":" ? "「Key: Value」" : "「KEY=value」")。", "Line \(i + 1) is not in the form \(separator == ":" ? "“Key: Value”" : "“KEY=value”").")) }
             out[parts[0]] = parts[1]
         }
         return out
@@ -226,19 +226,19 @@ public struct ToolingActions: Sendable {
     @discardableResult
     public func remove(_ item: ToolingItem) async throws -> String {
         guard let method = removalMethod(for: item) else {
-            throw ToolingActionError.notAllowed("這個項目無法從這裡移除，請手動處理。")
+            throw ToolingActionError.notAllowed(L("這個項目無法從這裡移除，請手動處理。", "This item can't be removed from here. Please do it by hand."))
         }
         switch method {
         case .trash:
-            guard let path = item.location else { throw ToolingActionError.notAllowed("找不到項目位置。") }
+            guard let path = item.location else { throw ToolingActionError.notAllowed(L("找不到項目位置。", "The item's location was not found.")) }
             try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
-            return "已移到垃圾桶，可從垃圾桶復原。"
+            return L("已移到垃圾桶，可從垃圾桶復原。", "Moved to the Trash. You can restore it from there.")
         case .editOpenCodeConfig:
             let file = try fileURL(item)
             // `spec` is the parent path plus the name, and the name may contain dots itself.
             let parent = item.spec?.dropLast(item.name.count + 1).split(separator: ".").map(String.init) ?? ["mcp", "servers"]
             try removeConfigKey(path: parent + [item.name], in: file)
-            return "已從 \(file.lastPathComponent) 移除 \(item.name)（已備份原檔，註解與排版保留）。"
+            return L("已從 \(file.lastPathComponent) 移除 \(item.name)（已備份原檔，註解與排版保留）。", "Removed \(item.name) from \(file.lastPathComponent) (original backed up, comments and layout kept).")
         case .cli:
             switch (item.tool, item.kind) {
             case (.opencode, .plugin):
@@ -251,25 +251,25 @@ public struct ToolingActions: Sendable {
                 try Self.validateSpec(item.name)
                 return try await check(runner.run("claude", ["plugin", "uninstall", item.name], timeout: 120))
             default:
-                throw ToolingActionError.notAllowed("不支援的移除方式。")
+                throw ToolingActionError.notAllowed(L("不支援的移除方式。", "This kind of removal is not supported."))
             }
         }
     }
 
     private func check(_ r: CommandResult) throws -> String {
-        guard r.succeeded else { throw ToolingActionError.failed(r.output.isEmpty ? "指令失敗（代碼 \(r.status)）" : r.output) }
-        return r.output.isEmpty ? "完成。" : r.output
+        guard r.succeeded else { throw ToolingActionError.failed(r.output.isEmpty ? L("指令失敗（代碼 \(r.status)）", "The command failed (code \(r.status))") : r.output) }
+        return r.output.isEmpty ? L("完成。", "Done.") : r.output
     }
 
     func fileURL(_ item: ToolingItem) throws -> URL {
         guard let path = item.location, FileManager.default.fileExists(atPath: path) else {
-            throw ToolingActionError.failed("找不到設定檔。")
+            throw ToolingActionError.failed(L("找不到設定檔。", "The settings file was not found."))
         }
         // Only OpenCode's own config files may be edited, whatever the item claims as its location.
         let url = URL(fileURLWithPath: path).standardizedFileURL
         guard url.deletingLastPathComponent().path == openCodeBase.standardizedFileURL.path,
               ["opencode.json", "opencode.jsonc"].contains(url.lastPathComponent)
-        else { throw ToolingActionError.notAllowed("只能編輯 OpenCode 的設定檔。") }
+        else { throw ToolingActionError.notAllowed(L("只能編輯 OpenCode 的設定檔。", "Only OpenCode's settings file can be edited.")) }
         return url
     }
 
@@ -306,7 +306,7 @@ public struct ToolingActions: Sendable {
 
     @discardableResult
     public func setEnabled(_ item: ToolingItem, enabled: Bool) async throws -> String {
-        guard canToggle(item) else { throw ToolingActionError.notAllowed("這個項目不能切換啟用狀態。") }
+        guard canToggle(item) else { throw ToolingActionError.notAllowed(L("這個項目不能切換啟用狀態。", "This item can't be turned on or off.")) }
         try Self.validateSpec(item.name)
         return try await check(runner.run("claude", ["plugin", enabled ? "enable" : "disable", item.name], timeout: 60))
     }
@@ -315,12 +315,12 @@ public struct ToolingActions: Sendable {
     /// is handed to Terminal.app instead of being captured in a pipe (OpenCode's own docs warn about hiding it).
     @discardableResult
     public func authorize(_ item: ToolingItem, opener: (String) -> Bool = ToolingActions.openInTerminal) throws -> String {
-        guard canAuthorize(item) else { throw ToolingActionError.notAllowed("這個項目不需要授權。") }
+        guard canAuthorize(item) else { throw ToolingActionError.notAllowed(L("這個項目不需要授權。", "This item doesn't need authorization.")) }
         try Self.validateName(item.name)
         guard opener("opencode mcp auth \(item.name)") else {
-            throw ToolingActionError.failed("無法開啟「終端機」，請手動執行：opencode mcp auth \(item.name)")
+            throw ToolingActionError.failed(L("無法開啟「終端機」，請手動執行：opencode mcp auth \(item.name)", "Could not open Terminal. Run this yourself: opencode mcp auth \(item.name)"))
         }
-        return "已在「終端機」開始授權流程，請在那裡完成瀏覽器登入。完成後可按「重新掃描」。"
+        return L("已在「終端機」開始授權流程，請在那裡完成瀏覽器登入。完成後可按「重新掃描」。", "Authorization started in Terminal. Finish signing in with your browser there, then press Rescan.")
     }
 
     public static func openInTerminal(_ command: String) -> Bool {
@@ -348,16 +348,16 @@ public struct ToolingActions: Sendable {
         let name = source.lastPathComponent
         try Self.validateName(name)
         guard FileManager.default.fileExists(atPath: source.appendingPathComponent("SKILL.md").path) else {
-            throw ToolingActionError.invalidInput("所選資料夾裡沒有 SKILL.md，不是有效的 skill。")
+            throw ToolingActionError.invalidInput(L("所選資料夾裡沒有 SKILL.md，不是有效的 skill。", "The folder has no SKILL.md, so it is not a valid skill."))
         }
         let root = skillsRoot(for: tool)
         let dest = root.appendingPathComponent(name)
         guard !FileManager.default.fileExists(atPath: dest.path) else {
-            throw ToolingActionError.alreadyExists("\(tool.displayName) 已經有同名的 skill「\(name)」，不會覆蓋。")
+            throw ToolingActionError.alreadyExists(L("\(tool.displayName) 已經有同名的 skill「\(name)」，不會覆蓋。", "\(tool.displayName) already has a skill named “\(name)”. It will not be overwritten."))
         }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: source, to: dest)
-        return "已安裝到 \((dest.path as NSString).abbreviatingWithTildeInPath)"
+        return L("已安裝到 \((dest.path as NSString).abbreviatingWithTildeInPath)", "Installed to \((dest.path as NSString).abbreviatingWithTildeInPath)")
     }
 
     @discardableResult
@@ -367,7 +367,7 @@ public struct ToolingActions: Sendable {
         switch tool {
         case .opencode: return try await check(runner.run("opencode", ["plugin", "add", spec], timeout: 180))
         case .claudeCode: return try await check(runner.run("claude", ["plugin", "install", spec], timeout: 180))
-        case .codex: throw ToolingActionError.notAllowed("Codex 暫不支援從這裡新增 plugin。")
+        case .codex: throw ToolingActionError.notAllowed(L("Codex 暫不支援從這裡新增 plugin。", "Adding Codex plugins from here is not supported yet."))
         }
     }
 
@@ -391,7 +391,7 @@ public struct ToolingActions: Sendable {
             let parts = try Self.splitCommand(command)
             return try await addToClaude(name, ["type": "stdio", "command": parts[0], "args": Array(parts.dropFirst()), "env": env])
         case (.codex, _):
-            throw ToolingActionError.notAllowed("Codex 暫不支援從這裡新增 MCP。")
+            throw ToolingActionError.notAllowed(L("Codex 暫不支援從這裡新增 MCP。", "Adding Codex MCP servers from here is not supported yet."))
         }
     }
 
@@ -399,7 +399,7 @@ public struct ToolingActions: Sendable {
         let r = await runner.run("claude", ["mcp", "add-json", name, "-", "--scope", "user"],
                                  stdin: try JSONSerialization.data(withJSONObject: server), timeout: 60)
         guard r.succeeded || r.output.isEmpty else {
-            throw ToolingActionError.failed("\(r.output)\n（若訊息提到 JSON 格式錯誤，請先更新 Claude Code：舊版不能用安全的方式接收金鑰。）")
+            throw ToolingActionError.failed(L("\(r.output)\n（若訊息提到 JSON 格式錯誤，請先更新 Claude Code：舊版不能用安全的方式接收金鑰。）", "\(r.output)\n(If this mentions malformed JSON, update Claude Code first: older versions can't take keys safely.)"))
         }
         return try check(r)
     }
@@ -416,7 +416,7 @@ public struct ToolingActions: Sendable {
     }
 
     private static let secretsNotStored = ToolingActionError.failed(
-        "已新增，但標頭或環境變數沒有寫入 OpenCode 的設定檔，目前是無效的代號；請用同一個名稱再新增一次。")
+        L("已新增，但標頭或環境變數沒有寫入 OpenCode 的設定檔，目前是無效的代號；請用同一個名稱再新增一次。", "Added, but the headers or variables did not reach OpenCode's settings file, which now holds a placeholder that does not work. Add it again under the same name."))
 
     /// False when no OpenCode config file holds the placeholders.
     private func storeSecrets(_ entries: [(placeholder: String, value: String)]) throws -> Bool {
@@ -443,7 +443,7 @@ public struct ToolingActions: Sendable {
     public static func splitCommand(_ text: String) throws -> [String] {
         let parts = text.split(whereSeparator: \.isWhitespace).map(String.init)
         guard let first = parts.first, !first.hasPrefix("-") else {
-            throw ToolingActionError.invalidInput("請輸入要執行的指令，例如 npx -y some-mcp-server。")
+            throw ToolingActionError.invalidInput(L("請輸入要執行的指令，例如 npx -y some-mcp-server。", "Enter the command to run, such as npx -y some-mcp-server."))
         }
         return parts
     }

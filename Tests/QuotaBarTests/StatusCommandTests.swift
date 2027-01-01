@@ -3,6 +3,8 @@ import XCTest
 @testable import QuotaBarCore
 
 final class StatusCommandTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func cache() throws -> Data {

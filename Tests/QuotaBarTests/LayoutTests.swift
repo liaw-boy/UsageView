@@ -5,6 +5,8 @@ import XCTest
 
 @MainActor
 final class LayoutTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     /// Card widths: the panel, and the narrower share image.
     private let cardWidths: [CGFloat] = [PanelSize.width - 24, PanelSize.shareWidth - 24]
 
@@ -96,13 +98,15 @@ final class LayoutTests: XCTestCase {
             NSHostingController(rootView: SettingsView(store: store, settings: settings, updater: updater))
                 .sizeThatFits(in: CGSize(width: column, height: 10_000)).width
         }
-        for mode in MultiProviderDisplayMode.allCases {
+        defer { AppLanguage.isEnglish = false }
+        for (mode, english) in MultiProviderDisplayMode.allCases.flatMap({ [($0, false), ($0, true)] }) {
+            AppLanguage.isEnglish = english
             settings.menuBarDisplayMode = mode
             settings.floatingBallDisplayMode = .all
-            XCTAssertLessThanOrEqual(width(), column, "menu bar card, \(mode)")
+            XCTAssertLessThanOrEqual(width(), column, "menu bar card, \(mode), English: \(english)")
             settings.menuBarDisplayMode = .all
             settings.floatingBallDisplayMode = mode
-            XCTAssertLessThanOrEqual(width(), column, "floating ball card, \(mode)")
+            XCTAssertLessThanOrEqual(width(), column, "floating ball card, \(mode), English: \(english)")
         }
     }
 

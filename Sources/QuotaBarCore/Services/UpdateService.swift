@@ -91,13 +91,13 @@ public final class UpdateService: ObservableObject {
                     status = .available(version: latest, notes: release.name, assetURL: release.assetName)
                 } else {
                     defaults.removeObject(forKey: Self.pendingKey)
-                    status = .upToDate("目前已是最新版本（v\(current)）")
+                    status = .upToDate(L("目前已是最新版本（v\(current)）", "You have the latest version (v\(current))"))
                 }
             } else {
-                status = .upToDate("目前已是最新版本（v\(Self.cleanVersion(Self.currentVersion))）")
+                status = .upToDate(L("目前已是最新版本（v\(Self.cleanVersion(Self.currentVersion))）", "You have the latest version (v\(Self.cleanVersion(Self.currentVersion)))"))
             }
         } catch {
-            status = .failed("檢查失敗：\(error.localizedDescription)")
+            status = .failed(L("檢查失敗：\(error.localizedDescription)", "Check failed: \(error.localizedDescription)"))
         }
     }
 
@@ -105,10 +105,10 @@ public final class UpdateService: ObservableObject {
         guard case .available(let version, _, _) = status, let tag = pendingTag, Self.isValidTag(tag) else { return }
         let currentBundle = Bundle.main.bundleURL
         guard currentBundle.pathExtension == "app" else {
-            status = .failed("請從 UsageView.app 執行以套用自動替換更新")
+            status = .failed(L("請從 UsageView.app 執行以套用自動替換更新", "Run UsageView.app itself to install updates"))
             return
         }
-        status = .updating("正在從 GitHub 下載 v\(version)…")
+        status = .updating(L("正在從 GitHub 下載 v\(version)…", "Downloading v\(version) from GitHub…"))
         let fm = FileManager.default
         let tempDir = fm.temporaryDirectory.appendingPathComponent("QuotaBarUpdate-\(UUID().uuidString)")
         try? fm.createDirectory(at: tempDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -125,7 +125,7 @@ public final class UpdateService: ObservableObject {
 
         switch outcome {
         case .ready(let newApp):
-            status = .updating("正在替換並重新啟動…")
+            status = .updating(L("正在替換並重新啟動…", "Installing and restarting…"))
             replaceAndRelaunch(with: newApp)
         case .signatureInvalid, .contentMismatch:
             // Possible tampering: do not send the user to a download page.
@@ -168,7 +168,7 @@ public final class UpdateService: ObservableObject {
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let r = try await http.send(req)
         if r.status == 404 { return nil } // No release published yet
-        try ProviderError.check(r, unauthorizedHint: "GitHub 暫時拒絕查詢，請稍後再試")
+        try ProviderError.check(r, unauthorizedHint: L("GitHub 暫時拒絕查詢，請稍後再試", "GitHub refused the request. Try again later."))
         guard let tag = r.json["tag_name"] as? String else { throw ProviderError.parse }
         let name = (r.json["name"] as? String) ?? tag
         let assets = r.json["assets"] as? [[String: Any]] ?? []
@@ -188,10 +188,10 @@ public final class UpdateService: ObservableObject {
     nonisolated static func failureMessage(for outcome: DownloadOutcome) -> String {
         switch outcome {
         case .ready: ""
-        case .signatureInvalid: "更新檔簽章驗證失敗，已拒絕安裝"
-        case .contentMismatch: "更新檔內容與預期版本不符，已拒絕安裝"
-        case .keyNotConfigured: "此版本尚未設定更新簽章金鑰，無法自動更新，已為你開啟 GitHub Releases 頁面"
-        case .downloadFailed, .signatureMissing: "無法自動下載或驗證此版本，已為你開啟 GitHub Releases 頁面"
+        case .signatureInvalid: L("更新檔簽章驗證失敗，已拒絕安裝", "The update's signature is not valid, so it was not installed")
+        case .contentMismatch: L("更新檔內容與預期版本不符，已拒絕安裝", "The update does not match the expected version, so it was not installed")
+        case .keyNotConfigured: L("此版本尚未設定更新簽章金鑰，無法自動更新，已為你開啟 GitHub Releases 頁面", "This build has no update signing key, so it can't update itself. The GitHub Releases page is open for you.")
+        case .downloadFailed, .signatureMissing: L("無法自動下載或驗證此版本，已為你開啟 GitHub Releases 頁面", "This version could not be downloaded or verified. The GitHub Releases page is open for you.")
         }
     }
 
@@ -279,7 +279,7 @@ public final class UpdateService: ObservableObject {
         let currentBundle = Bundle.main.bundleURL
         guard currentBundle.pathExtension == "app" else {
             try? FileManager.default.removeItem(at: newBundle)
-            status = .failed("請從 UsageView.app 執行以套用自動替換更新")
+            status = .failed(L("請從 UsageView.app 執行以套用自動替換更新", "Run UsageView.app itself to install updates"))
             return
         }
         do {
@@ -298,7 +298,7 @@ public final class UpdateService: ObservableObject {
         do {
             try p.run()
         } catch {
-            status = .failed("已更新到新版，請手動重新開啟 UsageView")
+            status = .failed(L("已更新到新版，請手動重新開啟 UsageView", "Updated. Please open UsageView again yourself."))
             return
         }
         NSApp.terminate(nil)

@@ -112,9 +112,9 @@ enum ClaudeMapper {
         return lines
     }
 
-    static let noSubscriptionMessage = "此帳號沒有訂閱額度（Pro / Max 才有 5H / 7D 限制）"
-    static let missingScopeMessage = "此登入無法讀取額度，請重新執行 claude 登入（setup-token 產生的 token 不行）"
-    static let expiredTokenMessage = "Token 已過期，執行一次 claude 即可自動更新"
+    static var noSubscriptionMessage: String { L("此帳號沒有訂閱額度（Pro / Max 才有 5H / 7D 限制）", "This account has no plan quota (only Pro / Max have 5H / 7D limits)") }
+    static var missingScopeMessage: String { L("此登入無法讀取額度，請重新執行 claude 登入（setup-token 產生的 token 不行）", "This sign-in can't read the quota. Run claude and sign in again (setup-token tokens don't work).") }
+    static var expiredTokenMessage: String { L("Token 已過期，執行一次 claude 即可自動更新", "Token expired. Run claude once to renew it.") }
     static let usageScope = "user:profile"
 
     /// Older credentials have no `scopes`; only a listed set that lacks the usage scope is a known dead end.
@@ -160,9 +160,9 @@ enum ClaudeMapper {
         let usedUSD = usedCents / 100.0
         if let limitCents = Parse.number(extra["monthly_limit"]), limitCents > 0 {
             let limitUSD = limitCents / 100.0
-            return String(format: "額外用量 $%.2f / $%.0f", usedUSD, limitUSD)
+            return String(format: L("額外用量 $%.2f / $%.0f", "Extra usage $%.2f / $%.0f"), usedUSD, limitUSD)
         } else if usedUSD > 0 {
-            return String(format: "額外用量 $%.2f", usedUSD)
+            return String(format: L("額外用量 $%.2f", "Extra usage $%.2f"), usedUSD)
         }
         return nil
     }
@@ -180,7 +180,7 @@ struct ClaudeRuntime: ProviderRuntime {
 
     private func commandLineLogin() throws -> ClaudeLogin {
         guard let info = ClaudeAuthStore(credentials: credentials).credentialsInfo() else {
-            throw ProviderError.notLoggedIn("找不到 Claude Code 登入，請先執行 claude")
+            throw ProviderError.notLoggedIn(L("找不到 Claude Code 登入，請先執行 claude", "No Claude Code sign-in found. Run claude first."))
         }
         // Skip the request entirely: the endpoint would only 403 (and each call counts toward its rate limit).
         guard ClaudeMapper.canReadUsage(scopes: info.scopes) else {
@@ -306,7 +306,7 @@ enum CodexMapper {
         let credits = max(0, Int(balance.rounded(.down)))
         guard credits > 0 else { return nil }
         let usd = Double(credits) * 0.04
-        return String(format: "點數餘額 $%.2f · %d 點", usd, credits)
+        return String(format: L("點數餘額 $%.2f · %d 點", "Credits $%.2f · %d left"), usd, credits)
     }
 }
 
@@ -321,7 +321,7 @@ struct CodexRuntime: ProviderRuntime {
 
     func fetchResult() async throws -> ProviderFetchResult {
         guard let t = CodexAuthStore(credentials: credentials).tokens() else {
-            throw ProviderError.notLoggedIn("找不到 Codex 登入，請先執行 codex login")
+            throw ProviderError.notLoggedIn(L("找不到 Codex 登入，請先執行 codex login", "No Codex sign-in found. Run codex login first."))
         }
         var req = URLRequest(url: URL(string: "https://chatgpt.com/backend-api/wham/usage")!)
         req.httpMethod = "GET"
@@ -329,7 +329,7 @@ struct CodexRuntime: ProviderRuntime {
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let account = t.account { req.setValue(account, forHTTPHeaderField: "ChatGPT-Account-Id") }
         let r = try await http.send(req)
-        try ProviderError.check(r, unauthorizedHint: "Token 已過期，執行一次 codex 即可自動更新")
+        try ProviderError.check(r, unauthorizedHint: L("Token 已過期，執行一次 codex 即可自動更新", "Token expired. Run codex once to renew it."))
         let lines = try CodexMapper.map(r.json)
         let plan = CodexMapper.formatPlan(r.json["plan_type"])
         let credits = CodexMapper.formatCredits(r.json)
@@ -638,7 +638,7 @@ struct AntigravityRuntime: ProviderRuntime {
 
     func fetchResult() async throws -> ProviderFetchResult {
         guard let stored = AntigravityAuthStore(credentials: credentials).load() else {
-            throw ProviderError.notLoggedIn("找不到 Antigravity 登入，請開啟 Antigravity 或執行 agy")
+            throw ProviderError.notLoggedIn(L("找不到 Antigravity 登入，請開啟 Antigravity 或執行 agy", "No Antigravity sign-in found. Open Antigravity or run agy."))
         }
 
         var token: String?
@@ -652,7 +652,7 @@ struct AntigravityRuntime: ProviderRuntime {
             token = stored.access
         }
         guard var activeToken = token else {
-            throw ProviderError.notLoggedIn("找不到 Antigravity token")
+            throw ProviderError.notLoggedIn(L("找不到 Antigravity token", "No Antigravity token found"))
         }
 
         var bodies: [[String: Any]] = []
@@ -666,7 +666,7 @@ struct AntigravityRuntime: ProviderRuntime {
                 r = try await summary(host: host, token: activeToken)
             }
             do {
-                try ProviderError.check(r, unauthorizedHint: "Token 已過期，請開啟 Antigravity 或執行 agy 自動更新")
+                try ProviderError.check(r, unauthorizedHint: L("Token 已過期，請開啟 Antigravity 或執行 agy 自動更新", "Token expired. Open Antigravity or run agy to renew it."))
                 bodies.append(r.json)
             } catch let e as ProviderError {
                 // The hosts count usage separately: with one temporarily missing, the other can read as unused.
@@ -737,7 +737,7 @@ struct AntigravityRuntime: ProviderRuntime {
                                     clients: [(id: String, secret: String)] = AntigravityAuthStore.localOAuthClients) async throws -> String {
         let ordered = Self.refreshCandidates(cached: InMemoryTokenCache.shared.getWorkingClient(), clients: clients)
         guard !ordered.isEmpty else {
-            throw ProviderError.unauthorized("Token 已過期，請開啟 Antigravity 或執行 agy")
+            throw ProviderError.unauthorized(L("Token 已過期，請開啟 Antigravity 或執行 agy", "Token expired. Open Antigravity or run agy."))
         }
         for client in ordered {
             var req = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
@@ -764,6 +764,6 @@ struct AntigravityRuntime: ProviderRuntime {
             do { try ProviderError.check(r, unauthorizedHint: "") } catch let e as ProviderError where e.isTemporary { throw e } catch {}
             break
         }
-        throw ProviderError.unauthorized("Antigravity 登入已過期，請重新登入")
+        throw ProviderError.unauthorized(L("Antigravity 登入已過期，請重新登入", "Antigravity sign-in expired. Please sign in again."))
     }
 }

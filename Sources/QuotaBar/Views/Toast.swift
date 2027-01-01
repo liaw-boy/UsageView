@@ -1,3 +1,4 @@
+import QuotaBarCore
 import SwiftUI
 
 /// Short feedback at the bottom of a page. With `undo` it stays longer and offers a way back.
@@ -28,14 +29,14 @@ private struct ToastHost: View {
                     Text(toast.text)
                         .foregroundStyle(Theme.ink)
                     if let undo = toast.undo {
-                        Button("復原") {
+                        Button(L("復原", "Undo")) {
                             guard item?.id == toast.id else { return } // a toast that is fading out still takes clicks
                             item = nil
                             undo()
                         }
                         .buttonStyle(PressableButtonStyle())
                         .foregroundStyle(Theme.info)
-                        .help(undoShortcut ? "放回原處（⌘Z）" : "放回原處")
+                        .help(undoShortcut ? L("放回原處（⌘Z）", "Put back (⌘Z)") : L("放回原處", "Put back"))
                         .keyboardShortcut(undoShortcut ? KeyboardShortcut("z") : nil)
                     }
                 }

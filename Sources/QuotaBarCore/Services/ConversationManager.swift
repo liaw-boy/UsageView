@@ -94,15 +94,15 @@ public struct ConversationSession: Identifiable, Sendable {
         let d = h / 24
         if d > 30 {
             let months = d / 30
-            return "\(months) 個月前"
+            return L("\(months) 個月前", "\(months)mo ago")
         } else if d > 0 {
-            return "\(d) 天前"
+            return L("\(d) 天前", "\(d)d ago")
         } else if h > 0 {
-            return "\(h) 小時前"
+            return L("\(h) 小時前", "\(h)h ago")
         } else if m > 0 {
-            return "\(m) 分鐘前"
+            return L("\(m) 分鐘前", "\(m)m ago")
         } else {
-            return "剛剛"
+            return L("剛剛", "just now")
         }
     }
 }
@@ -302,7 +302,7 @@ public actor ConversationManager {
                     prompt = extractFirstClaudePrompt(from: file) ?? ""
                 }
                 if prompt.isEmpty {
-                    prompt = "對話 \(sid.prefix(8))"
+                    prompt = L("對話 \(sid.prefix(8))", "Chat \(sid.prefix(8))")
                 }
 
                 let projName = (projPath as NSString).lastPathComponent
@@ -389,7 +389,7 @@ public actor ConversationManager {
                     provider: .codex,
                     projectName: projName.isEmpty ? "Codex" : projName,
                     projectPath: projPath,
-                    prompt: meta.prompt ?? "對話 \(sid.suffix(8))",
+                    prompt: meta.prompt ?? L("對話 \(sid.suffix(8))", "Chat \(sid.suffix(8))"),
                     createdAt: meta.createdAt ?? mtime,
                     updatedAt: mtime,
                     totalSizeBytes: Int64(vals.fileSize ?? 0),
@@ -542,7 +542,7 @@ public actor ConversationManager {
                 }
 
                 if prompt.isEmpty {
-                    prompt = "對話 \(cid.prefix(8))"
+                    prompt = L("對話 \(cid.prefix(8))", "Chat \(cid.prefix(8))")
                 }
 
                 let projName = (projectPath as NSString).lastPathComponent
@@ -588,7 +588,7 @@ public actor ConversationManager {
     public struct RollbackFailed: LocalizedError {
         let files: Int
         public var errorDescription: String? {
-            "只移動了一部分，且有 \(files) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」；原處已有同名檔案時，請先不要放回。"
+            L("只移動了一部分，且有 \(files) 個檔案無法自動放回。請打開「垃圾桶」，在檔案上按右鍵選「放回原處」；原處已有同名檔案時，請先不要放回。", "Only part of it was moved, and files that could not be put back automatically: \(files). Open the Trash, right-click each file and choose Put Back. If a file with the same name is already there, don't put it back yet.")
         }
     }
 
@@ -961,7 +961,7 @@ public actor ConversationManager {
 
     public func exportToMarkdown(session: ConversationSession, targetURL: URL) throws {
         let msgs = loadAllMessagesForExport(session: session)
-        var md = """
+        var md = L("""
         # 對話紀錄：\(session.projectName)
         - **服務商**：\(session.provider.displayName)
         - **對話 ID**：`\(session.id)`
@@ -971,7 +971,17 @@ public actor ConversationManager {
 
         ---
 
-        """
+        """, """
+        # Chat: \(session.projectName)
+        - **Service**: \(session.provider.displayName)
+        - **Chat ID**: `\(session.id)`
+        - **Project path**: `\(session.projectPath)`
+        - **Updated**: \(session.updatedAt.description)
+        - **Size on disk**: \(session.formattedSize)
+
+        ---
+
+        """)
 
         for m in msgs {
             let rolePrefix = "### \(m.role)"

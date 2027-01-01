@@ -14,8 +14,8 @@ public enum JSONCText {
 
         public var errorDescription: String? {
             switch self {
-            case .malformed: "設定檔格式不正確，無法安全修改。"
-            case .keyNotFound(let k): "設定檔裡找不到「\(k)」。"
+            case .malformed: L("設定檔格式不正確，無法安全修改。", "The settings file is malformed, so it can't be changed safely.")
+            case .keyNotFound(let k): L("設定檔裡找不到「\(k)」。", "“\(k)” is not in the settings file.")
             }
         }
     }

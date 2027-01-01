@@ -3,7 +3,7 @@ import Foundation
 /// `UsageView status [--json]`: prints what the app last saved. Reads no credentials and sends no requests,
 /// so scripts can run it as often as they like.
 public enum StatusCommand {
-    static let usage = """
+    static var usage: String { L("""
     用法：
       UsageView status          顯示目前額度
       UsageView status --json   以 JSON 輸出，方便腳本使用
@@ -11,7 +11,15 @@ public enum StatusCommand {
 
     只讀取 App 上次儲存的資料，不連網、不讀憑證；要有最新數字，App 需在執行中。
     結束碼：0 成功、1 還沒有資料、64 參數錯誤
-    """
+    """, """
+    Usage:
+      UsageView status          show the current quota
+      UsageView status --json   print JSON, for scripts
+      UsageView --version       show the version
+
+    Reads only what the app last saved: no network, no credentials. The app must be running for the numbers to be current.
+    Exit codes: 0 success, 1 no data yet, 64 wrong arguments
+    """) }
 
     public struct Output: Equatable {
         public let text: String
@@ -58,7 +66,7 @@ public enum StatusCommand {
             let data = (try? encoder.encode(["providers": providers])) ?? Data()
             return Output(text: String(decoding: data, as: UTF8.self), exitCode: code)
         }
-        guard code == 0 else { return Output(text: "還沒有資料，請先開啟 UsageView 並等它更新一次。", exitCode: code) }
+        guard code == 0 else { return Output(text: L("還沒有資料，請先開啟 UsageView 並等它更新一次。", "No data yet. Open UsageView and wait for its first update."), exitCode: code) }
         return Output(text: providers.map { $0.text(now: now) }.joined(separator: "\n\n"), exitCode: code)
     }
 
@@ -93,17 +101,17 @@ public enum StatusCommand {
 
         func text(now: Date) -> String {
             let age = now.timeIntervalSince(updatedAt)
-            var rows = ["\(name)\(plan.map { " (\($0))" } ?? "")  \(age < 60 ? "剛剛" : MetricLine.durationText(age) + " 前")更新"]
+            var rows = [L("\(name)\(plan.map { " (\($0))" } ?? "")  \(age < 60 ? "剛剛" : MetricLine.durationText(age) + " 前")更新", "\(name)\(plan.map { " (\($0))" } ?? "")  updated \(age < 60 ? "just now" : MetricLine.durationText(age) + " ago")")]
             let width = windows.map(\.label.count).max() ?? 0
             for w in windows {
                 let percent = String(format: "%3.0f%%", w.usedPercent)
-                let reset = w.isNotStarted ? "  可用" : w.isOutdated ? "  已重置，等待 App 更新"
-                    : w.resetsAt.map { "  \(MetricLine.durationText($0.timeIntervalSince(now))) 後重置" } ?? ""
-                rows.append("  \(w.label.padding(toLength: width, withPad: " ", startingAt: 0))  已用 \(percent)\(reset)")
+                let reset = w.isNotStarted ? L("  可用", "  available") : w.isOutdated ? L("  已重置，等待 App 更新", "  reset, waiting for the app to update")
+                    : w.resetsAt.map { L("  \(MetricLine.durationText($0.timeIntervalSince(now))) 後重置", "  resets in \(MetricLine.durationText($0.timeIntervalSince(now)))") } ?? ""
+                rows.append(L("  \(w.label.padding(toLength: width, withPad: " ", startingAt: 0))  已用 \(percent)\(reset)", "  \(w.label.padding(toLength: width, withPad: " ", startingAt: 0))  \(percent) used\(reset)"))
             }
             if let spend {
-                let today = spend.todayUSD.map { String(format: "今日 $%.2f，", $0) } ?? ""
-                rows.append("  本機花費（API 等效）\(today)" + String(format: "近 30 天 $%.2f", spend.monthUSD))
+                let today = spend.todayUSD.map { String(format: L("今日 $%.2f，", "today $%.2f, "), $0) } ?? ""
+                rows.append(L("  本機花費（API 等效）\(today)", "  Local spend (API equivalent) \(today)") + String(format: L("近 30 天 $%.2f", "last 30 days $%.2f"), spend.monthUSD))
             }
             return rows.joined(separator: "\n")
         }

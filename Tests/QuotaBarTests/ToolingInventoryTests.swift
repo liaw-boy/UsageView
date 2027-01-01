@@ -3,6 +3,8 @@ import XCTest
 @testable import QuotaBarCore
 
 final class ToolingInventoryTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private var home: URL!
 
     override func setUpWithError() throws {

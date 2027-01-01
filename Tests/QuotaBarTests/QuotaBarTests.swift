@@ -3,6 +3,8 @@ import XCTest
 @testable import QuotaBarCore
 
 final class QuotaBarTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
 
     // MARK: - 1. EndpointGuard (Zero-Quota Safety Guarantee)
 

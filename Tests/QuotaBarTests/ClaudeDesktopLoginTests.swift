@@ -38,6 +38,8 @@ private final class Transport: HTTPTransport, @unchecked Sendable {
 }
 
 final class ClaudeDesktopLoginTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private let now = Date()
 
     private func entry(_ token: String, expiresIn: TimeInterval = 3600) -> [String: Any] {

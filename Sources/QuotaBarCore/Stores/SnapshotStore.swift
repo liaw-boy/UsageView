@@ -55,7 +55,7 @@ public final class SnapshotStore: ObservableObject {
     static func rateLimitMessage(until: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "HH:mm"
-        return "官方暫時限流，約 \(f.string(from: until)) 自動重試"
+        return L("官方暫時限流，約 \(f.string(from: until)) 自動重試", "Rate limited by the provider, retrying around \(f.string(from: until))")
     }
 
     nonisolated static let defaultCacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -492,14 +492,14 @@ public final class SnapshotStore: ObservableObject {
             ],
             fetchedAt: now,
             planName: "Plus",
-            extraUsageText: "點數餘額 $12.80 · 320 點",
+            extraUsageText: L("點數餘額 $12.80 · 320 點", "Credits $12.80 · 320 left"),
             localSpend: LocalSpendSummary(todayCostUSD: 6.20, todayTokens: 1_120_000, weekCostUSD: 31.40, weekTokens: 5_900_000, monthCostUSD: 118.50, monthTokens: 21_400_000)
         )
         states[.opencode]?.snapshot = ProviderSnapshot(
             provider: .opencode,
             lines: [],
             fetchedAt: now,
-            planName: "本機花費",
+            planName: L("本機花費", "Local spend"),
             localSpend: LocalSpendSummary(todayCostUSD: 5.11, todayTokens: 1_200_000, weekCostUSD: 12.40, weekTokens: 3_100_000, monthCostUSD: 38.20, monthTokens: 9_800_000)
         )
         states[.antigravity]?.snapshot = ProviderSnapshot(

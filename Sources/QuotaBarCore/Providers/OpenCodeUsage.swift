@@ -11,10 +11,10 @@ public enum OpenCodeQuotaMode: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .spendOnly: "只看花費"
+        case .spendOnly: L("只看花費", "Spend only")
         case .go: "Go"
         case .goPlus: "Go Plus"
-        case .custom: "自訂"
+        case .custom: L("自訂", "Custom")
         }
     }
 
@@ -227,10 +227,10 @@ enum OpenCodeMapper {
 
     static func planName(_ config: OpenCodeQuotaConfig) -> String? {
         switch config.mode {
-        case .spendOnly: "本機花費"
-        case .go: "Go · 估算"
-        case .goPlus: "Go Plus · 估算"
-        case .custom: "自訂預算"
+        case .spendOnly: L("本機花費", "Local spend")
+        case .go: L("Go · 估算", "Go · estimate")
+        case .goPlus: L("Go Plus · 估算", "Go Plus · estimate")
+        case .custom: L("自訂預算", "Custom budget")
         }
     }
 }
@@ -252,7 +252,7 @@ struct OpenCodeRuntime: ProviderRuntime {
 
     func fetchResult() async throws -> ProviderFetchResult {
         guard OpenCodeDatabase.exists(at: databasePath) else {
-            throw ProviderError.notLoggedIn("找不到 OpenCode 資料庫，請先使用過一次 opencode")
+            throw ProviderError.notLoggedIn(L("找不到 OpenCode 資料庫，請先使用過一次 opencode", "No OpenCode database found. Use opencode once first."))
         }
         let now = Date()
         guard let records = OpenCodeDatabase.records(at: databasePath, since: now.addingTimeInterval(-OpenCodeMapper.weeklyWindow)) else {

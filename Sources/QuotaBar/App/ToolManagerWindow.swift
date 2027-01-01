@@ -20,7 +20,7 @@ struct ToolManagerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PageHeader(title: "工具管理", subtitle: "三個工具的 Skill、MCP、Plugin 與 Agent") {
+            PageHeader(title: L("工具管理", "Tools"), subtitle: L("三個工具的 Skill、MCP、Plugin 與 Agent", "Skills, MCP servers, plugins and agents")) {
                 headerActions
             }
             toolPicker
@@ -35,26 +35,26 @@ struct ToolManagerView: View {
         .overlay { if let busy { busyOverlay(busy) } }
         .toast($toast)
         .confirmationDialog(
-            pendingRemoval.map { "確定要移除「\($0.name)」？" } ?? "",
+            pendingRemoval.map { L("確定要移除「\($0.name)」？", "Remove “\($0.name)”?") } ?? "",
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
             titleVisibility: .visible
         ) {
             if let item = pendingRemoval {
-                Button("移除", role: .destructive) { Task { await perform("移除中…") { try await actions.remove(item) } } }
+                Button(L("移除", "Remove"), role: .destructive) { Task { await perform(L("移除中…", "Removing…")) { try await actions.remove(item) } } }
             }
-            Button("取消", role: .cancel) { pendingRemoval = nil }
+            Button(L("取消", "Cancel"), role: .cancel) { pendingRemoval = nil }
         } message: {
             if let item = pendingRemoval { Text(removalExplanation(item)) }
         }
         .alert(message?.title ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("好") { message = nil }
+            Button(L("好", "OK")) { message = nil }
         } message: {
             Text(message?.body ?? "")
         }
         .sheet(isPresented: $showingAdd) {
             AddSheet(tool: tool, kind: kind) { result in
                 showingAdd = false
-                if let result { Task { await perform("處理中…", work: result) } }
+                if let result { Task { await perform(L("處理中…", "Working…"), work: result) } }
             }
         }
     }
@@ -76,14 +76,14 @@ struct ToolManagerView: View {
             await reload()
             // Only what needs reading (a CLI's own output) stops the user; the rest is a passing note.
             if output.count <= 60, !output.contains("\n") {
-                toast = Toast(text: output.isEmpty ? "已完成" : output)
+                toast = Toast(text: output.isEmpty ? L("已完成", "Done") : output)
             } else {
-                message = ("完成", output)
+                message = (L("完成", "Done"), output)
             }
         } catch {
             pendingRemoval = nil
             await reload() // a failed command may still have changed something
-            message = ("失敗", error.localizedDescription)
+            message = (L("失敗", "Failed"), error.localizedDescription)
         }
     }
 
@@ -91,22 +91,22 @@ struct ToolManagerView: View {
         var lines: [String] = []
         switch actions.removalMethod(for: item) {
         case .trash:
-            lines.append("會移到「垃圾桶」，可以復原。")
+            lines.append(L("會移到「垃圾桶」，可以復原。", "It moves to the Trash, so you can restore it."))
             if let loc = item.location { lines.append((loc as NSString).abbreviatingWithTildeInPath) }
         case .cli(let command):
-            lines.append("會執行：\(command)")
+            lines.append(L("會執行：\(command)", "This runs: \(command)"))
         case .editOpenCodeConfig:
-            lines.append("會從 opencode.json 刪除這個設定（先自動備份原檔）。")
+            lines.append(L("會從 opencode.json 刪除這個設定（先自動備份原檔）。", "This deletes the entry from opencode.json (after a backup)."))
         case .none:
-            lines.append("無法從這裡移除。")
+            lines.append(L("無法從這裡移除。", "It can't be removed from here."))
         }
         if !item.sharedWith.isEmpty {
-            lines.append("注意：這個項目與 \(item.sharedWith.map(\.displayName).joined(separator: "、")) 共用，移除後那邊也會消失。")
+            lines.append(L("注意：這個項目與 \(item.sharedWith.map(\.displayName).joined(separator: "、")) 共用，移除後那邊也會消失。", "Note: this item is shared with \(item.sharedWith.map(\.displayName).joined(separator: ", ")) and will disappear there too."))
         }
         // OpenCode watches its config files and reloads automatically; the others need a restart.
         lines.append(item.tool == .opencode
-            ? "OpenCode 會自動重新載入設定，不需要重開（必要時用 /reload）。"
-            : "變更通常需要重新啟動 \(item.tool.displayName) 才會生效。")
+            ? L("OpenCode 會自動重新載入設定，不需要重開（必要時用 /reload）。", "OpenCode reloads its settings by itself (use /reload if needed).")
+            : L("變更通常需要重新啟動 \(item.tool.displayName) 才會生效。", "You usually need to restart \(item.tool.displayName) for this to take effect."))
         return lines.joined(separator: "\n")
     }
 
@@ -121,7 +121,7 @@ struct ToolManagerView: View {
                     HStack(spacing: 6) {
                         Text(t.displayName)
                         if missing {
-                            Text("未安裝").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
+                            Text(L("未安裝", "Not installed")).font(.note).foregroundStyle(Theme.ink.opacity(0.6))
                         }
                     }
                     .font(.figure)
@@ -176,7 +176,7 @@ struct ToolManagerView: View {
         HStack(spacing: 8) {
             if loading { ProgressView().controlSize(.small) }
             Button { Task { await reload() } } label: {
-                Label("重新掃描", systemImage: "arrow.clockwise")
+                Label(L("重新掃描", "Rescan"), systemImage: "arrow.clockwise")
                     .font(.control)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -187,7 +187,7 @@ struct ToolManagerView: View {
             .foregroundStyle(Theme.ink.opacity(0.85))
             if canAdd {
                 Button { showingAdd = true } label: {
-                    Label("新增", systemImage: "plus")
+                    Label(L("新增", "Add"), systemImage: "plus")
                         .font(.control)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -205,9 +205,9 @@ struct ToolManagerView: View {
     private var content: some View {
         let items = inventory.items(for: tool, kind: kind)
         if inventory.notInstalled.contains(tool) {
-            placeholder("找不到 \(tool.displayName) 的設定資料夾，看起來尚未安裝。")
+            placeholder(L("找不到 \(tool.displayName) 的設定資料夾，看起來尚未安裝。", "No settings folder for \(tool.displayName). It doesn't seem to be installed."))
         } else if items.isEmpty {
-            placeholder("沒有已安裝的 \(kind.title)。")
+            placeholder(L("沒有已安裝的 \(kind.title)。", "Nothing installed under \(kind.title)."))
         } else {
             ScrollView {
                 LazyVStack(spacing: 10) {
@@ -231,10 +231,10 @@ struct ToolManagerView: View {
     /// Manageable items first, then read-only ones by where they come from.
     static func grouped(_ items: [ToolingItem]) -> [(title: String, readOnly: Bool, items: [ToolingItem])] {
         let order: [(title: String, readOnly: Bool, match: (String?) -> Bool)] = [
-            ("可管理", false, { $0 == nil }),
-            ("來自 Plugin（唯讀）", true, { $0?.hasPrefix("Plugin") == true }),
-            ("來自專案（唯讀）", true, { $0?.hasPrefix("專案") == true }),
-            ("其他來源（唯讀）", true, { _ in true }),
+            (L("可管理", "Can be managed"), false, { $0 == nil }),
+            (L("來自 Plugin（唯讀）", "From plugins (read-only)"), true, { $0?.hasPrefix("Plugin") == true }),
+            (L("來自專案（唯讀）", "From projects (read-only)"), true, { $0.map { $0.hasPrefix("專案") || $0.hasPrefix("Project") } == true }), // untranslated
+            (L("其他來源（唯讀）", "Other sources (read-only)"), true, { _ in true }),
         ]
         var rest = items
         return order.compactMap { g in
@@ -273,10 +273,10 @@ struct ToolManagerView: View {
                         .lineLimit(1)
                     statusBadge(item.status)
                     if let source = item.source {
-                        badge(source, tint: Theme.ink.opacity(0.65)).help("唯讀：請到來源處管理")
+                        badge(source, tint: Theme.ink.opacity(0.65)).help(L("唯讀：請到來源處管理", "Read-only: manage it where it comes from"))
                     }
                     ForEach(item.sharedWith) { other in
-                        badge("與 \(other.displayName) 共用", tint: Theme.accent(.antigravity))
+                        badge(L("與 \(other.displayName) 共用", "Shared with \(other.displayName)"), tint: Theme.accent(.antigravity))
                     }
                 }
                 if !item.detail.isEmpty {
@@ -296,23 +296,23 @@ struct ToolManagerView: View {
             Spacer(minLength: 4)
 
             if actions.canAuthorize(item) {
-                iconButton("key.fill", help: "在「終端機」開始 OAuth 授權") {
-                    Task { await perform("開啟終端機…") { try actions.authorize(item) } }
+                iconButton("key.fill", help: L("在「終端機」開始 OAuth 授權", "Start OAuth authorization in Terminal")) {
+                    Task { await perform(L("開啟終端機…", "Opening Terminal…")) { try actions.authorize(item) } }
                 }
             }
             if actions.canToggle(item) {
                 iconButton(item.status == .enabled ? "pause.circle" : "play.circle",
-                           help: item.status == .enabled ? "停用" : "啟用") {
-                    Task { await perform("套用中…") { try await actions.setEnabled(item, enabled: item.status != .enabled) } }
+                           help: item.status == .enabled ? L("停用", "Off") : L("啟用", "On")) {
+                    Task { await perform(L("套用中…", "Applying…")) { try await actions.setEnabled(item, enabled: item.status != .enabled) } }
                 }
             }
             if let loc = item.location {
-                iconButton("folder", help: "在 Finder 顯示") {
+                iconButton("folder", help: L("在 Finder 顯示", "Show in Finder")) {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: loc)])
                 }
             }
             if actions.removalMethod(for: item) != nil {
-                iconButton("trash", help: "移除", tint: Theme.critical) {
+                iconButton("trash", help: L("移除", "Remove"), tint: Theme.critical) {
                     pendingRemoval = item
                 }
             }
@@ -340,8 +340,8 @@ struct ToolManagerView: View {
     @ViewBuilder
     private func statusBadge(_ s: ToolingStatus) -> some View {
         switch s {
-        case .enabled: badge("啟用", tint: Theme.positive)
-        case .disabled: badge("停用", tint: Theme.ink.opacity(0.65))
+        case .enabled: badge(L("啟用", "On"), tint: Theme.positive)
+        case .disabled: badge(L("停用", "Off"), tint: Theme.ink.opacity(0.65))
         case .unknown: EmptyView()
         }
     }
@@ -396,30 +396,30 @@ private struct AddSheet: View {
 
             switch kind {
             case .skill:
-                Text("選擇一個包含 SKILL.md 的資料夾，會複製到 \(tool.displayName) 的 skills 資料夾（不覆蓋同名項目）。")
+                Text(L("選擇一個包含 SKILL.md 的資料夾，會複製到 \(tool.displayName) 的 skills 資料夾（不覆蓋同名項目）。", "Choose a folder that contains SKILL.md. It is copied to \(tool.displayName)'s skills folder (nothing is overwritten)."))
                     .font(.note).foregroundStyle(Theme.ink.opacity(0.7))
-                Button("選擇資料夾…") { pickFolder() }
+                Button(L("選擇資料夾…", "Choose Folder…")) { pickFolder() }
             case .plugin:
-                field("套件", text: $spec, prompt: tool == .opencode ? "npm 套件或 Git 指定字串" : "plugin@marketplace")
-                Text(tool == .opencode ? "會執行 opencode plugin add" : "會執行 claude plugin install")
+                field(L("套件", "Package"), text: $spec, prompt: tool == .opencode ? L("npm 套件或 Git 指定字串", "npm package or Git spec") : "plugin@marketplace")
+                Text(tool == .opencode ? L("會執行 opencode plugin add", "Runs opencode plugin add") : L("會執行 claude plugin install", "Runs claude plugin install"))
                     .font(.note).foregroundStyle(Theme.ink.opacity(0.6))
             case .mcp:
-                field("名稱", text: $name, prompt: "my-server")
+                field(L("名稱", "Name"), text: $name, prompt: "my-server")
                 Picker("", selection: $isRemote) {
-                    Text("遠端 (HTTP)").tag(true)
-                    Text("本機 (stdio)").tag(false)
+                    Text(L("遠端 (HTTP)", "Remote (HTTP)")).tag(true)
+                    Text(L("本機 (stdio)", "Local (stdio)")).tag(false)
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 if isRemote {
-                    field("網址", text: $url, prompt: "https://example.com/mcp")
-                    field("標頭（選填，一行一個 Key: Value）", text: $pairs, prompt: "Authorization: Bearer …", multiline: true)
+                    field(L("網址", "URL"), text: $url, prompt: "https://example.com/mcp")
+                    field(L("標頭（選填，一行一個 Key: Value）", "Headers (optional, one Key: Value per line)"), text: $pairs, prompt: "Authorization: Bearer …", multiline: true)
                 } else {
-                    field("指令", text: $command, prompt: "npx -y some-mcp-server")
-                    field("環境變數（選填，一行一個 KEY=value）", text: $pairs, prompt: "API_KEY=…", multiline: true)
+                    field(L("指令", "Command"), text: $command, prompt: "npx -y some-mcp-server")
+                    field(L("環境變數（選填，一行一個 KEY=value）", "Environment variables (optional, one KEY=value per line)"), text: $pairs, prompt: "API_KEY=…", multiline: true)
                 }
                 Text(tool == .opencode
-                     ? "建議填 {env:MY_TOKEN} 這種環境變數參照，不要把金鑰寫進設定檔。遠端伺服器多半支援 OAuth，可先留空再用鑰匙按鈕授權。金鑰不要放在網址或指令裡，OpenCode 會把它們寫進紀錄檔。"
-                     : "UsageView 不會儲存或顯示機密值，但 \(tool.displayName) 會以明文存進自己的設定檔。請盡量用可隨時撤銷的 token。")
+                     ? L("建議填 {env:MY_TOKEN} 這種環境變數參照，不要把金鑰寫進設定檔。遠端伺服器多半支援 OAuth，可先留空再用鑰匙按鈕授權。金鑰不要放在網址或指令裡，OpenCode 會把它們寫進紀錄檔。", "Use a reference such as {env:MY_TOKEN} rather than writing a key into the settings file. Most remote servers support OAuth: leave this empty and use the key button afterwards. Never put keys in the URL or command, because OpenCode writes those to its log.")
+                     : L("UsageView 不會儲存或顯示機密值，但 \(tool.displayName) 會以明文存進自己的設定檔。請盡量用可隨時撤銷的 token。", "UsageView never stores or shows secrets, but \(tool.displayName) saves them as plain text in its own settings file. Use a token you can revoke."))
                     .font(.note).foregroundStyle(Theme.ink.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
             case .agent:
@@ -432,9 +432,9 @@ private struct AddSheet: View {
 
             HStack {
                 Spacer()
-                Button("取消") { done(nil) }
+                Button(L("取消", "Cancel")) { done(nil) }
                 if kind != .skill {
-                    Button("新增") { submit() }.keyboardShortcut(.defaultAction)
+                    Button(L("新增", "Add")) { submit() }.keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -444,7 +444,7 @@ private struct AddSheet: View {
     }
 
     private var title: String {
-        "新增 \(tool.displayName) 的 \(kind.title)"
+        L("新增 \(tool.displayName) 的 \(kind.title)", "Add to \(tool.displayName): \(kind.title)")
     }
 
     @ViewBuilder
@@ -468,7 +468,7 @@ private struct AddSheet: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "安裝"
+        panel.prompt = L("安裝", "Install")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         let t = tool
         done({ try ToolingActions().installSkill(from: folder, for: t) })

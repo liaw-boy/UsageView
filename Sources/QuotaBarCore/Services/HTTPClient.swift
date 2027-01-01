@@ -107,10 +107,10 @@ public enum ProviderError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .notLoggedIn(let m), .unauthorized(let m), .notAvailable(let m): m
-        case .rateLimited: "請求太頻繁，稍後自動重試"
-        case .http(let code): "伺服器回應 HTTP \(code)"
-        case .parse: "無法解析回應"
-        case .timeout: "更新逾時（120 秒）"
+        case .rateLimited: L("請求太頻繁，稍後自動重試", "Too many requests, retrying later")
+        case .http(let code): L("伺服器回應 HTTP \(code)", "The server answered HTTP \(code)")
+        case .parse: L("無法解析回應", "Could not read the response")
+        case .timeout: L("更新逾時（120 秒）", "The update timed out (120 s)")
         }
     }
 

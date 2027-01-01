@@ -93,7 +93,7 @@ public enum ToolingScanner {
     private static func json(_ url: URL, warnings: inout [String]) -> [String: Any]? {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         guard let obj = JSONCText.object(text) else {
-            warnings.append("無法解析 \(url.lastPathComponent)（格式錯誤）")
+            warnings.append(L("無法解析 \(url.lastPathComponent)（格式錯誤）", "Could not read \(url.lastPathComponent) (malformed)"))
             return nil
         }
         return obj
@@ -248,7 +248,7 @@ public enum ToolingScanner {
                 name = spec
             }
             inv.items.append(ToolingItem(tool: .opencode, kind: .plugin, name: name,
-                                         detail: isFile ? "本機檔案" : "套件", location: path,
+                                         detail: isFile ? L("本機檔案", "Local file") : L("套件", "Package"), location: path,
                                          status: .enabled, sharedWith: [], spec: spec))
         }
 
@@ -257,7 +257,7 @@ public enum ToolingScanner {
         for file in (try? FileManager.default.contentsOfDirectory(at: pluginsDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         where ["js", "ts"].contains(file.pathExtension) {
             inv.items.append(ToolingItem(tool: .opencode, kind: .plugin, name: file.lastPathComponent,
-                                         detail: "plugins/ 資料夾自動載入", location: file.path,
+                                         detail: L("plugins/ 資料夾自動載入", "Loaded from the plugins/ folder"), location: file.path,
                                          status: .enabled, sharedWith: []))
         }
 
@@ -309,7 +309,7 @@ public enum ToolingScanner {
         // Project-scoped MCP: per-project entries in ~/.claude.json and each project's shared `.mcp.json`. Read-only.
         if let projects = userCfg?["projects"] as? [String: Any] {
             for (path, value) in projects {
-                let source = "專案 · \((path as NSString).lastPathComponent)"
+                let source = L("專案 · \((path as NSString).lastPathComponent)", "Project · \((path as NSString).lastPathComponent)")
                 let proj = value as? [String: Any] ?? [:]
                 let disabledLocal = Set(proj["disabledMcpServers"] as? [String] ?? [])
                 appendMCP(proj["mcpServers"] as? [String: Any] ?? [:], location: userJSON.path, source: source, spec: path,
@@ -337,7 +337,7 @@ public enum ToolingScanner {
             for s in skills(in: bucket) where syncedNames.insert(s.name).inserted {
                 var item = ToolingItem(tool: .claudeCode, kind: .skill, name: s.name, detail: s.description,
                                        location: s.path, status: .enabled, sharedWith: [])
-                item.source = "claude.ai 同步"
+                item.source = L("claude.ai 同步", "Synced from claude.ai")
                 inv.items.append(item)
             }
         }

@@ -20,6 +20,8 @@ private struct FailingRuntime: ProviderRuntime {
 }
 
 final class RetryBackoffTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     @MainActor
     private func makeStore(_ attempts: Attempts, error: ProviderError, restoreDelay: TimeInterval = 2) -> SnapshotStore {
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
@@ -249,6 +251,8 @@ private struct OkRuntime: ProviderRuntime {
 }
 
 final class RefreshIntervalTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     @MainActor
     private func attempts(for id: ProviderID, snapshotAgeMinutes: Double, manual: Bool = false) async -> Int {
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
@@ -285,6 +289,8 @@ final class RefreshIntervalTests: XCTestCase {
 }
 
 final class ClaudeStatusLineLimitsTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     func testMapperReadsStatusLineFile() throws {
         let body: [String: Any] = [
             "written_at": 1_800_000_000,
@@ -403,6 +409,8 @@ private final class ScriptedRuntime: ProviderRuntime, @unchecked Sendable {
 }
 
 final class ExpiredLoginTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     /// Learning that the login expired during a 429 pause must not leave the renewed login waiting for that pause.
     @MainActor
     func testAnExpiredLoginEndsTheRateLimitPause() async throws {

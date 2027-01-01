@@ -19,6 +19,8 @@ private struct CountingRuntime: ProviderRuntime {
 }
 
 final class NetworkRecoveryTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
 
     /// Writes a cache whose snapshot is `age` seconds old, so the store considers the provider due (or not).
     @MainActor
@@ -106,6 +108,8 @@ final class NetworkRecoveryTests: XCTestCase {
 }
 
 final class StaleErrorVisibilityTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private func state(error: String?, hasSnapshot: Bool) -> ProviderState {
         var s = ProviderState()
         s.error = error

@@ -3,6 +3,8 @@ import XCTest
 @testable import QuotaBarCore
 
 final class QuotaAlertTests: XCTestCase {
+    override class func setUp() { AppLanguage.isEnglish = false } // the expected texts are the Chinese ones
+
     private let now = Date(timeIntervalSince1970: 1_907_335_800)
 
     /// A 5-hour meter `elapsed` hours into its window.

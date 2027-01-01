@@ -104,10 +104,10 @@ public struct MetricLine: Codable, Sendable, Identifiable, Equatable {
         guard elapsed >= 0.05, elapsed < 1.0 else { return nil }
 
         if let left = secondsToExhaustion(now: now) {
-            return ("~\(Self.durationText(left)) 後耗盡", true)
+            return (L("~\(Self.durationText(left)) 後耗盡", "Runs out in ~\(Self.durationText(left))"), true)
         } else {
             let spare = max(0, Int((100.0 - usedPercent / elapsed).rounded()))
-            return ("預計剩 ~\(spare)%", false)
+            return (L("預計剩 ~\(spare)%", "~\(spare)% left at reset"), false)
         }
     }
 }
@@ -360,16 +360,16 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
     /// What the menu bar item says in words, for its tooltip and VoiceOver: "Claude：5 小時剩餘 72%，每週剩餘 86%".
     public func summary(showRemaining: Bool, now: Date = Date()) -> String {
         var parts: [String] = []
-        for (name, kind) in [("5 小時", WindowKind.session), ("每週", .weekly)] {
+        for (name, kind) in [(L("5 小時", "5-hour"), WindowKind.session), (L("每週", "weekly"), .weekly)] {
             guard let line = primaryLine(kind) else { continue }
             // OpenCode's "reset" only means its oldest record expired: the rest of the usage still counts.
-            if provider != .opencode, line.isWaitingForNewWindow(now: now) { parts.append("\(name)已重置、待更新"); continue }
+            if provider != .opencode, line.isWaitingForNewWindow(now: now) { parts.append(L("\(name)已重置、待更新", "\(name) has reset, waiting for an update")); continue }
             let used = line.usedPercent
             let shown = showRemaining ? max(0, 100 - used) : used
-            parts.append("\(name)\(showRemaining ? "剩餘" : "已用") \(Int(shown.rounded()))%")
+            parts.append(L("\(name)\(showRemaining ? "剩餘" : "已用") \(Int(shown.rounded()))%", "\(name) \(Int(shown.rounded()))% \(showRemaining ? "left" : "used")"))
         }
-        if parts.isEmpty, let today = localSpend?.todayCostUSD { parts = [String(format: "今日花費 $%.2f", today)] }
-        return "\(provider.displayName)：\(parts.isEmpty ? "尚無資料" : parts.joined(separator: "，"))"
+        if parts.isEmpty, let today = localSpend?.todayCostUSD { parts = [String(format: L("今日花費 $%.2f", "$%.2f spent today"), today)] }
+        return L("\(provider.displayName)：\(parts.isEmpty ? "尚無資料" : parts.joined(separator: "，"))", "\(provider.displayName): \(parts.isEmpty ? "no data yet" : parts.joined(separator: ", "))")
     }
 
     /// True when the primary window of `kind` has less than or equal to 1 hour (3600s) remaining before reset.

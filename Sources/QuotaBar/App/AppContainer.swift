@@ -40,21 +40,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         main.items = [
             submenu("UsageView", [
-                ("設定…", #selector(openSettings), ","),
-                ("隱藏 UsageView", #selector(NSApplication.hide(_:)), "h"),
-                ("結束 UsageView", #selector(NSApplication.terminate(_:)), "q")
+                (L("設定…", "Settings…"), #selector(openSettings), ","),
+                (L("隱藏 UsageView", "Hide UsageView"), #selector(NSApplication.hide(_:)), "h"),
+                (L("結束 UsageView", "Quit UsageView"), #selector(NSApplication.terminate(_:)), "q")
             ]),
-            submenu("編輯", [
-                ("還原", Selector(("undo:")), "z"),
-                ("重做", Selector(("redo:")), "Z"),
-                ("剪下", #selector(NSText.cut(_:)), "x"),
-                ("拷貝", #selector(NSText.copy(_:)), "c"),
-                ("貼上", #selector(NSText.paste(_:)), "v"),
-                ("全選", #selector(NSText.selectAll(_:)), "a")
+            submenu(L("編輯", "Edit"), [
+                (L("還原", "Undo"), Selector(("undo:")), "z"),
+                (L("重做", "Redo"), Selector(("redo:")), "Z"),
+                (L("剪下", "Cut"), #selector(NSText.cut(_:)), "x"),
+                (L("拷貝", "Copy"), #selector(NSText.copy(_:)), "c"),
+                (L("貼上", "Paste"), #selector(NSText.paste(_:)), "v"),
+                (L("全選", "Select All"), #selector(NSText.selectAll(_:)), "a")
             ]),
-            submenu("視窗", [
-                ("關閉", #selector(NSWindow.performClose(_:)), "w"),
-                ("縮到最小", #selector(NSWindow.performMiniaturize(_:)), "m")
+            submenu(L("視窗", "Window"), [
+                (L("關閉", "Close"), #selector(NSWindow.performClose(_:)), "w"),
+                (L("縮到最小", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m")
             ])
         ]
         return main
@@ -94,6 +94,7 @@ final class AppContainer {
     private var bridgeCancellable: AnyCancellable?
     private var bridgeRetry: AnyCancellable?
     private var shortcutCancellable: AnyCancellable?
+    private var languageCancellable: AnyCancellable?
 
     init() {
         store = SnapshotStore(settings: settings, network: NetworkMonitor(), fetchIncident: ServiceStatus.fetch)
@@ -106,6 +107,11 @@ final class AppContainer {
             if !self.statusItem.togglePopoverFromMenuBar() { self.floatingBall.toggleDashboard() }
         }
         shortcutCancellable = settings.$panelShortcut.removeDuplicates().sink { GlobalHotKey.shared.shortcut = $0 }
+        languageCancellable = settings.$language.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+            NSApp.mainMenu = AppDelegate.makeMainMenu()
+            // Its plan name is text of ours and the read is local; the others follow with their next update.
+            Task { await self?.store.refreshNow(.opencode) }
+        }
         // Only fetches providers that have no cached snapshot or whose persisted `fetchedAt` has exceeded `refreshMinutes`.
         // Restarting the app never re-fetches fresh cached providers!
         Task { await store.refresh(manual: false) }
@@ -214,16 +220,16 @@ final class QuotaNotifier {
 
     private func notify(_ alert: QuotaAlert, provider id: ProviderID, line: MetricLine, now: Date) {
         guard claim(alert, provider: id, line: line, now: now) else { return }
-        let used = "\(line.label) 已使用 \(Int(line.usedPercent.rounded()))%"
+        let used = L("\(line.label) 已使用 \(Int(line.usedPercent.rounded()))%", "\(line.label) \(Int(line.usedPercent.rounded()))% used")
         switch alert {
         case .nearLimit(let threshold):
-            send(title: "\(id.displayName) 額度提醒", body: "\(used)（超過 \(threshold)%）")
+            send(title: L("\(id.displayName) 額度提醒", "\(id.displayName) quota alert"), body: L("\(used)（超過 \(threshold)%）", "\(used) (over \(threshold)%)"))
         case .runningOutEarly(let seconds):
-            send(title: "\(id.displayName) 用得比較快",
-                 body: "\(used)，照目前速度約 \(MetricLine.durationText(seconds)) 後用完，早於重置時間")
+            send(title: L("\(id.displayName) 用得比較快", "\(id.displayName) is going fast"),
+                 body: L("\(used)，照目前速度約 \(MetricLine.durationText(seconds)) 後用完，早於重置時間", "\(used). At this pace it runs out in about \(MetricLine.durationText(seconds)), before it resets."))
         case .weeklyUnused(let seconds):
-            send(title: "\(id.displayName) 每週額度還沒用完",
-                 body: "\(line.label) 還剩 \(Int(line.remainingPercent.rounded()))%，約 \(MetricLine.durationText(seconds)) 後重置")
+            send(title: L("\(id.displayName) 每週額度還沒用完", "\(id.displayName) weekly quota is going unused"),
+                 body: L("\(line.label) 還剩 \(Int(line.remainingPercent.rounded()))%，約 \(MetricLine.durationText(seconds)) 後重置", "\(line.label) has \(Int(line.remainingPercent.rounded()))% left and resets in about \(MetricLine.durationText(seconds))"))
         case .refilled:
             break // needs the reading from before the refill: see notifyRefill
         }
@@ -242,8 +248,8 @@ final class QuotaNotifier {
 
     private func notifyRefill(provider id: ProviderID, before: MetricLine, availablePercent: Double, now: Date) {
         guard claim(.refilled, provider: id, line: before, now: now) else { return }
-        send(title: "\(id.displayName) 額度已滿血復活！",
-             body: "\(before.label) 已重置（\(Int(availablePercent.rounded()))% 可用），可以繼續開工了！")
+        send(title: L("\(id.displayName) 額度已滿血復活！", "\(id.displayName) quota is back!"),
+             body: L("\(before.label) 已重置（\(Int(availablePercent.rounded()))% 可用），可以繼續開工了！", "\(before.label) has reset (\(Int(availablePercent.rounded()))% available). Back to work!"))
     }
 
     /// Recorded on disk, so relaunching the app doesn't repeat a notification.
@@ -316,7 +322,7 @@ enum DocsImageExporter {
 
         // 2. Settings Preview: the settings page of the main window
         let settingsPage = VStack(alignment: .leading, spacing: 20) {
-            PageHeader(title: "設定", subtitle: "追蹤、顯示位置、更新頻率與版本") { EmptyView() }
+            PageHeader(title: L("設定", "Settings"), subtitle: L("追蹤、顯示位置、更新頻率與版本", "Tracking, where to show it, refresh and version")) { EmptyView() }
             SettingsView(store: store, settings: settings, updater: updater)
         }
         .pageFrame()
@@ -359,25 +365,25 @@ private struct MenuBarShowcaseBanner: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 showcaseTile(
-                    title: "① 品牌圖示 · 雙行 (5H + 7D)",
-                    subtitle: "預設模式 · 清楚標示 5H 與 7D 剩餘 %",
+                    title: L("① 品牌圖示 · 雙行 (5H + 7D)", "① Logo · two lines (5H + 7D)"),
+                    subtitle: L("預設模式 · 清楚標示 5H 與 7D 剩餘 %", "Default · shows 5H and 7D % left"),
                     settings: makeSettings(mode: .single, metric: .sessionAndWeekly, icon: .logo, single: .claude)
                 )
                 showcaseTile(
-                    title: "② 品牌圖示 · 單行 (僅 5H)",
-                    subtitle: "極簡模式 · 固定寬度輪播不跳動",
+                    title: L("② 品牌圖示 · 單行 (僅 5H)", "② Logo · one line (5H only)"),
+                    subtitle: L("極簡模式 · 固定寬度輪播不跳動", "Minimal · fixed width, no jumping"),
                     settings: makeSettings(mode: .single, metric: .sessionOnly, icon: .logo, single: .claude)
                 )
             }
             HStack(spacing: 12) {
                 showcaseTile(
-                    title: "③ 進度圓環模式",
-                    subtitle: "高對比圓環搭配中心品牌色點",
+                    title: L("③ 進度圓環模式", "③ Ring"),
+                    subtitle: L("高對比圓環搭配中心品牌色點", "High contrast ring with a brand color dot"),
                     settings: makeSettings(mode: .single, metric: .sessionAndWeekly, icon: .ring, single: .codex)
                 )
                 showcaseTile(
-                    title: "④ 動態顏色警示（重置 <1h / 快耗盡）",
-                    subtitle: "平常白色 · 剩 1h 內品牌色 · 快耗盡黃/紅",
+                    title: L("④ 動態顏色警示（重置 <1h / 快耗盡）", "④ Color alerts (reset <1h / almost out)"),
+                    subtitle: L("平常白色 · 剩 1h 內品牌色 · 快耗盡黃/紅", "White · brand color under 1h · yellow/red when low"),
                     settings: makeSettings(mode: .single, metric: .sessionAndWeekly, icon: .logo, single: .antigravity)
                 )
             }

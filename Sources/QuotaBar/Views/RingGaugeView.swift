@@ -94,9 +94,9 @@ enum Theme {
 
     static func updatedText(_ date: Date) -> String {
         let secs = max(0, Int(Date().timeIntervalSince(date)))
-        if secs < 60 { return "剛剛更新" }
-        if secs < 3600 { return "更新於 \(secs / 60) 分鐘前" }
-        return "更新於 \(secs < 48 * 3600 ? "\(secs / 3600) 小時" : "\(secs / 86400) 天")前"
+        if secs < 60 { return L("剛剛更新", "Updated just now") }
+        if secs < 3600 { return L("更新於 \(secs / 60) 分鐘前", "Updated \(secs / 60)m ago") }
+        return L("更新於 \(secs < 48 * 3600 ? "\(secs / 3600) 小時" : "\(secs / 86400) 天")前", "Updated \(secs < 48 * 3600 ? "\(secs / 3600)h" : "\(secs / 86400)d") ago")
     }
 }
 
@@ -278,7 +278,7 @@ struct DualRingGauge: View {
                         .monospacedDigit()
                         .rolling(headlineUsed.map { showRemaining ? 100 - $0 : $0 } ?? 0)
                     if headlineUsed != nil {
-                        Text(showRemaining ? "剩餘" : "已用")
+                        Text(showRemaining ? L("剩餘", "left") : L("已用", "used"))
                             .font(.system(size: size * 0.13, weight: .semibold, design: .rounded))
                             .foregroundStyle(Theme.ink.opacity(0.65))
                     }

@@ -9,9 +9,9 @@ public enum MultiProviderDisplayMode: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .all: "全部"
-        case .single: "單一"
-        case .carousel: "輪播"
+        case .all: L("全部", "All")
+        case .single: L("單一", "Single")
+        case .carousel: L("輪播", "Rotate")
         }
     }
 
@@ -31,8 +31,8 @@ public enum MenuBarMetricMode: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .sessionOnly: "僅 5 小時"
-        case .sessionAndWeekly: "5 小時 + 7 天"
+        case .sessionOnly: L("僅 5 小時", "5 hours only")
+        case .sessionAndWeekly: L("5 小時 + 7 天", "5 hours + 7 days")
         }
     }
 }
@@ -44,8 +44,8 @@ public enum MenuBarIconStyle: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .logo: "品牌圖示"
-        case .ring: "進度圓環"
+        case .logo: L("品牌圖示", "Logo")
+        case .ring: L("進度圓環", "Ring")
         }
     }
 }
@@ -57,8 +57,8 @@ public enum FloatingBallStyle: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .orb: "圓球"
-        case .pill: "膠囊"
+        case .orb: L("圓球", "Orb")
+        case .pill: L("膠囊", "Pill")
         }
     }
 }
@@ -76,6 +76,13 @@ public struct StripSettings: Equatable, Sendable {
 @MainActor
 public final class SettingsStore: ObservableObject {
     private let defaults: UserDefaults
+
+    @Published public var language: AppLanguage {
+        didSet {
+            defaults.set(language.rawValue, forKey: AppLanguage.settingKey)
+            AppLanguage.isEnglish = language.isEnglish()
+        }
+    }
 
     @Published public var refreshMinutes: Int {
         didSet { defaults.set(refreshMinutes, forKey: "refreshMinutes") }
@@ -232,6 +239,7 @@ public final class SettingsStore: ObservableObject {
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        language = AppLanguage(rawValue: defaults.string(forKey: AppLanguage.settingKey) ?? "") ?? .system
         let m = defaults.integer(forKey: "refreshMinutes")
         refreshMinutes = max(m == 0 ? 5 : m, Self.minimumRefreshMinutes)
         showRemaining = defaults.bool(forKey: "showRemaining")

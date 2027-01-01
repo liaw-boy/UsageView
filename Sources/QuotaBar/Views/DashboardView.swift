@@ -27,6 +27,7 @@ struct DashboardView: View {
             .fixedSize(horizontal: true, vertical: true)
             .background(Theme.panelBackground)
             .environment(\.gaugeReveal, controller.gaugeReveal)
+            .interfaceLanguage(settings.language)
         }
     }
 
@@ -56,7 +57,7 @@ struct DashboardView: View {
                             HStack(spacing: 3) {
                                 Image(systemName: "arrow.down.circle.fill")
                                     .font(.system(size: 11, weight: .bold))
-                                Text("有新版 v\(newVer)")
+                                Text(L("有新版 v\(newVer)", "Get v\(newVer)"))
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
@@ -67,7 +68,7 @@ struct DashboardView: View {
                             .background(Theme.positiveFill, in: Capsule())
                         }
                         .buttonStyle(PressableButtonStyle())
-                        .help("點擊立即自動下載並更新至 v\(newVer)")
+                        .help(L("點擊立即自動下載並更新至 v\(newVer)", "Click to download and install v\(newVer)"))
                     }
                 }
                 Text(updatedSubtitle)
@@ -80,7 +81,7 @@ struct DashboardView: View {
             Button {
                 settings.showRemaining.toggle()
             } label: {
-                Text(settings.showRemaining ? "剩餘 %" : "已用 %")
+                Text(settings.showRemaining ? L("剩餘 %", "% left") : L("已用 %", "% used"))
                     .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.90))
                     .padding(.horizontal, 8.5)
@@ -89,7 +90,7 @@ struct DashboardView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(PressableButtonStyle())
-            .help("點擊切換「已用 %」與「剩餘 %」")
+            .help(L("點擊切換「已用 %」與「剩餘 %」", "Click to switch between % used and % left"))
 
             Button {
                 Task {
@@ -113,20 +114,20 @@ struct DashboardView: View {
                     .overlay(Circle().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(PressableButtonStyle())
-            .help("立即重新整理（⌘R）")
-            .accessibilityLabel(store.isRefreshing ? "重新整理中" : justRefreshed ? "已更新" : "立即重新整理")
+            .help(L("立即重新整理（⌘R）", "Refresh now (⌘R)"))
+            .accessibilityLabel(store.isRefreshing ? L("重新整理中", "Refreshing") : justRefreshed ? L("已更新", "Updated") : L("立即重新整理", "Refresh Now"))
             .keyboardShortcut("r")
         }
     }
 
     private var syncInterval: String {
-        "每 \(settings.refreshMinutes)m 自動同步"
+        L("每 \(settings.refreshMinutes)m 自動同步", "every \(settings.refreshMinutes)m")
     }
 
     private var updatedSubtitle: String {
-        guard let date = store.lastUpdated else { return "唯讀查詢 · \(syncInterval)" }
+        guard let date = store.lastUpdated else { return L("唯讀查詢 · \(syncInterval)", "Read-only · \(syncInterval)") }
         let stale = Date().timeIntervalSince(date) >= 3600
-        return "\(Theme.updatedText(date)) · \(stale ? "點擊右上立即重試" : syncInterval)"
+        return L("\(Theme.updatedText(date)) · \(stale ? "點擊右上立即重試" : syncInterval)", "\(Theme.updatedText(date)) · \(stale ? "press refresh to retry" : syncInterval)")
     }
 
     // MARK: - Cards Content (Always shows all enabled panel providers)
@@ -139,10 +140,10 @@ struct DashboardView: View {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 20))
                     .foregroundStyle(Theme.ink.opacity(0.6))
-                Text("目前未勾選任何面板顯示服務")
+                Text(L("目前未勾選任何面板顯示服務", "No service is set to show in the panel"))
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Theme.ink.opacity(0.85))
-                Button("前往設定調整") {
+                Button(L("前往設定調整", "Open Settings")) {
                     controller.openMainWindow(.settings)
                 }
                 .buttonStyle(PressableButtonStyle())
@@ -183,16 +184,19 @@ struct DashboardView: View {
     @State private var sharedDashboardToast = false
     @State private var justRefreshed = false
 
+    /// The English words are wider and the six buttons share one row.
+    private var footerTextSize: CGFloat { AppLanguage.isEnglish ? 11.5 : 12.5 }
+
     private var footer: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: AppLanguage.isEnglish ? 4 : 5) {
             Button {
                 controller.openMainWindow(.settings)
             } label: {
                 HStack(spacing: 3.5) {
                     Image(systemName: "slider.horizontal.3")
-                    Text("設定")
+                    Text(L("設定", "Settings"))
                 }
-                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                .font(.system(size: footerTextSize, weight: .semibold, design: .rounded))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(Theme.ink.opacity(0.85))
@@ -202,7 +206,7 @@ struct DashboardView: View {
                 .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
             }
             .buttonStyle(PressableButtonStyle())
-            .help("開啟設定（⌘,）")
+            .help(L("開啟設定（⌘,）", "Open Settings (⌘,)"))
             .keyboardShortcut(",")
 
             if !store.panelProviders.isEmpty {
@@ -212,8 +216,8 @@ struct DashboardView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "chart.bar.xaxis")
                             .font(.system(size: 11.5))
-                        Text("統計表")
-                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        Text(L("統計表", "Stats"))
+                            .font(.system(size: footerTextSize, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -224,7 +228,7 @@ struct DashboardView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
                 .buttonStyle(PressableButtonStyle())
-                .help("查看 Token 與花費統計表（當日 · 週 · 月）")
+                .help(L("查看 Token 與花費統計表（當日 · 週 · 月）", "Tokens and spend by day, week and month"))
 
                 Button {
                     controller.openMainWindow(.conversations)
@@ -232,8 +236,8 @@ struct DashboardView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "bubble.left.and.bubble.right")
                             .font(.system(size: 11.5))
-                        Text("對話管理")
-                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        Text(L("對話管理", "Chats"))
+                            .font(.system(size: footerTextSize, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -244,7 +248,7 @@ struct DashboardView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
                 .buttonStyle(PressableButtonStyle())
-                .help("管理本地對話紀錄與釋放硬碟空間")
+                .help(L("管理本地對話紀錄與釋放硬碟空間", "Manage local chats and free disk space"))
 
                 Button {
                     controller.openMainWindow(.tools)
@@ -252,8 +256,8 @@ struct DashboardView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "puzzlepiece.extension")
                             .font(.system(size: 11.5))
-                        Text("工具")
-                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        Text(L("工具", "Tools"))
+                            .font(.system(size: footerTextSize, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -264,7 +268,7 @@ struct DashboardView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
                 .buttonStyle(PressableButtonStyle())
-                .help("開啟獨立視窗，管理 OpenCode / Claude Code / Codex 的 Skill、MCP、Plugin")
+                .help(L("開啟獨立視窗，管理 OpenCode / Claude Code / Codex 的 Skill、MCP、Plugin", "Manage the skills, MCP servers and plugins of OpenCode, Claude Code and Codex"))
 
                 Button {
                     ShareExporter.shareAllCards(store: store, showRemaining: settings.showRemaining)
@@ -277,8 +281,8 @@ struct DashboardView: View {
                     HStack(spacing: 3) {
                         Image(systemName: sharedDashboardToast ? "checkmark.circle.fill" : "square.and.arrow.up")
                             .font(.system(size: 11.5))
-                        Text(sharedDashboardToast ? "已複製" : "分享")
-                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        Text(sharedDashboardToast ? L("已複製", "Copied") : L("分享", "Share"))
+                            .font(.system(size: footerTextSize, weight: .semibold, design: .rounded))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -289,12 +293,12 @@ struct DashboardView: View {
                     .overlay(Capsule().strokeBorder(Theme.cardBorder, lineWidth: 1))
                 }
                 .buttonStyle(PressableButtonStyle())
-                .help("開啟 macOS 原生分享選單並同步複製總覽圖卡到剪貼簿")
+                .help(L("開啟 macOS 原生分享選單並同步複製總覽圖卡到剪貼簿", "Open the macOS share menu and copy the overview image"))
             }
 
             Spacer(minLength: 4)
 
-            Button("結束") {
+            Button(L("結束", "Quit")) {
                 NSApp.terminate(nil)
             }
             .buttonStyle(PressableButtonStyle())
@@ -302,7 +306,7 @@ struct DashboardView: View {
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(Theme.ink.opacity(0.60))
-            .help("結束 UsageView（⌘Q）")
+            .help(L("結束 UsageView（⌘Q）", "Quit UsageView (⌘Q)"))
             .keyboardShortcut("q")
         }
     }
@@ -347,7 +351,7 @@ struct ProviderCardView: View {
                                     .foregroundStyle(Theme.ink)
                                     .monospacedDigit()
                                     .minimumScaleFactor(0.7)
-                                Text("今日")
+                                Text(L("今日", "today"))
                                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                                     .foregroundStyle(Theme.ink.opacity(0.65))
                             }
@@ -362,9 +366,9 @@ struct ProviderCardView: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(PressableButtonStyle())
-                    .help("點擊切換「已用 %」與「剩餘 %」")
-                    .accessibilityLabel(state.snapshot?.summary(showRemaining: showRemaining) ?? "\(provider.displayName)：尚無資料")
-                    .accessibilityHint(showRemaining ? "切換為已用 %" : "切換為剩餘 %")
+                    .help(L("點擊切換「已用 %」與「剩餘 %」", "Click to switch between % used and % left"))
+                    .accessibilityLabel(state.snapshot?.summary(showRemaining: showRemaining) ?? L("\(provider.displayName)：尚無資料", "\(provider.displayName): no data yet"))
+                    .accessibilityHint(showRemaining ? L("切換為已用 %", "Switch to % used") : L("切換為剩餘 %", "Switch to % left"))
                 }
             }
             .opacity(state.isStale ? 0.65 : 1.0)
@@ -384,7 +388,7 @@ struct ProviderCardView: View {
                         HStack(spacing: 2.5) {
                             Image(systemName: "clock.arrow.circlepath")
                                 .font(.system(size: 10.5))
-                            Text("快取")
+                            Text(L("快取", "Cached"))
                                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         }
                         .foregroundStyle(Theme.ink.opacity(0.6))
@@ -392,8 +396,8 @@ struct ProviderCardView: View {
                         .padding(.vertical, 1)
                         .background(Theme.ink.opacity(0.07), in: Capsule())
                         .help(isOffline
-                              ? "目前離線，顯示上次成功同步的快取資料，恢復連線後會自動更新"
-                              : "最近一次更新失敗，目前顯示上次成功同步的快取資料（\(state.error ?? "")）")
+                              ? L("目前離線，顯示上次成功同步的快取資料，恢復連線後會自動更新", "You are offline. This is the last synced data, and it updates when you are back online")
+                              : L("最近一次更新失敗，目前顯示上次成功同步的快取資料（\(state.error ?? "")）", "The last update failed. This is the last synced data (\(state.error ?? ""))"))
                     }
 
                     Spacer(minLength: 2)
@@ -410,7 +414,7 @@ struct ProviderCardView: View {
                                 Image(systemName: copiedToast ? "checkmark" : "square.and.arrow.up")
                                     .font(.system(size: 11, weight: .bold))
                                 if copiedToast {
-                                    Text("已複製")
+                                    Text(L("已複製", "Copied"))
                                         .font(.system(size: 10, weight: .bold, design: .rounded))
                                 }
                             }
@@ -422,8 +426,8 @@ struct ProviderCardView: View {
                             )
                         }
                         .buttonStyle(PressableButtonStyle())
-                        .help("分享 \(provider.displayName) 額度圖卡（開啟 macOS 分享選單並複製到剪貼簿）")
-                        .accessibilityLabel(copiedToast ? "已複製" : "分享 \(provider.displayName) 圖卡")
+                        .help(L("分享 \(provider.displayName) 額度圖卡（開啟 macOS 分享選單並複製到剪貼簿）", "Share the \(provider.displayName) card (opens the share menu and copies the image)"))
+                        .accessibilityLabel(copiedToast ? L("已複製", "Copied") : L("分享 \(provider.displayName) 圖卡", "Share the \(provider.displayName) card"))
                     }
                 }
 
@@ -431,17 +435,17 @@ struct ProviderCardView: View {
                     Button {
                         if let url = ServiceStatus.pageURL(for: provider) { NSWorkspace.shared.open(url) }
                     } label: {
-                        Label("\(incident.service) 官方回報：\(incident.level.title)", systemImage: "exclamationmark.icloud.fill")
+                        Label(L("\(incident.service) 官方回報：\(incident.level.title)", "\(incident.service) reports: \(incident.level.title)"), systemImage: "exclamationmark.icloud.fill")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(incident.level == .maintenance ? Theme.ink.opacity(0.65) : Theme.alert)
                     }
                     .buttonStyle(PressableButtonStyle())
-                    .help("開啟官方服務狀態頁")
+                    .help(L("開啟官方服務狀態頁", "Open the service status page"))
                 }
 
                 if lines.isEmpty {
                     if isOffline {
-                        Text("目前離線，恢復連線後會自動更新")
+                        Text(L("目前離線，恢復連線後會自動更新", "Offline. Updates when you are back online"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     } else if let error = state.error {
@@ -450,11 +454,11 @@ struct ProviderCardView: View {
                             .foregroundStyle(Theme.alert)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if provider == .opencode, state.snapshot != nil {
-                        Text("本機花費統計 · 未設定額度上限")
+                        Text(L("本機花費統計 · 未設定額度上限", "Local spend · no quota set"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     } else {
-                        Text(state.isRefreshing ? "讀取中…" : "尚無資料，請按右上角重新整理")
+                        Text(state.isRefreshing ? L("讀取中…", "Loading…") : L("尚無資料，請按右上角重新整理", "No data yet. Press refresh at the top right"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     }
@@ -478,7 +482,7 @@ struct ProviderCardView: View {
                         .foregroundStyle(Theme.alert)
                         .fixedSize(horizontal: false, vertical: true)
                     if state.isRateLimited {
-                        Text("手動重新整理可能讓限流更久，請耐心等候")
+                        Text(L("手動重新整理可能讓限流更久，請耐心等候", "Refreshing by hand can make the limit last longer"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.ink.opacity(0.6))
                     }
@@ -492,7 +496,7 @@ struct ProviderCardView: View {
                             terminalFailed = !opened
                         }
                     } label: {
-                        Label("更新登入", systemImage: "arrow.clockwise")
+                        Label(L("更新登入", "Renew sign-in"), systemImage: "arrow.clockwise")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.ink.opacity(0.88))
                             .padding(.horizontal, 7)
@@ -502,9 +506,9 @@ struct ProviderCardView: View {
                     }
                     .buttonStyle(PressableButtonStyle())
                     .onDisappear { terminalFailed = false }
-                    .help("在「終端機」開啟 Claude Code，由它更新登入；完成後約一分半鐘內會自動恢復")
+                    .help(L("在「終端機」開啟 Claude Code，由它更新登入；完成後約一分半鐘內會自動恢復", "Opens Claude Code in Terminal, which renews the sign-in. This card recovers within about 90 seconds"))
                     if terminalFailed {
-                        Text("無法開啟「終端機」，請自行開啟並執行 claude")
+                        Text(L("無法開啟「終端機」，請自行開啟並執行 claude", "Could not open Terminal. Open it yourself and run claude"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.alert)
                             .fixedSize(horizontal: false, vertical: true)
@@ -533,18 +537,18 @@ struct ProviderCardView: View {
             Button {
                 triggerShare(openPicker: true)
             } label: {
-                Label("分享 \(provider.displayName) 圖卡 (AirDrop / 訊息…)", systemImage: "square.and.arrow.up")
+                Label(L("分享 \(provider.displayName) 圖卡 (AirDrop / 訊息…)", "Share the \(provider.displayName) card (AirDrop / Messages…)"), systemImage: "square.and.arrow.up")
             }
             Button {
                 triggerShare(openPicker: false)
             } label: {
-                Label("複製 \(provider.displayName) 圖卡到剪貼簿", systemImage: "doc.on.doc")
+                Label(L("複製 \(provider.displayName) 圖卡到剪貼簿", "Copy the \(provider.displayName) card"), systemImage: "doc.on.doc")
             }
             Divider()
             Button {
                 onToggleMode()
             } label: {
-                Label(showRemaining ? "切換為「已用 %」" : "切換為「剩餘 %」", systemImage: "percent")
+                Label(showRemaining ? L("切換為「已用 %」", "Switch to % Used") : L("切換為「剩餘 %」", "Switch to % Left"), systemImage: "percent")
             }
         }
     }
@@ -599,7 +603,7 @@ private struct CardSpendFooterRow: View {
                             .foregroundStyle(Theme.adaptive(0x1C6B41, 0x53C08F))
                         // The largest size that shows all three amounts; minimumScaleFactor can shrink far more than needed.
                         ViewThatFits(in: .horizontal) {
-                            ForEach([10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7], id: \.self) { size in
+                            ForEach([12, 11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7], id: \.self) { size in
                                 Text(spendLabel(spend))
                                     .font(.system(size: size, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
@@ -611,7 +615,7 @@ private struct CardSpendFooterRow: View {
                         .layoutPriority(1)
                         Spacer(minLength: 0)
                         HStack(spacing: 2) {
-                            Text("統計表")
+                            Text(L("統計表", "Stats"))
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 9.5, weight: .bold))
@@ -638,14 +642,14 @@ private struct CardSpendFooterRow: View {
             }
         }
         .padding(.top, 1.5)
-        .help("點擊查看詳細額度與 Token 用量統計表（100% 本機離線統計）")
+        .help(L("點擊查看詳細額度與 Token 用量統計表（100% 本機離線統計）", "Open the detailed usage statistics (calculated on this Mac)"))
     }
 
     private func spendLabel(_ s: LocalSpendSummary) -> String {
         let today = formatCostBrief(s.todayCostUSD)
         let week = formatCostBrief(s.weekCostUSD)
         let month = formatCostBrief(s.monthCostUSD)
-        return "今日 \(today) · 7D \(week) · 30D \(month)"
+        return L("今日 \(today) · 7D \(week) · 30D \(month)", "1D \(today) · 7D \(week) · 30D \(month)")
     }
 
     private func formatCostBrief(_ cost: Double) -> String {
@@ -757,7 +761,7 @@ private struct ShareCardSnapshotView: View {
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.6))
                 Spacer()
-                Text(showRemaining ? "剩餘 %" : "已用 %")
+                Text(showRemaining ? L("剩餘 %", "% left") : L("已用 %", "% used"))
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
@@ -787,7 +791,7 @@ struct ShareAllCardsSnapshotView: View {
                     .font(.system(size: 15.5, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.ink)
                 Spacer()
-                Text(showRemaining ? "剩餘 %" : "已用 %")
+                Text(showRemaining ? L("剩餘 %", "% left") : L("已用 %", "% used"))
                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.ink.opacity(0.65))
                     .padding(.horizontal, 7)
@@ -900,10 +904,10 @@ private struct MetricBarRow: View {
     private var displayLabel: String {
         line.label
             .replacingOccurrences(of: "Gemini 4 Argon", with: "Argon")
-            .replacingOccurrences(of: "5 小時", with: "5H")
+            .replacingOccurrences(of: "5 小時", with: "5H") // untranslated
             .replacingOccurrences(of: "5h", with: "5H")
-            .replacingOccurrences(of: "每週 · ", with: "")
-            .replacingOccurrences(of: "每週", with: "7D")
+            .replacingOccurrences(of: "每週 · ", with: "") // untranslated
+            .replacingOccurrences(of: "每週", with: "7D") // untranslated
     }
 
     /// The window already rolled over, so the cached percentage describes a window that no longer exists.
@@ -913,9 +917,9 @@ private struct MetricBarRow: View {
 
     /// What follows the percentage.
     private var trailingText: String {
-        if line.isNotStarted { return " · 可用" }
+        if line.isNotStarted { return L(" · 可用", " · available") }
         guard let reset = line.resetsAt else { return "" }
-        if isWaitingForNewWindow { return "已重置 · 待更新" }
+        if isWaitingForNewWindow { return L("已重置 · 待更新", "reset · waiting for update") }
         if showDetail { return " · \(Self.exactResetText(reset))" }
         let secs = max(0, Int(reset.timeIntervalSinceNow))
         let h = secs / 3600
@@ -929,9 +933,9 @@ private struct MetricBarRow: View {
         let time = DateFormatter()
         time.calendar = calendar
         time.dateFormat = "HH:mm"
-        if calendar.isDate(reset, inSameDayAs: now) { return "今天 \(time.string(from: reset))" }
+        if calendar.isDate(reset, inSameDayAs: now) { return L("今天 \(time.string(from: reset))", "today \(time.string(from: reset))") }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(reset, inSameDayAs: tomorrow) {
-            return "明天 \(time.string(from: reset))"
+            return L("明天 \(time.string(from: reset))", "tomorrow \(time.string(from: reset))")
         }
         let full = DateFormatter()
         full.calendar = calendar
@@ -940,15 +944,16 @@ private struct MetricBarRow: View {
     }
 
     private var tooltipText: String {
-        if isWaitingForNewWindow { return "\(displayLabel)：\(trailingText)" }
+        if isWaitingForNewWindow { return L("\(displayLabel)：\(trailingText)", "\(displayLabel): \(trailingText)") }
         let exactRemain = String(format: "%.2f%%", line.remainingPercent)
         let exactUsed = String(format: "%.2f%%", line.usedPercent)
         guard let reset = line.resetsAt, !line.isNotStarted else {
-            return "\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 隨時可用"
+            return L("\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 隨時可用", "\(displayLabel): \(exactRemain) left (\(exactUsed) used) · ready to use")
         }
         let f = DateFormatter()
+        f.locale = AppLanguage.locale
         f.dateFormat = "MM/dd (E) HH:mm"
-        return "\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 重設時間 \(f.string(from: reset))"
+        return L("\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 重設時間 \(f.string(from: reset))", "\(displayLabel): \(exactRemain) left (\(exactUsed) used) · resets \(f.string(from: reset))")
     }
 }
 
@@ -957,11 +962,11 @@ private struct PaceChip: View {
 
     private var label: String {
         switch pace {
-        case .useFaster: "快一點用"
-        case .comfortable: "放心用"
-        case .slowDown: "少用一點"
-        case .conserve: "省著點用"
-        case .almostGone: "要沒了！"
+        case .useFaster: L("快一點用", "Use more")
+        case .comfortable: L("放心用", "On track")
+        case .slowDown: L("少用一點", "Ease off")
+        case .conserve: L("省著點用", "Save it")
+        case .almostGone: L("要沒了！", "Almost out!")
         }
     }
 
