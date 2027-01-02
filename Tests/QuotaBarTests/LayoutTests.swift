@@ -48,6 +48,48 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    /// The pill's inner ring is the weekly quota, not a dot; with the 5-hour quota alone there is no inner ring.
+    func testPillInnerRingShowsTheWeeklyQuota() throws {
+        func image(weekly: Double?, showWeekly: Bool) throws -> Data {
+            let ring = PillRingGauge(sessionUsed: 40, weeklyUsed: weekly, showWeekly: showWeekly, showRemaining: true, color: .orange)
+            let renderer = ImageRenderer(content: ring)
+            renderer.scale = 2
+            return try XCTUnwrap(renderer.nsImage?.tiffRepresentation)
+        }
+        XCTAssertNotEqual(try image(weekly: 20, showWeekly: true), try image(weekly: 70, showWeekly: true))
+        XCTAssertEqual(try image(weekly: 20, showWeekly: false), try image(weekly: 70, showWeekly: false))
+        let single = try XCTUnwrap(NSBitmapImageRep(data: image(weekly: 20, showWeekly: false)))
+        XCTAssertEqual(single.colorAt(x: single.pixelsWide / 2, y: single.pixelsHigh / 2)?.alphaComponent ?? 1, 0, accuracy: 0.01)
+    }
+
+    /// The floating pill has the larger ring, the menu bar keeps its own, and neither changes width from service to service.
+    func testPillRingIsLargerAndKeepsItsWidthInTheCarousel() {
+        let settings = SettingsStore(defaults: MemoryDefaults())
+        let store = SnapshotStore(settings: settings, cacheURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("layout-\(UUID().uuidString).json"))
+        store.populateShowcaseData()
+        for id in ProviderID.allCases {
+            settings.setTracked(id, true)
+            settings.setShownInMenuBar(id, true)
+        }
+        settings.floatingBallProviders = Set(ProviderID.allCases)
+        (settings.menuBarIconStyle, settings.floatingBallIconStyle) = (.ring, .ring)
+        (settings.menuBarDisplayMode, settings.floatingBallDisplayMode) = (.single, .single)
+        for mode in MenuBarMetricMode.allCases {
+            (settings.menuBarMetricMode, settings.floatingBallMetricMode) = (mode, mode)
+            func widths(_ target: StripTarget) -> Set<CGFloat> {
+                Set(ProviderID.allCases.map { id in
+                    (settings.selectedSingleProvider, settings.floatingBallSingleProvider) = (id, id)
+                    return NSHostingView(rootView: MenuBarStripView(store: store, settings: settings, target: target)).fittingSize.width.rounded()
+                })
+            }
+            let pill = widths(.floatingBall), bar = widths(.menuBar)
+            XCTAssertEqual(pill.count, 1, "\(mode): \(pill)")
+            XCTAssertEqual(bar.count, 1, "\(mode): \(bar)")
+            XCTAssertGreaterThan(pill.first ?? 0, (bar.first ?? 0) + 8, "\(mode)")
+        }
+    }
+
     /// Large amounts must not squeeze the link beside them into a second line.
     func testLargeAmountsKeepTheCardHeight() throws {
         for width in cardWidths {

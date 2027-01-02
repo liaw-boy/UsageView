@@ -367,14 +367,45 @@ private struct MenuBarCircleGauge: View {
     let color: Color
     var size: CGFloat = 14
 
+    var body: some View {
+        StripRing(used: sessionUsed, showRemaining: showRemaining, color: color, size: size, lineWidth: 2.6)
+            .overlay { Circle().fill(color).frame(width: 3.6, height: 3.6) }
+    }
+}
+
+/// The floating pill's ring: the 5-hour quota outside, the weekly quota inside it.
+struct PillRingGauge: View {
+    static let size: CGFloat = 24
+    let sessionUsed: Double?
+    let weeklyUsed: Double?
+    let showWeekly: Bool
+    let showRemaining: Bool
+    let color: Color
+
+    var body: some View {
+        StripRing(used: sessionUsed, showRemaining: showRemaining, color: color, size: Self.size, lineWidth: 3)
+            .overlay {
+                if showWeekly {
+                    StripRing(used: weeklyUsed, showRemaining: showRemaining, color: color, size: Self.size - 9, lineWidth: 3)
+                }
+            }
+    }
+}
+
+private struct StripRing: View {
+    let used: Double?
+    let showRemaining: Bool
+    let color: Color
+    let size: CGFloat
+    let lineWidth: CGFloat
+
     private var fraction: Double {
-        guard let sessionUsed else { return 0 }
-        let value = showRemaining ? max(0, 100 - sessionUsed) : sessionUsed
+        guard let used else { return 0 }
+        let value = showRemaining ? max(0, 100 - used) : used
         return min(max(value / 100, 0.05), 1.0)
     }
 
     var body: some View {
-        let lineWidth: CGFloat = 2.6
         ZStack {
             // High-visibility track so the full circle is always clear against any wallpaper
             Circle()
@@ -385,9 +416,6 @@ private struct MenuBarCircleGauge: View {
                 .trim(from: 0, to: fraction)
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Circle()
-                .fill(color)
-                .frame(width: 3.6, height: 3.6)
         }
         .frame(width: size, height: size)
     }
@@ -399,6 +427,7 @@ struct MenuBarStripView: View {
     var target: StripTarget = .menuBar
 
     private var config: StripSettings { settings.strip(target) }
+    private var rowHeight: CGFloat { target == .floatingBall && config.iconStyle == .ring ? PillRingGauge.size : 22 }
     private var activeItems: [(ProviderID, ProviderSnapshot)] { Self.items(store: store, settings: settings, target: target) }
 
     /// The providers a surface shows right now under its display mode (all / single / carousel).
@@ -446,6 +475,17 @@ struct MenuBarStripView: View {
         switch config.iconStyle {
         case .logo:
             ProviderLogoView(provider: id, size: size, tinted: true)
+        case .ring where target == .floatingBall && snap.lines.isEmpty:
+            // No quota to draw as a ring. As wide as one, so the pill keeps its size while the carousel turns.
+            ProviderLogoView(provider: id, size: size, tinted: true).frame(width: PillRingGauge.size)
+        case .ring where target == .floatingBall:
+            PillRingGauge(
+                sessionUsed: snap.sessionPercent,
+                weeklyUsed: snap.weeklyPercent,
+                showWeekly: config.metricMode == .sessionAndWeekly,
+                showRemaining: settings.showRemaining,
+                color: Theme.accent(id)
+            )
         case .ring:
             MenuBarCircleGauge(
                 sessionUsed: snap.sessionPercent,
@@ -543,7 +583,7 @@ struct MenuBarStripView: View {
                             }
                         }
                         .padding(.horizontal, 2)
-                        .frame(height: 22)
+                        .frame(height: rowHeight)
                     } else if config.metricMode == .sessionAndWeekly {
                         // Two stacked rows (5h + 7d). ZStack hidden "100%" template guarantees
                         // zero truncation ("...") and 100% identical width for 0%..100%.
@@ -561,7 +601,7 @@ struct MenuBarStripView: View {
                             }
                         }
                         .padding(.horizontal, 2)
-                        .frame(height: 22)
+                        .frame(height: rowHeight)
                     } else {
                         // Single 5h row. ZStack hidden "100%" template guarantees
                         // zero truncation ("72...") and 100% identical width for 0%..100%.
@@ -571,7 +611,7 @@ struct MenuBarStripView: View {
                             fixedPercent(snap.sessionPercent, font: singleFont, color: Theme.menuBarWindowColor(for: id, snap: snap, kind: .session))
                         }
                         .padding(.horizontal, 2)
-                        .frame(height: 22)
+                        .frame(height: rowHeight)
                     }
                 }
             }
