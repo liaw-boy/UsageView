@@ -68,6 +68,41 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(old.extraUsageText?.text, "點數餘額 $12.80 · 320 點")
     }
 
+    /// A saved OpenCode plan name follows the language, also one saved by a version that kept a single language.
+    func testASavedPlanNameFollowsTheLanguage() throws {
+        let before = AppLanguage.isEnglish
+        defer { AppLanguage.isEnglish = before }
+        for mode in OpenCodeQuotaMode.allCases {
+            AppLanguage.isEnglish = false
+            let chinese = OpenCodeMapper.planName(mode)
+            AppLanguage.isEnglish = true
+            let english = OpenCodeMapper.planName(mode)
+            XCTAssertNotEqual(chinese, english)
+            for saved in [chinese, english] {
+                let data = try JSONEncoder().encode(ProviderSnapshot(provider: .opencode, lines: [], planName: saved))
+                let snapshot = try JSONDecoder().decode(ProviderSnapshot.self, from: data)
+                AppLanguage.isEnglish = true
+                XCTAssertEqual(snapshot.planTitle, english)
+                AppLanguage.isEnglish = false
+                XCTAssertEqual(snapshot.planTitle, chinese)
+            }
+        }
+        XCTAssertEqual(ProviderSnapshot(provider: .claude, lines: [], planName: "Max 20x").planTitle, "Max 20x")
+        XCTAssertNil(ProviderSnapshot(provider: .opencode, lines: []).planTitle)
+    }
+
+    func testTimesFollowTheClockOfTheMac() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let evening = Date(timeIntervalSince1970: 21 * 3600 + 35 * 60)
+        func text(_ locale: String) -> String {
+            clockText(evening, calendar: calendar, locale: Locale(identifier: locale)).replacingOccurrences(of: "\u{202F}", with: " ")
+        }
+        XCTAssertEqual(text("en_US@hours=h23"), "21:35")
+        XCTAssertEqual(text("en_US@hours=h12"), "9:35 PM")
+        XCTAssertEqual(text("zh_TW@hours=h12"), "晚上9:35")
+    }
+
     /// Every Chinese text in the app has its English next to it: L("中文", "English").
     /// A line that must stay Chinese says so with a comment: // untranslated
     func testEveryChineseTextHasAnEnglishOne() throws {

@@ -83,11 +83,27 @@ final class StatusCommandTests: XCTestCase {
 
     @MainActor
     func testOnlyKnownCommandsStopTheAppFromStarting() {
+        let before = AppLanguage.isEnglish
+        defer { AppLanguage.isEnglish = before }
+        let defaults = MemoryDefaults()
         XCTAssertNil(StatusCommand.run([]))
         XCTAssertNil(StatusCommand.run(["-NSDocumentRevisionsDebugMode", "YES"]))
         for typo in [["status", "--jsn"], ["stauts"], ["--json"], ["--status"], ["version"]] {
-            XCTAssertEqual(StatusCommand.run(typo)?.exitCode, 64, "\(typo)")
+            XCTAssertEqual(StatusCommand.run(typo, defaults: defaults)?.exitCode, 64, "\(typo)")
         }
-        XCTAssertEqual(StatusCommand.run(["--help"])?.exitCode, 0)
+        XCTAssertEqual(StatusCommand.run(["--help"], defaults: defaults)?.exitCode, 0)
+    }
+
+    @MainActor
+    func testHelpAndMistakesAreInTheChosenLanguage() {
+        let before = AppLanguage.isEnglish
+        defer { AppLanguage.isEnglish = before }
+        let defaults = MemoryDefaults()
+        for (language, word) in [(AppLanguage.english, "Usage:"), (.chinese, "用法：")] {
+            defaults.set(language.rawValue, forKey: AppLanguage.settingKey)
+            for args in [["help"], ["stauts"]] {
+                XCTAssertEqual(StatusCommand.run(args, defaults: defaults)?.text.hasPrefix(word), true, "\(language) \(args)")
+            }
+        }
     }
 }

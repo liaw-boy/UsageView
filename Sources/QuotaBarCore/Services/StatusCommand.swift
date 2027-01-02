@@ -29,19 +29,20 @@ public enum StatusCommand {
     /// nil without arguments or with the single-dash flags macOS and Xcode pass, so the app starts normally.
     /// Anything else is a typo: starting a second copy of the app would hang the caller's script.
     @MainActor
-    public static func run(_ args: [String]) -> Output? {
+    public static func run(_ args: [String], defaults: UserDefaults? = nil) -> Output? {
         guard let command = args.first, !command.hasPrefix("-") || command.hasPrefix("--") || command == "-h" else { return nil }
+        // Started through a symlink there is no bundle, and `.standard` would be some other domain.
+        let id = "app.usageview.macos"
+        let settings = SettingsStore(defaults: defaults ?? (Bundle.main.bundleIdentifier == id ? .standard : UserDefaults(suiteName: id) ?? .standard))
+        AppLanguage.isEnglish = settings.language.isEnglish()
         switch command {
         case "--version": return Output(text: version, exitCode: 0)
         case "help", "--help", "-h": return Output(text: usage, exitCode: 0)
         default: break
         }
         guard args == ["status"] || args == ["status", "--json"] else { return Output(text: usage, exitCode: 64) }
-        // Started through a symlink there is no bundle, and `.standard` would be some other domain.
-        let id = "app.usageview.macos"
-        let defaults = Bundle.main.bundleIdentifier == id ? .standard : UserDefaults(suiteName: id) ?? .standard
         return status(cache: try? Data(contentsOf: SnapshotStore.defaultCacheURL),
-                      tracked: SettingsStore(defaults: defaults).trackedProviders, json: args.count == 2)
+                      tracked: settings.trackedProviders, json: args.count == 2)
     }
 
     /// A symlink in PATH has no bundle of its own, so look where it points.
@@ -82,7 +83,7 @@ public enum StatusCommand {
         init(_ s: ProviderSnapshot, now: Date) {
             id = s.provider.rawValue
             name = s.provider.displayName
-            plan = s.planName.map(printable)
+            plan = s.planTitle.map(printable)
             updatedAt = s.fetchedAt
             windows = s.lines.map { line in
                 Window(id: printable(line.id), label: printable(line.label), kind: line.kind.rawValue,

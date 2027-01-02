@@ -7,7 +7,6 @@ struct SettingsView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: UpdateService
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
-    @State private var desktopLoginProblem: String?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -93,7 +92,7 @@ struct SettingsView: View {
             L("5H \(showRemaining ? "剩" : "已用") \(Theme.formattedPercent($0, showRemaining: showRemaining))", "5H \(Theme.formattedPercent($0, showRemaining: showRemaining)) \(showRemaining ? "left" : "used")")
         }
         let spent = snapshot.localSpend.map { L("今日 \(MenuBarStripView.spendText($0.todayCostUSD))", "Today \(MenuBarStripView.spendText($0.todayCostUSD))") }
-        let parts = [snapshot.planName, quota ?? spent].compactMap { $0 }.filter { !$0.isEmpty }
+        let parts = [snapshot.planTitle, quota ?? spent].compactMap { $0 }.filter { !$0.isEmpty }
         return (parts.isEmpty ? L("本機花費統計", "Local spend only") : parts.joined(separator: " · "), false)
     }
 
@@ -246,28 +245,28 @@ struct SettingsView: View {
             SettingsToggleRow(
                 title: L("登入過期時改用桌面版 Claude 的登入", "Use the Claude desktop sign-in when the other one expires"),
                 note: L("只讀取、不修改。macOS 詢問鑰匙圈授權時請選「永遠允許」，更新 App 後可能要關閉再開啟一次", "Reads only, changes nothing. Choose “Always Allow” when macOS asks for keychain access. You may need to turn this off and on after an update"),
-                problem: desktopLoginProblem,
+                problem: settings.desktopLoginProblem?.text,
                 isOn: Binding(get: { settings.claudeDesktopLogin }, set: setDesktopLogin)
             )
             .task {
                 // Access can end without notice, for example after an update.
                 guard settings.claudeDesktopLogin else { return }
                 let problem = await Task.detached { ClaudeDesktopLogin.problem(mayAsk: false) }.value
-                if settings.claudeDesktopLogin { desktopLoginProblem = problem }
+                if settings.claudeDesktopLogin { settings.desktopLoginProblem = problem }
             }
         }
     }
 
     /// Turns on only once macOS has granted access, so the switch never claims something that doesn't work.
     private func setDesktopLogin(_ on: Bool) {
-        desktopLoginProblem = nil
+        settings.desktopLoginProblem = nil
         guard on else { settings.claudeDesktopLogin = false; return }
         guard !settings.askingForDesktopLogin else { return }
         settings.askingForDesktopLogin = true
         Task {
             let problem = await Task.detached { ClaudeDesktopLogin.problem(mayAsk: true) }.value
             settings.claudeDesktopLogin = problem == nil
-            desktopLoginProblem = problem
+            settings.desktopLoginProblem = problem
             settings.askingForDesktopLogin = false
         }
     }

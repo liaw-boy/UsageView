@@ -58,6 +58,38 @@ final class LayoutTests: XCTestCase {
         }
     }
 
+    /// The card's title is one line for every plan, advice and language, also with the "Cached" mark.
+    func testTheTitleStaysOnOneLine() {
+        defer { AppLanguage.isEnglish = false }
+        let now = Date()
+        // A line too long for the card makes the card wider; a wrapped one makes it higher.
+        func size(_ provider: ProviderID, plan: String?, session: Double, weekly: Double, offline: Bool, width: CGFloat) -> CGSize {
+            var state = ProviderState()
+            state.snapshot = ProviderSnapshot(provider: provider, lines: [
+                MetricLine(id: "5h", label: "5H", kind: .session, usedPercent: session, resetsAt: now.addingTimeInterval(2.5 * 3600)),
+                MetricLine(id: "7d", label: "7D", kind: .weekly, usedPercent: weekly, resetsAt: now.addingTimeInterval(3.5 * 86400)),
+            ], planName: plan)
+            let card = ProviderCardView(provider: provider, state: state, showRemaining: true, onToggleMode: {}, isOffline: offline)
+            return NSHostingController(rootView: card).sizeThatFits(in: CGSize(width: width, height: 1000))
+        }
+        let plans: [(ProviderID, String)] = [(.claude, "Max 20x"), (.codex, "Enterprise"), (.antigravity, "Ultra Lite"), (.opencode, "Go Plus · 估算"), (.opencode, "自訂預算")]
+        for english in [false, true] {
+            AppLanguage.isEnglish = english
+            for width in cardWidths {
+                let oneLine = size(.claude, plan: nil, session: 0, weekly: 0, offline: false, width: width)
+                XCTAssertEqual(oneLine.width, width)
+                for (provider, plan) in plans {
+                    for offline in [false, true] {
+                        for weekly in [10.0, 50, 60, 85, 95] { // one for each advice
+                            XCTAssertEqual(size(provider, plan: plan, session: 10, weekly: weekly, offline: offline, width: width), oneLine,
+                                           "\(provider) \(plan) \(weekly)% offline \(offline) english \(english) \(width) pt")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Amounts that almost fit shrink a little and use the width up to the link, not drop to the smallest size.
     /// Drawn in the real share image: a card on its own does not show the problem.
     func testAmountsThatAlmostFitUseTheFreeWidthInTheShareImage() throws {

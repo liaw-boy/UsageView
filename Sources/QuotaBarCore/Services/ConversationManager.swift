@@ -16,14 +16,7 @@ public struct ConversationMessage: Sendable, Identifiable {
 
     public var formattedTimestamp: String {
         guard let ts = timestamp else { return "" }
-        let cal = Calendar.current
-        let f = DateFormatter()
-        if cal.isDateInToday(ts) {
-            f.dateFormat = "HH:mm:ss"
-        } else {
-            f.dateFormat = "MM/dd HH:mm"
-        }
-        return f.string(from: ts)
+        return clockText(ts, Calendar.current.isDateInToday(ts) ? "jmmss" : "MMddjmm")
     }
 }
 

@@ -225,13 +225,18 @@ enum OpenCodeMapper {
         return WindowSpend(sessionUSD: spent(sessionWindow), weeklyUSD: spent(weeklyWindow))
     }
 
-    static func planName(_ config: OpenCodeQuotaConfig) -> String? {
-        switch config.mode {
+    static func planName(_ mode: OpenCodeQuotaMode) -> String {
+        switch mode {
         case .spendOnly: L("本機花費", "Local spend")
         case .go: L("Go · 估算", "Go · estimate")
         case .goPlus: L("Go Plus · 估算", "Go Plus · estimate")
         case .custom: L("自訂預算", "Custom budget")
         }
+    }
+
+    /// A saved name, whatever language it was saved in, as the interface shows it now.
+    static func translated(_ saved: String) -> String {
+        OpenCodeQuotaMode.allCases.map { mode in Bilingual(planName(mode)) }.first { $0.holds(saved) }?.text ?? saved
     }
 }
 
@@ -260,7 +265,7 @@ struct OpenCodeRuntime: ProviderRuntime {
         }
         let cfg = config()
         return ProviderFetchResult(lines: OpenCodeMapper.map(records, config: cfg, now: now),
-                                   planName: OpenCodeMapper.planName(cfg),
+                                   planName: OpenCodeMapper.planName(cfg.mode),
                                    windowSpend: OpenCodeMapper.windowSpend(records, now: now))
     }
 }

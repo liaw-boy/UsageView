@@ -141,6 +141,8 @@ struct UsageInsightsSections: View {
         let maxValue = max(hourly.max() ?? 1, 1)
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
+        let hours = (0..<24).map { Self.hour($0) }
+        let axis = (0..<24).map { $0 % 6 == 0 ? Self.hour($0, "j") : "" }
         let labelWidth: CGFloat = AppLanguage.isEnglish ? 42 : 16
         func label(_ row: Int) -> String {
             guard row < 6, let d = cal.date(byAdding: .day, value: row - 6, to: today) else { return L("今", "Today") }
@@ -160,15 +162,15 @@ struct UsageInsightsSections: View {
                                 .fill(v == 0 ? Theme.ink.opacity(0.05)
                                       : Self.costColor.opacity(0.18 + 0.82 * Double(v) / Double(maxValue)))
                                 .frame(width: cell, height: cell)
-                                .help("\(row == 6 ? L("今天", "Today") : L("週", "") + label(row)) \(h):00 · \(tokens(v)) tokens · \(L("\(requests(i)) 次", Self.replies(requests(i))))")
+                                .help("\(row == 6 ? L("今天", "Today") : L("週", "") + label(row)) \(hours[h]) · \(tokens(v)) tokens · \(L("\(requests(i)) 次", Self.replies(requests(i))))")
                         }
                     }
                 }
                 HStack(spacing: gap) {
                     Color.clear.frame(width: labelWidth, height: 1)
                     ForEach(0..<24, id: \.self) { h in
-                        Text(h % 6 == 0 ? "\(h)" : "").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
-                            .frame(width: cell, alignment: .leading).fixedSize()
+                        Text(axis[h]).font(.note).foregroundStyle(Theme.ink.opacity(0.6))
+                            .fixedSize().frame(width: cell, alignment: .leading)
                     }
                 }
             }
@@ -188,6 +190,10 @@ struct UsageInsightsSections: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private static func hour(_ h: Int, _ template: String = "jmm") -> String {
+        Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()).map { clockText($0, template) } ?? "\(h):00"
     }
 
     private static func replies(_ n: Int) -> String { n == 1 ? "1 reply" : "\(n) replies" }
@@ -216,12 +222,12 @@ struct UsageInsightsSections: View {
                 Text("tokens").font(.note).foregroundStyle(Theme.ink.opacity(0.6))
             }
             Group {
-                Text(L("\(todayReq) 次回覆", Self.replies(todayReq)) + (busiestToday.map { L(" · 最忙 \($0) 時", " · busiest at \($0):00") } ?? ""))
+                Text(L("\(todayReq) 次回覆", Self.replies(todayReq)) + (busiestToday.map { L(" · 最忙 \(Self.hour($0))", " · busiest at \(Self.hour($0))") } ?? ""))
                 if dailyAvg > 0 {
                     Text(L("7 天日均 \(tokens(Int(dailyAvg)))，今天是 \(percent(Double(todayTok) / dailyAvg))", "7-day average \(tokens(Int(dailyAvg))), today is \(percent(Double(todayTok) / dailyAvg))"))
                 }
                 if let w = weekBusiest {
-                    Text(L("本週最忙：\(dayName(w / 24)) \(w % 24) 時（\(hourlyRequests[w]) 次）", "Busiest: \(dayName(w / 24)) \(w % 24):00 (\(Self.replies(hourlyRequests[w])))"))
+                    Text(L("本週最忙：\(dayName(w / 24)) \(Self.hour(w % 24))（\(hourlyRequests[w]) 次）", "Busiest: \(dayName(w / 24)) \(Self.hour(w % 24)) (\(Self.replies(hourlyRequests[w])))"))
                 }
             }
             .font(.note)
@@ -268,6 +274,10 @@ struct UsageInsightsSections: View {
         let provider = historyProvider.flatMap { quotaProviders.contains($0) ? $0 : nil } ?? quotaProviders[0]
         let window: TimeInterval = historyKind == .session ? 2 * 86_400 : 30 * 86_400
         let series = history.series(provider, historyKind, since: Date().addingTimeInterval(-window))
+        // By the recorded span: a new install has only hours of history on the 30-day chart too.
+        let span = series.last.map { $0.at.timeIntervalSince(series[0].at) } ?? 0
+        let showsDates = historyKind == .weekly && span > 86_400
+        let axisValues: AxisMarkValues = showsDates && span <= 3 * 86_400 ? .stride(by: .day) : .automatic // automatic would repeat a date
         let peaks = Array(QuotaHistoryStore.windowPeaks(history.series(provider, historyKind, since: .distantPast))
             .filter { $0.resetsAt <= Date() }.prefix(8))
         return VStack(alignment: .leading, spacing: 12) {
@@ -308,9 +318,9 @@ struct UsageInsightsSections: View {
                 .chartYScale(domain: 0...100)
                 .chartYAxis { AxisMarks(values: [0, 50, 80, 100]) { v in AxisGridLine().foregroundStyle(Theme.ink.opacity(0.08))
                     AxisValueLabel { if let d = v.as(Double.self) { Text("\(Int(d))%").font(.note) } } } }
-                .chartXAxis { AxisMarks { _ in
+                .chartXAxis { AxisMarks(values: axisValues) { v in
                     AxisGridLine().foregroundStyle(Theme.ink.opacity(0.08))
-                    AxisValueLabel().font(.note) } }
+                    AxisValueLabel { if let d = v.as(Date.self) { Text(clockText(d, showsDates ? "Md" : "jmm")).font(.note) } } } }
                 .frame(height: 150)
             }
             if !peaks.isEmpty {

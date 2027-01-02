@@ -110,6 +110,8 @@ public final class SettingsStore: ObservableObject {
     }
     /// macOS is asking for that access. Shared, because the panel and the main window both show the switch.
     @Published public var askingForDesktopLogin = false
+    /// Why that login can't be used. Kept here because choosing a language rebuilds the settings page.
+    @Published public var desktopLoginProblem: Bilingual?
     /// Opens and closes the panel from any app. None by default, so nothing is taken from other apps unasked.
     @Published public var panelShortcut: GlobalShortcut? {
         didSet { defaults.set(panelShortcut.flatMap { try? JSONEncoder().encode($0) }, forKey: "panelShortcut") }

@@ -47,6 +47,17 @@ public enum AppLanguage: String, CaseIterable, Sendable {
     }
 }
 
+/// A time such as "21:35" or "9:35 PM", in the words of the interface and with the Mac's own clock.
+/// `template` takes date fields too ("MMddjmm"); their order follows the language.
+public func clockText(_ date: Date, _ template: String = "jmm", calendar: Calendar = .current, locale: Locale = AppLanguage.locale) -> String {
+    let f = DateFormatter()
+    f.locale = locale
+    f.calendar = calendar
+    f.timeZone = calendar.timeZone
+    f.setLocalizedDateFormatFromTemplate(template)
+    return f.string(from: date)
+}
+
 /// The string in the language of the interface.
 public func L(_ chinese: @autoclosure () -> String, _ english: @autoclosure () -> String) -> String {
     AppLanguage.isEnglish ? english() : chinese()
@@ -78,4 +89,6 @@ public struct Bilingual: Codable, Equatable, Sendable, ExpressibleByStringLitera
     }
 
     public var text: String { AppLanguage.isEnglish ? english : chinese }
+
+    func holds(_ text: String) -> Bool { text == chinese || text == english }
 }

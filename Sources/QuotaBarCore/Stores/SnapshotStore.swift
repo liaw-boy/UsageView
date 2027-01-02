@@ -54,9 +54,7 @@ public final class SnapshotStore: ObservableObject {
     static let serviceStatusInterval: TimeInterval = 5 * 60
 
     static func rateLimitMessage(until: Date) -> String {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        return L("官方暫時限流，約 \(f.string(from: until)) 自動重試", "Rate limited by the provider, retrying around \(f.string(from: until))")
+        L("官方暫時限流，約 \(clockText(until)) 自動重試", "Rate limited by the provider, retrying around \(clockText(until))")
     }
 
     nonisolated static let defaultCacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]

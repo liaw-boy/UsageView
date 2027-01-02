@@ -105,7 +105,7 @@ final class ClaudeDesktopLoginTests: XCTestCase {
             ClaudeDesktopLogin(credentials: files, safeStorageKey: { asked in
                 XCTAssertEqual(asked, mayAsk)
                 return ClaudeDesktopLogin.deriveKey(password: password)
-            }).problem(mayAsk: mayAsk)
+            }).problem(mayAsk: mayAsk)?.text
         }
         let good = try encrypted([key(): entry("tok-demo", expiresIn: -60)])
         XCTAssertNil(problem(desktop(cache: good)), "an expired login will be renewed by the desktop app")

@@ -66,8 +66,6 @@ public struct MetricLine: Codable, Sendable, Identifiable, Equatable {
         !isNotStarted && (resetsAt.map { $0 <= now } ?? false)
     }
 
-    public var pace: Pace? { Pace.evaluate(usedPercent: usedPercent, resetsAt: resetsAt, periodSeconds: periodSeconds) }
-
     /// Fraction (0...1) of the current window's time period that has already elapsed.
     /// Used to draw the "even-pace time tick" on the progress bar when `usedPercent > 0`.
     public func timeElapsedFraction(now: Date = Date()) -> Double? {
@@ -339,6 +337,9 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
         self.windowSpend = windowSpend
     }
 
+    /// The plan as shown: OpenCode's is the app's own wording, so it follows the language; the others are names from the provider.
+    public var planTitle: String? { provider == .opencode ? planName.map(OpenCodeMapper.translated) : planName }
+
     /// Primary session usage — for Antigravity, always prefers its native Gemini pool (`pool == "gemini"`)
     /// rather than the third-party Claude/GPT pool (`pool == "3p"`).
     public var sessionPercent: Double? { primaryLine(.session)?.usedPercent }
@@ -355,6 +356,25 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
             if let gemini { return gemini }
         }
         return lines.filter { $0.kind == kind }.max { $0.usedPercent < $1.usedPercent }
+    }
+
+    /// The advice on the card, from the tightest 5-hour or weekly quota: the strongest advice, then the highest usage.
+    public func headlinePace(now: Date = Date()) -> (pace: Pace, kind: WindowKind)? {
+        let order = Pace.allCases // from the most room to the least
+        var best: (pace: Pace, kind: WindowKind, rank: Int, used: Double)?
+        for kind in [WindowKind.session, .weekly] {
+            // Antigravity speaks for its Gemini pool only, like the rings. Elsewhere the highest usage is not always the tightest: an extra quota may be about to reset.
+            let candidates = provider == .antigravity ? [primaryLine(kind)].compactMap { $0 } : lines.filter { $0.kind == kind }
+            for line in candidates {
+                // An ended window says nothing about the next one; OpenCode's rolls on, as in `summary`.
+                guard provider == .opencode || !line.isWaitingForNewWindow(now: now),
+                      let pace = Pace.evaluate(usedPercent: line.usedPercent, resetsAt: line.resetsAt, periodSeconds: line.periodSeconds, now: now),
+                      let rank = order.firstIndex(of: pace) else { continue }
+                if let best, (rank, line.usedPercent) <= (best.rank, best.used) { continue }
+                best = (pace, kind, rank, line.usedPercent)
+            }
+        }
+        return best.map { ($0.pace, $0.kind) }
     }
 
     /// What the menu bar item says in words, for its tooltip and VoiceOver: "Claude：5 小時剩餘 72%，每週剩餘 86%".

@@ -330,12 +330,46 @@ struct ProviderCardView: View {
 
     private var lines: [MetricLine] { state.snapshot?.lines ?? [] }
 
-    private var headlinePace: Pace? {
-        if provider == .antigravity,
-           let gemini = lines.first(where: { $0.kind == .session && $0.pool == "gemini" }) {
-            return gemini.pace
+    /// Always one line. Each step gives up one thing more: the word "Cached", the advice's words, the end of the plan name.
+    private func titleRow(shortened: Int) -> some View {
+        HStack(spacing: 5.5) {
+            ProviderLogoView(provider: provider, size: 14.5, tinted: true)
+            Text(provider.displayName)
+                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                .foregroundStyle(Theme.ink)
+                .fixedSize()
+
+            if let plan = state.snapshot?.planTitle, !plan.isEmpty {
+                PlanBadgeView(plan: plan, color: Theme.accent(provider), canShorten: shortened > 2)
+            }
+
+            if state.snapshot != nil, isOffline || state.error != nil {
+                HStack(spacing: 2.5) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 10.5))
+                    if shortened < 1 {
+                        Text(L("快取", "Cached"))
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .fixedSize()
+                    }
+                }
+                .foregroundStyle(Theme.ink.opacity(0.6))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(Theme.ink.opacity(0.07), in: Capsule())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L("快取", "Cached"))
+                .help(isOffline
+                      ? L("目前離線，顯示上次成功同步的快取資料，恢復連線後會自動更新", "You are offline. This is the last synced data, and it updates when you are back online")
+                      : L("最近一次更新失敗，目前顯示上次成功同步的快取資料（\(state.error ?? "")）", "The last update failed. This is the last synced data (\(state.error ?? ""))"))
+            }
+
+            Spacer(minLength: 2)
+
+            if let headline = state.snapshot?.headlinePace() {
+                PaceChip(pace: headline.pace, kind: headline.kind, short: shortened > 1)
+            }
         }
-        return lines.first(where: { $0.kind == .session })?.pace ?? lines.first?.pace
     }
 
     var body: some View {
@@ -375,35 +409,8 @@ struct ProviderCardView: View {
 
             VStack(alignment: .leading, spacing: 4.5) {
                 HStack(spacing: 5.5) {
-                    ProviderLogoView(provider: provider, size: 14.5, tinted: true)
-                    Text(provider.displayName)
-                        .font(.system(size: 15.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.ink)
-
-                    if let plan = state.snapshot?.planName, !plan.isEmpty {
-                        PlanBadgeView(plan: plan, color: Theme.accent(provider))
-                    }
-
-                    if state.snapshot != nil, isOffline || state.error != nil {
-                        HStack(spacing: 2.5) {
-                            Image(systemName: "clock.arrow.circlepath")
-                                .font(.system(size: 10.5))
-                            Text(L("快取", "Cached"))
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        }
-                        .foregroundStyle(Theme.ink.opacity(0.6))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Theme.ink.opacity(0.07), in: Capsule())
-                        .help(isOffline
-                              ? L("目前離線，顯示上次成功同步的快取資料，恢復連線後會自動更新", "You are offline. This is the last synced data, and it updates when you are back online")
-                              : L("最近一次更新失敗，目前顯示上次成功同步的快取資料（\(state.error ?? "")）", "The last update failed. This is the last synced data (\(state.error ?? ""))"))
-                    }
-
-                    Spacer(minLength: 2)
-
-                    if let pace = headlinePace {
-                        PaceChip(pace: pace)
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(0..<4, id: \.self) { titleRow(shortened: $0) }
                     }
 
                     if !isSnapshotExport && !lines.isEmpty {
@@ -572,17 +579,19 @@ struct ProviderCardView: View {
 private struct PlanBadgeView: View {
     let plan: String
     let color: Color
+    var canShorten = false
 
     var body: some View {
         Text(plan)
             .font(.system(size: 11.5, weight: .bold, design: .rounded))
             .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !canShorten, vertical: false)
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
             .background(color.opacity(0.15), in: Capsule())
             .overlay(Capsule().strokeBorder(color.opacity(0.38), lineWidth: 0.7))
+            .help(plan)
     }
 }
 
@@ -930,17 +939,12 @@ private struct MetricBarRow: View {
 
     /// Exact reset moment shown while the card is hovered: "今天 21:35", "明天 03:10" or "06/12 21:35".
     static func exactResetText(_ reset: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
-        let time = DateFormatter()
-        time.calendar = calendar
-        time.dateFormat = "HH:mm"
-        if calendar.isDate(reset, inSameDayAs: now) { return L("今天 \(time.string(from: reset))", "today \(time.string(from: reset))") }
+        let time = clockText(reset, calendar: calendar)
+        if calendar.isDate(reset, inSameDayAs: now) { return L("今天 \(time)", "today \(time)") }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(reset, inSameDayAs: tomorrow) {
-            return L("明天 \(time.string(from: reset))", "tomorrow \(time.string(from: reset))")
+            return L("明天 \(time)", "tomorrow \(time)")
         }
-        let full = DateFormatter()
-        full.calendar = calendar
-        full.dateFormat = "MM/dd HH:mm"
-        return full.string(from: reset)
+        return clockText(reset, "MMddjmm", calendar: calendar)
     }
 
     private var tooltipText: String {
@@ -950,15 +954,22 @@ private struct MetricBarRow: View {
         guard let reset = line.resetsAt, !line.isNotStarted else {
             return L("\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 隨時可用", "\(displayLabel): \(exactRemain) left (\(exactUsed) used) · ready to use")
         }
-        let f = DateFormatter()
-        f.locale = AppLanguage.locale
-        f.dateFormat = "MM/dd (E) HH:mm"
-        return L("\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 重設時間 \(f.string(from: reset))", "\(displayLabel): \(exactRemain) left (\(exactUsed) used) · resets \(f.string(from: reset))")
+        let when = clockText(reset, "MMddEjmm")
+        return L("\(displayLabel)：剩餘 \(exactRemain)（已用 \(exactUsed)）· 重設時間 \(when)", "\(displayLabel): \(exactRemain) left (\(exactUsed) used) · resets \(when)")
     }
 }
 
 private struct PaceChip: View {
     let pace: Pace
+    let kind: WindowKind
+    var short = false
+
+    private var window: String { kind == .session ? "5H" : "7D" }
+
+    private var reason: String {
+        kind == .session ? L("依 5 小時額度建議；5 小時和每週額度取較緊的一個", "Based on the 5-hour quota, the tighter of 5-hour and weekly")
+            : L("依每週額度建議；5 小時和每週額度取較緊的一個", "Based on the weekly quota, the tighter of 5-hour and weekly")
+    }
 
     private var label: String {
         switch pace {
@@ -993,7 +1004,7 @@ private struct PaceChip: View {
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: icon).font(.system(size: 10, weight: .bold))
-            Text(label)
+            Text(short ? window : "\(window) \(label)")
         }
             .font(.system(size: 11.5, weight: .bold, design: .rounded))
             .lineLimit(1)
@@ -1002,5 +1013,9 @@ private struct PaceChip: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
             .background(tint.opacity(0.18), in: Capsule())
+            .help(short ? "\(label) · \(reason)" : reason)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(window) \(label)")
+            .accessibilityHint(reason)
     }
 }
