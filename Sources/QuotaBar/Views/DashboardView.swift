@@ -366,8 +366,8 @@ struct ProviderCardView: View {
 
             Spacer(minLength: 2)
 
-            if let headline = state.snapshot?.headlinePace() {
-                PaceChip(pace: headline.pace, kind: headline.kind, short: shortened > 1)
+            if let pace = state.snapshot?.headlinePace() {
+                PaceChip(pace: pace, short: shortened > 1)
             }
         }
     }
@@ -586,6 +586,7 @@ private struct PlanBadgeView: View {
             .font(.system(size: 11.5, weight: .bold, design: .rounded))
             .lineLimit(1)
             .fixedSize(horizontal: !canShorten, vertical: false)
+            .frame(minWidth: canShorten ? 0 : nil) // a cut text rounds its width up, half a point past the room it has
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 1.5)
@@ -961,15 +962,9 @@ private struct MetricBarRow: View {
 
 private struct PaceChip: View {
     let pace: Pace
-    let kind: WindowKind
     var short = false
 
-    private var window: String { kind == .session ? "5H" : "7D" }
-
-    private var reason: String {
-        kind == .session ? L("依 5 小時額度建議；5 小時和每週額度取較緊的一個", "Based on the 5-hour quota, the tighter of 5-hour and weekly")
-            : L("依每週額度建議；5 小時和每週額度取較緊的一個", "Based on the weekly quota, the tighter of 5-hour and weekly")
-    }
+    private var reason: String { L("綜合 5 小時與每週額度的建議", "Advice from the 5-hour and weekly quotas together") }
 
     private var label: String {
         switch pace {
@@ -1004,7 +999,7 @@ private struct PaceChip: View {
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: icon).font(.system(size: 10, weight: .bold))
-            Text(short ? window : "\(window) \(label)")
+            if !short { Text(label) }
         }
             .font(.system(size: 11.5, weight: .bold, design: .rounded))
             .lineLimit(1)
@@ -1015,7 +1010,7 @@ private struct PaceChip: View {
             .background(tint.opacity(0.18), in: Capsule())
             .help(short ? "\(label) · \(reason)" : reason)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(window) \(label)")
+            .accessibilityLabel(label)
             .accessibilityHint(reason)
     }
 }

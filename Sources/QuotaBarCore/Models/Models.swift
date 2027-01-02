@@ -358,23 +358,25 @@ public struct ProviderSnapshot: Codable, Sendable, Equatable {
         return lines.filter { $0.kind == kind }.max { $0.usedPercent < $1.usedPercent }
     }
 
-    /// The advice on the card, from the tightest 5-hour or weekly quota: the strongest advice, then the highest usage.
-    public func headlinePace(now: Date = Date()) -> (pace: Pace, kind: WindowKind)? {
+    /// The one piece of advice on the card, from the 5-hour and weekly quotas together.
+    /// Room in one softens a warning from the other but never turns it into "on track": it does not add to the other. A quota that is nearly used up decides alone: either one running out stops the work.
+    public func headlinePace(now: Date = Date()) -> Pace? {
         let order = Pace.allCases // from the most room to the least
-        var best: (pace: Pace, kind: WindowKind, rank: Int, used: Double)?
+        var nearlyUsedUp = false
+        var ranks: [Int] = [] // the tightest of each kind
         for kind in [WindowKind.session, .weekly] {
             // Antigravity speaks for its Gemini pool only, like the rings. Elsewhere the highest usage is not always the tightest: an extra quota may be about to reset.
             let candidates = provider == .antigravity ? [primaryLine(kind)].compactMap { $0 } : lines.filter { $0.kind == kind }
-            for line in candidates {
-                // An ended window says nothing about the next one; OpenCode's rolls on, as in `summary`.
-                guard provider == .opencode || !line.isWaitingForNewWindow(now: now),
-                      let pace = Pace.evaluate(usedPercent: line.usedPercent, resetsAt: line.resetsAt, periodSeconds: line.periodSeconds, now: now),
-                      let rank = order.firstIndex(of: pace) else { continue }
-                if let best, (rank, line.usedPercent) <= (best.rank, best.used) { continue }
-                best = (pace, kind, rank, line.usedPercent)
-            }
+            // An ended window says nothing about the next one; OpenCode's rolls on, as in `summary`.
+            let current = candidates.filter { provider == .opencode || !$0.isWaitingForNewWindow(now: now) }
+            nearlyUsedUp = nearlyUsedUp || current.contains { $0.usedPercent >= Pace.nearlyUsedUpPercent }
+            let paces = current.compactMap { Pace.evaluate(usedPercent: $0.usedPercent, resetsAt: $0.resetsAt, periodSeconds: $0.periodSeconds, now: now) }
+            if let tightest = paces.compactMap({ order.firstIndex(of: $0) }).max() { ranks.append(tightest) }
         }
-        return best.map { ($0.pace, $0.kind) }
+        guard let tightest = ranks.max(), let loosest = ranks.min() else { return nil }
+        if nearlyUsedUp { return order[tightest] }
+        let halfway = (tightest + loosest + 1) / 2 // rounded to the careful side
+        return order[max(halfway, min(tightest, Pace.allCases.firstIndex(of: .slowDown)!))]
     }
 
     /// What the menu bar item says in words, for its tooltip and VoiceOver: "Claude：5 小時剩餘 72%，每週剩餘 86%".
@@ -417,9 +419,12 @@ public enum Pace: String, Sendable, CaseIterable {
     case conserve    // 省著點用（額度吃緊或消耗太快）
     case almostGone  // 要沒了！（額度即將見底）
 
+    /// From here on the amount left matters more than the speed.
+    static let nearlyUsedUpPercent = 82.0
+
     public static func evaluate(usedPercent: Double, resetsAt: Date?, periodSeconds: TimeInterval, now: Date = Date()) -> Pace? {
         if usedPercent >= 92 { return .almostGone }
-        if usedPercent >= 82 { return .conserve }
+        if usedPercent >= nearlyUsedUpPercent { return .conserve }
         guard let resetsAt, usedPercent > 0, periodSeconds > 0 else {
             if usedPercent >= 70 { return .slowDown }
             return nil

@@ -80,13 +80,40 @@ final class LayoutTests: XCTestCase {
                 XCTAssertEqual(oneLine.width, width)
                 for (provider, plan) in plans {
                     for offline in [false, true] {
-                        for weekly in [10.0, 50, 60, 85, 95] { // one for each advice
+                        for weekly in [10.0, 50, 75, 85, 95] { // one for each advice
                             XCTAssertEqual(size(provider, plan: plan, session: 10, weekly: weekly, offline: offline, width: width), oneLine,
                                            "\(provider) \(plan) \(weekly)% offline \(offline) english \(english) \(width) pt")
                         }
                     }
                 }
             }
+        }
+    }
+
+    /// When the plan name has to be cut, it still uses the free width: its second word can be read.
+    func testACutPlanNameUsesTheFreeWidth() throws {
+        defer { AppLanguage.isEnglish = false }
+        func image(_ plan: String, _ width: CGFloat) throws -> NSBitmapImageRep {
+            var state = ProviderState()
+            state.snapshot = ProviderSnapshot(provider: .opencode, lines: [
+                MetricLine(id: "5h", label: "5H", kind: .session, usedPercent: 95, resetsAt: nil),
+            ], planName: plan)
+            let renderer = ImageRenderer(content: ProviderCardView(provider: .opencode, state: state, showRemaining: true, onToggleMode: {}, isOffline: true).frame(width: width))
+            renderer.scale = 2
+            return try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(renderer.nsImage?.tiffRepresentation)))
+        }
+        // Two drawings of the same card can differ by 1/255 along the edges, so only a visible difference counts.
+        func looksTheSame(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> Bool {
+            !(0..<a.pixelsWide).contains { x in (0..<a.pixelsHigh).contains { y in
+                guard let p = a.colorAt(x: x, y: y), let q = b.colorAt(x: x, y: y) else { return true }
+                return abs(p.redComponent - q.redComponent) > 0.1 || abs(p.greenComponent - q.greenComponent) > 0.1 || abs(p.alphaComponent - q.alphaComponent) > 0.1
+            } }
+        }
+        for (width, english) in [(cardWidths[0], true), (cardWidths[1], false)] {
+            AppLanguage.isEnglish = english
+            let end = String(repeating: "m", count: 20)
+            XCTAssertTrue(looksTheSame(try image("Go Plus \(end)m", width), try image("Go Plus \(end)n", width)), "not cut at \(width) pt")
+            XCTAssertFalse(looksTheSame(try image("Go Plus \(end)", width), try image("Go Plan \(end)", width)), "\(width) pt")
         }
     }
 

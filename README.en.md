@@ -69,7 +69,7 @@ A service you do not track is never contacted and its sign-in is never read.
 
 - **Menu bar**: show several services, one, or rotate through them, as percent left or percent used. Text turns amber at 80% used and red at 95%. In the last hour before a reset it takes the service's colour.
 - **Floating ball**: a round or capsule widget above all windows, with its own settings. It can also hide at the right edge of the screen and slide out when you point at it.
-- **Main panel**: a double ring per service (outer 5 hours, inner 7 days), a mark for how much of the period has passed, a forecast, and a pace hint based on the tighter of the two quotas (marked 5H or 7D).
+- **Main panel**: a double ring per service (outer 5 hours, inner 7 days), a mark for how much of the period has passed, a forecast, and one pace hint from both quotas together: room in one softens a warning from the other, until either is 82% used.
 - **Statistics window**: totals, comparison between services, an hourly heat map, per-project use and 30 days of quota history.
 - **Conversation manager**: browse Claude, Codex and Antigravity conversations, export Markdown, or move them to the Trash.
 - **Tool manager**: see the skills, MCP servers, plugins and agents of OpenCode, Claude Code and Codex, and turn them off or remove them. Removed files go to the Trash.
